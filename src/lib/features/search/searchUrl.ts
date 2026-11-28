@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Alexander Rensch
 // This file is part of owlgraph. See LICENSE and PLUGIN-EXCEPTION.md.
 
-import { NODE_TYPES, type NodeType } from '#lib/features/nodes/index.ts';
+import { BODY_KINDS, type BodyKind } from '#lib/features/nodes/index.ts';
 
 // The one translation between the address bar and the page's state
 // (docs/architecture/search.md). Syntax only: what a value names, and whether the viewer may
@@ -21,7 +21,8 @@ export interface SearchParams {
   exact: boolean;
   /** Any of these tags (case-insensitive). */
   tags: string[];
-  type: NodeType | null;
+  /** A kind of body: the address names it `type`, as it always has. */
+  type: BodyKind | null;
   /** DEFAULT_SPACE_PARAM for the default space, which has no slug. */
   space: string | null;
   /** null: relevance with a term, most recently updated without one. */
@@ -83,7 +84,7 @@ export function parseSearchParams(sp: URLSearchParams): SearchParams {
     class: cls,
     exact: cls !== null && sp.get('exact') === '1',
     tags: cleanSearchTags(sp.getAll('tag')),
-    type: oneOf(sp.get('type'), NODE_TYPES),
+    type: oneOf(sp.get('type'), BODY_KINDS),
     space: space === DEFAULT_SPACE_PARAM || SPACE_SLUG_RE.test(space) ? space : null,
     sort: oneOf(sp.get('sort'), SORTS),
     view: sp.get('view') === 'grid' ? 'grid' : 'list',

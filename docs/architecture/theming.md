@@ -183,7 +183,7 @@ Where it is set and read:
   | `'adaptive'`, or null to inherit; anything else is a 400). The MCP tool
   `get_page` reports the stored value and `set_page_content_scheme` sets it;
   GraphQL's `ContentNode.contentScheme` is the resolved scheme (null for a
-  document).
+  node whose body is not a page).
 
 **Diagrams.** Mermaid draws with concrete colours, so a diagram takes the
 content palette as rendered at its own place (`mermaidTheme.ts`: Mermaid's

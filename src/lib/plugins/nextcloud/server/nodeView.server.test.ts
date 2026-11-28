@@ -39,7 +39,7 @@ function hostFor(opts: { enabled?: boolean; share?: boolean; connection?: 'none'
   });
 }
 
-const collection = (ref: Record<string, unknown>): PluginNode => ({ id: '6f1c1a52-0c5a-4b8e-9d0f-6b1f0e2a9c11', type: 'collection', title: 'Team', href: '/team', ref, file: null, content: null });
+const collection = (ref: Record<string, unknown>): PluginNode => ({ id: '6f1c1a52-0c5a-4b8e-9d0f-6b1f0e2a9c11', body: 'collection', title: 'Team', href: '/team', ref, file: null, content: null });
 
 describe("a collection's own page", () => {
   it('shows nothing of its own while the integration is turned off', async () => {

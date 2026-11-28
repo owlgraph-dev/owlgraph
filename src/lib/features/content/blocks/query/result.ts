@@ -13,7 +13,8 @@ export interface QueryBlockResultItem {
   slug: string;
   createdAt: string;
   updatedAt: string;
-  type: string;
+  // Its kind of body; '' for a node without one.
+  body: string;
   // Display labels, never raw ids; mirrors ResultProperties for bindTemplate().
   spaceLabel: string;
   creatorLabel: string;

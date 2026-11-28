@@ -23,11 +23,6 @@ export const PageLink = Mark.create({
         parseHTML: (el) => el.getAttribute('data-page-id'),
         renderHTML: (attrs) => (attrs.targetPageId ? { 'data-page-id': attrs.targetPageId } : {}),
       },
-      targetSlug: {
-        default: '',
-        parseHTML: (el) => el.getAttribute('data-slug') ?? '',
-        renderHTML: (attrs) => ({ 'data-slug': attrs.targetSlug ?? '' }),
-      },
     };
   },
 
@@ -36,8 +31,7 @@ export const PageLink = Mark.create({
   },
 
   renderHTML({ HTMLAttributes }) {
-    // Resolved fresh from the id, not a stored slug, so a rename never leaves a
-    // stale href. A click places the cursor and Ctrl/Cmd-click opens a new tab
+    // Resolved fresh from the id, so a rename never leaves a stale href. A click places the cursor and Ctrl/Cmd-click opens a new tab
     // (editorCore.svelte.ts): target="_blank" can't, as ProseMirror suppresses
     // the native click on inline marks.
     const id = HTMLAttributes['data-page-id'] ?? '';

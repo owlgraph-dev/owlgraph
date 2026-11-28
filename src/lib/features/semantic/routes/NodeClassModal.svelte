@@ -4,9 +4,9 @@
   This file is part of owlgraph. See LICENSE and PLUGIN-EXCEPTION.md.
 -->
 <script lang="ts">
-  // A core class keeps its key and parent (docs/architecture/semantic-layer.md). Select has
-  // no native `name` and reads an empty value as unset, so the optional group's
-  // "none" is a sentinel the hidden input maps back to ''.
+  // A class's parent is another class or none (docs/architecture/semantic-layer.md).
+  // Select has no native `name` and reads an empty value as unset, so the
+  // optional group's and parent's "none" is a sentinel the hidden input maps back to ''.
   import { untrack } from 'svelte';
   import { enhance } from '$app/forms';
   import { Dialog, Button, Input, Select, Alert, FormField } from '#lib/design-system/index.ts';
@@ -22,7 +22,6 @@
     slug: string;
     label: LocalizedText;
     description: LocalizedText;
-    kind: 'root' | 'type' | 'domain';
     depth: number;
     overview_node_id: string | null;
     overview_title: string | null;
@@ -50,13 +49,11 @@
 
   const formId = 'node-class-form';
   const NONE = '__none__';
-  const isCore = $derived(mode === 'edit' && !!row && row.kind !== 'domain');
 
   let slug = $state(untrack(() => row?.slug ?? ''));
   let label = $state<Record<string, string | undefined>>(untrack(() => ({ ...row?.label })));
   let description = $state<Record<string, string | undefined>>(untrack(() => ({ ...row?.description })));
-  // A core row's parent is the root, which the picker never offers: leave it empty.
-  let parent = $state(untrack(() => (row && row.kind !== 'domain' ? '' : (row?.parent_id ?? ''))));
+  let parent = $state(untrack(() => row?.parent_id ?? NONE));
   let group = $state(untrack(() => row?.property_group ?? NONE));
   let overviewId = $state(untrack(() => row?.overview_node_id ?? ''));
   let overviewTitle = $state(untrack(() => row?.overview_title ?? ''));
@@ -66,17 +63,18 @@
   let submitted = $state(false);
 
   const excluded = $derived(row ? subtreeOf(classes, row.id) : new Set<string>());
-  const parentItems = $derived(
-    classes
-      .filter((c) => c.kind !== 'root' && !excluded.has(c.id))
-      .map((c) => ({ value: c.id, label: `${'– '.repeat(Math.max(0, c.depth - 1))}${labelWithKey(localize(c.label, c.slug), c.slug)}` }))
-  );
+  const parentItems = $derived([
+    { value: NONE, label: m.settings_schema_classes_parent_none() },
+    ...classes
+      .filter((c) => !excluded.has(c.id))
+      .map((c) => ({ value: c.id, label: `${'– '.repeat(c.depth)}${labelWithKey(localize(c.label, c.slug), c.slug)}` })),
+  ]);
   const groupItems = $derived([
     { value: NONE, label: m.settings_schema_classes_group_none() },
     ...groups.map((g) => ({ value: g.slug, label: labelWithKey(localize(g.label, g.slug), g.slug) })),
   ]);
   const groupLabel = (slug: string) => localize(groups.find((g) => g.slug === slug)?.label, slug);
-  const formInherited = $derived(inheritedGroups(classes, parent || null));
+  const formInherited = $derived(inheritedGroups(classes, parent === NONE ? null : parent));
   const parentHint = $derived(
     formInherited.length > 0
       ? `${m.settings_schema_classes_parent_hint()} ${m.settings_schema_classes_inherited_hint({ groups: formInherited.map((g) => groupLabel(g)).join(', ') })}`
@@ -84,7 +82,7 @@
   );
 
   const title = $derived(mode === 'create' ? m.settings_schema_classes_add_heading() : m.settings_schema_classes_update_heading());
-  const canSave = $derived(!!slug.trim() && !!label[siteDefaultLocale()]?.trim() && (isCore || !!parent));
+  const canSave = $derived(!!slug.trim() && !!label[siteDefaultLocale()]?.trim());
 </script>
 
 <Dialog {open} {onOpenChange} size="lg" {title}>
@@ -100,17 +98,16 @@
       };
     }}
   >
-    {#if isCore}<p class="core-hint">{m.settings_schema_classes_core_locked()}</p>{/if}
     <input type="hidden" name="id" value={row?.id ?? ''} />
-    <input type="hidden" name="parentId" value={parent} />
+    <input type="hidden" name="parentId" value={parent === NONE ? '' : parent} />
     <input type="hidden" name="propertyGroup" value={group === NONE ? '' : group} />
     <input type="hidden" name="overviewNodeId" value={overviewId} />
     <div class="field-grid">
-      <FormField label={m.settings_schema_classes_slug_field()}><Input name="slug" bind:value={slug} placeholder={m.settings_schema_classes_slug_placeholder()} required readonly={isCore} autofocus={!isCore} /></FormField>
-      <div class="wide"><LocalizedField label={m.settings_schema_classes_label_field()} name="label" required bind:value={label} placeholder={m.settings_schema_classes_label_placeholder()} autofocus={isCore} /></div>
+      <FormField label={m.settings_schema_classes_slug_field()}><Input name="slug" bind:value={slug} placeholder={m.settings_schema_classes_slug_placeholder()} required autofocus /></FormField>
+      <div class="wide"><LocalizedField label={m.settings_schema_classes_label_field()} name="label" required bind:value={label} placeholder={m.settings_schema_classes_label_placeholder()} /></div>
       <div class="wide">
         <FormField label={m.settings_schema_classes_parent_field()} hint={parentHint}>
-          <Select items={parentItems} bind:value={parent} placeholder={m.settings_schema_classes_parent_none()} disabled={isCore} width="full" />
+          <Select items={parentItems} bind:value={parent} width="full" />
         </FormField>
       </div>
       <div class="wide">
@@ -152,7 +149,6 @@
 <style>
   .field-grid { display: grid; grid-template-columns: 1fr 1fr; gap: var(--ds-space-sm) var(--ds-space-md); }
   .wide { grid-column: 1 / -1; }
-  .core-hint { margin: 0 0 var(--ds-space-sm); font-size: var(--ds-text-sm); color: var(--ds-color-muted); }
   .overview-current { margin: 0; display: flex; align-items: center; gap: var(--ds-space-sm); font-size: var(--ds-text-md); color: var(--ds-color-fg); }
   .muted { color: var(--ds-color-muted); }
   .overview-picker { max-height: 12rem; overflow-y: auto; }

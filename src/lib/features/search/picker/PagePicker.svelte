@@ -21,7 +21,7 @@
   <NodePickerPanel
     title={placeholder}
     {placeholder}
-    types={['page']}
+    bodies={['page']}
     rowAction={m.page_picker_choose()}
     recent={6}
     meta="address"

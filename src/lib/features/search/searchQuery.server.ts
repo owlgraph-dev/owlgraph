@@ -27,8 +27,7 @@ export interface ResolvedSearch {
 
 export async function resolveSearchParams(user: SessionUser | null, parsed: SearchParams): Promise<ResolvedSearch> {
   const [classRow, spaceRows] = await Promise.all([parsed.class ? getNodeClassBySlug(parsed.class) : null, listSpacesForUser(user)]);
-  // The root class is abstract — no picker offers it, so neither does the URL.
-  const cls = classRow && classRow.kind !== 'root' ? classRow : null;
+  const cls = classRow;
   const spaces = spaceRows.map((n) => ({ id: n.id, value: n.is_default ? DEFAULT_SPACE_PARAM : (n.slug ?? DEFAULT_SPACE_PARAM), name: n.name }));
   const ns = parsed.space ? (spaces.find((n) => n.value === parsed.space) ?? null) : null;
   const applied: SearchParams = {

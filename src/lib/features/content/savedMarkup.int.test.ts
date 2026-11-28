@@ -160,7 +160,7 @@ describe('a page saved with script-capable markup', () => {
   it('is stored without them when it is kept as a lost draft (the versions route)', async () => {
     const editorA = await userOf('editorA');
     const pageId = await newPage();
-    const versionId = await captureStandaloneVersion({ nodeType: 'page', nodeId: pageId, payload: dirtyDoc(), kind: 'lost_draft', authorId: editorA.id });
+    const versionId = await captureStandaloneVersion({ body: 'page', nodeId: pageId, payload: dirtyDoc(), kind: 'lost_draft', authorId: editorA.id });
 
     const [{ doc }] = await db<{ doc: Node }[]>`select doc from page_versions where version_id = ${versionId}`;
     expect(htmlsOf(doc)).toEqual([CLEAN_HTML, CLEAN_HTML, CLEAN_HTML]);

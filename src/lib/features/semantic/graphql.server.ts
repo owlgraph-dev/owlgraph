@@ -4,13 +4,12 @@
 
 // The schema catalogues' query fields and NodeProperty; the host schema registers them.
 import { GraphQLError } from 'graphql';
-import { builder, NodeTypeEnum } from '#lib/features/query/graphql/builder.server.ts';
+import { builder } from '#lib/features/query/graphql/builder.server.ts';
 import { can } from '#lib/features/auth/server.ts';
 import { getPropertySuggestions, listRelationshipTypes, listNodeClasses, listTags, type RelationshipType, type PropertySuggestionRow, type NodeClassListRow } from '#lib/features/semantic/server.ts';
 import { locales, type Locale } from '#lib/paraglide/runtime.js';
 import { localize, hasText, type LocalizedText } from '#lib/platform/i18n/localizedText.ts';
 import { SUPPORTED_LOCALES } from '#lib/platform/i18n/siteLocales.ts';
-import type { NodeType } from '#lib/features/nodes/index.ts';
 
 // Every label comes twice: `label(locale)`, one string by the fallback chain,
 // and `labels`, every translation (docs/architecture/languages.md). Identifiers never localize.
@@ -76,13 +75,8 @@ const RelationshipTypeType = builder.objectRef<RelationshipType>('RelationshipTy
 });
 
 // Global vocabulary, so no viewer scoping.
-const NodeClassKindType = builder.enumType('NodeClassKind', {
-  description: 'Where a class sits in the hierarchy: TYPE is a node type (page/document — the level that carries editor/view/routing), DOMAIN a semantic class below one.',
-  values: { TYPE: { value: 'type' }, DOMAIN: { value: 'domain' } } as const
-});
-
 const NodeClassType = builder.objectRef<NodeClassListRow>('NodeClass').implement({
-  description: 'A class in the single-parent class hierarchy (managed under Settings, see /settings/schema/classes): node (root) → node types (page, document) → domain classes. A node has any number of classes (see ContentNode.classes); one with no class of its own has its node type\'s. Filter by a class with an IntrinsicCondition on CLASS_ID using the class\'s `id`: it matches a node when one of its classes does.',
+  description: 'A class in the single-parent class hierarchy (managed under Settings, see /settings/schema/classes): what a node is, never what it holds. A class has one parent or none. A node has any number of classes, or none, whatever its kind of body (see ContentNode.classes). Filter by a class with an IntrinsicCondition on CLASS_ID using the class\'s `id`: it matches a node when one of its classes does.',
   fields: (t) => ({
     id: t.exposeID('id'),
     slug: t.exposeString('slug'),
@@ -96,14 +90,7 @@ const NodeClassType = builder.objectRef<NodeClassListRow>('NodeClass').implement
       resolve: (c, { locale }) => localize(c.description, '', locale ?? undefined),
     }),
     descriptions: t.field({ type: [LocalizedStringType], resolve: (c) => translations(c.description) }),
-    kind: t.field({ type: NodeClassKindType, resolve: (c) => c.kind as 'type' | 'domain' }),
-    parentId: t.exposeID('parent_id', { nullable: true, description: 'The parent class (a node type or another domain class).' }),
-    nodeType: t.field({
-      type: NodeTypeEnum,
-      nullable: true,
-      description: 'The nearest node-type ancestor — which nodes this class can be assigned to.',
-      resolve: (c) => c.node_type as NodeType | null
-    })
+    parentId: t.exposeID('parent_id', { nullable: true, description: 'The parent class; null for a class at the top.' }),
   })
 });
 
@@ -150,12 +137,12 @@ export function registerSemanticQueryFields(): void {
     }),
     nodeClasses: t.field({
       type: [NodeClassType],
-      description: 'The class catalog (node types and domain classes; the abstract root is omitted) in tree order, for building a CLASS_ID intrinsic condition (by class id) or an authoring UI. Requires property:read (editor/admin).',
+      description: 'The class catalog in tree order, for building a CLASS_ID intrinsic condition (by class id) or an authoring UI. Requires property:read (editor/admin).',
       resolve: async (_root, _args, ctx) => {
         if (!can(ctx.user, 'property:read')) {
           throw new GraphQLError('forbidden', { extensions: { code: 'FORBIDDEN' } });
         }
-        return (await listNodeClasses()).filter((c) => c.kind !== 'root');
+        return listNodeClasses();
       }
     }),
     tags: t.field({

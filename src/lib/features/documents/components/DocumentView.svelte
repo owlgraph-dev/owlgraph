@@ -7,6 +7,7 @@
   import { Button } from '#lib/design-system/index.ts';
   import * as m from '#lib/paraglide/messages.js';
   import type { ClassFields } from '#lib/features/semantic/index.ts';
+  import { bodyLabel } from '#lib/features/nodes/index.ts';
   import OpenExternalButton from './OpenExternalButton.svelte';
   import { externalHost, type DocumentSource } from '../externalUrl';
   import { formatFileSize, documentContentPath } from '../client';
@@ -55,7 +56,7 @@
   <!-- The title and field values are in the content language, the labels in the interface's (docs/architecture/languages.md). -->
   <h1 lang={doc.locale}>{doc.title}</h1>
   <dl class="meta">
-    {#if classFields}
+    {#if classFields && classFields.classes.length > 0}
       <dt>{classFields.classes.length > 1 ? m.document_classes_label() : m.document_class_label()}</dt>
       <dd class="class-badges">
         {#each classFields.classes as cls (cls.id)}
@@ -66,6 +67,10 @@
           {/if}
         {/each}
       </dd>
+    {:else}
+      <!-- What it is, when no class says: its kind of body. -->
+      <dt>{m.node_kind()}</dt>
+      <dd class="class-badges"><span class="class-badge">{bodyLabel('document')}</span></dd>
     {/if}
     {#each shortProperties as p (p.name)}
       <dt>{p.label}</dt><dd lang={doc.locale}>{p.value}</dd>

@@ -129,6 +129,18 @@ CREATE TABLE public.assets (
 
 
 --
+-- Name: body_property_groups; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.body_property_groups (
+    body text NOT NULL,
+    property_group text NOT NULL,
+    "position" integer NOT NULL,
+    CONSTRAINT body_property_groups_body_check CHECK ((body = ANY (ARRAY['page'::text, 'document'::text, 'collection'::text])))
+);
+
+
+--
 -- Name: collections; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -341,8 +353,7 @@ CREATE TABLE public.nav_tree_entries (
 
 CREATE TABLE public.node_class_statements (
     node_id uuid NOT NULL,
-    class_id uuid NOT NULL,
-    node_type text NOT NULL
+    class_id uuid NOT NULL
 );
 
 
@@ -359,16 +370,9 @@ CREATE TABLE public.node_classes (
     overview_node_id uuid,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
-    kind text DEFAULT 'domain'::text NOT NULL,
     parent_id uuid,
-    parent_kind text,
-    node_type text,
-    parent_node_type text,
     CONSTRAINT node_classes_description_object_check CHECK ((jsonb_typeof(description) = 'object'::text)),
-    CONSTRAINT node_classes_kind_check CHECK ((kind = ANY (ARRAY['root'::text, 'type'::text, 'domain'::text]))),
-    CONSTRAINT node_classes_label_object_check CHECK ((jsonb_typeof(label) = 'object'::text)),
-    CONSTRAINT node_classes_node_type_check CHECK (((node_type IS NULL) OR (node_type = ANY (ARRAY['page'::text, 'document'::text, 'collection'::text])))),
-    CONSTRAINT node_classes_shape_check CHECK ((((kind = 'root'::text) AND (parent_id IS NULL) AND (parent_kind IS NULL) AND (node_type IS NULL) AND (parent_node_type IS NULL)) OR ((kind = 'type'::text) AND (parent_id IS NOT NULL) AND (parent_kind = 'root'::text) AND (node_type = slug) AND (parent_node_type IS NULL)) OR ((kind = 'domain'::text) AND (parent_id IS NOT NULL) AND (parent_kind = ANY (ARRAY['type'::text, 'domain'::text])) AND (node_type IS NOT NULL) AND (parent_node_type = node_type))))
+    CONSTRAINT node_classes_label_object_check CHECK ((jsonb_typeof(label) = 'object'::text))
 );
 
 
@@ -439,7 +443,7 @@ CREATE TABLE public.node_versions (
 
 CREATE TABLE public.nodes (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
-    type text NOT NULL,
+    body text,
     visibility text,
     created_by uuid,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
@@ -448,6 +452,7 @@ CREATE TABLE public.nodes (
     space_id uuid NOT NULL,
     title text DEFAULT ''::text NOT NULL,
     locale text NOT NULL,
+    CONSTRAINT nodes_body_check CHECK ((body = ANY (ARRAY['page'::text, 'document'::text, 'collection'::text]))),
     CONSTRAINT nodes_locale_format_check CHECK ((locale ~ '^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$'::text))
 );
 
@@ -809,6 +814,14 @@ ALTER TABLE ONLY public.assets
 
 
 --
+-- Name: body_property_groups body_property_groups_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.body_property_groups
+    ADD CONSTRAINT body_property_groups_pkey PRIMARY KEY (body, property_group);
+
+
+--
 -- Name: collections collections_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -913,22 +926,6 @@ ALTER TABLE ONLY public.node_class_statements
 
 
 --
--- Name: node_classes node_classes_id_kind_key; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.node_classes
-    ADD CONSTRAINT node_classes_id_kind_key UNIQUE (id, kind);
-
-
---
--- Name: node_classes node_classes_id_node_type_key; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.node_classes
-    ADD CONSTRAINT node_classes_id_node_type_key UNIQUE (id, node_type);
-
-
---
 -- Name: node_classes node_classes_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -982,14 +979,6 @@ ALTER TABLE ONLY public.node_versions
 
 ALTER TABLE ONLY public.node_versions
     ADD CONSTRAINT node_versions_pkey PRIMARY KEY (id);
-
-
---
--- Name: nodes nodes_id_type_key; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.nodes
-    ADD CONSTRAINT nodes_id_type_key UNIQUE (id, type);
 
 
 --
@@ -1347,13 +1336,6 @@ CREATE INDEX node_class_statements_class_idx ON public.node_class_statements USI
 
 
 --
--- Name: node_classes_one_root_idx; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE UNIQUE INDEX node_classes_one_root_idx ON public.node_classes USING btree (kind) WHERE (kind = 'root'::text);
-
-
---
 -- Name: node_classes_parent_idx; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -1389,24 +1371,24 @@ CREATE INDEX node_tags_tag_idx ON public.node_tags USING btree (tag);
 
 
 --
+-- Name: nodes_body_created_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX nodes_body_created_idx ON public.nodes USING btree (body, created_at DESC);
+
+
+--
+-- Name: nodes_body_updated_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX nodes_body_updated_idx ON public.nodes USING btree (body, updated_at DESC);
+
+
+--
 -- Name: nodes_locale_idx; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX nodes_locale_idx ON public.nodes USING btree (locale);
-
-
---
--- Name: nodes_type_created_idx; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX nodes_type_created_idx ON public.nodes USING btree (type, created_at DESC);
-
-
---
--- Name: nodes_type_updated_idx; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX nodes_type_updated_idx ON public.nodes USING btree (type, updated_at DESC);
 
 
 --
@@ -1541,6 +1523,14 @@ ALTER TABLE ONLY public.assets
 
 
 --
+-- Name: body_property_groups body_property_groups_group_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.body_property_groups
+    ADD CONSTRAINT body_property_groups_group_fkey FOREIGN KEY (property_group) REFERENCES public.property_groups(slug) ON DELETE RESTRICT;
+
+
+--
 -- Name: collections collections_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1669,19 +1659,11 @@ ALTER TABLE ONLY public.node_class_statements
 
 
 --
--- Name: node_class_statements node_class_statements_class_type_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.node_class_statements
-    ADD CONSTRAINT node_class_statements_class_type_fkey FOREIGN KEY (class_id, node_type) REFERENCES public.node_classes(id, node_type);
-
-
---
 -- Name: node_class_statements node_class_statements_node_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.node_class_statements
-    ADD CONSTRAINT node_class_statements_node_fkey FOREIGN KEY (node_id, node_type) REFERENCES public.nodes(id, type) ON DELETE CASCADE;
+    ADD CONSTRAINT node_class_statements_node_fkey FOREIGN KEY (node_id) REFERENCES public.nodes(id) ON DELETE CASCADE;
 
 
 --
@@ -1698,22 +1680,6 @@ ALTER TABLE ONLY public.node_classes
 
 ALTER TABLE ONLY public.node_classes
     ADD CONSTRAINT node_classes_parent_id_fkey FOREIGN KEY (parent_id) REFERENCES public.node_classes(id) ON DELETE RESTRICT;
-
-
---
--- Name: node_classes node_classes_parent_kind_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.node_classes
-    ADD CONSTRAINT node_classes_parent_kind_fkey FOREIGN KEY (parent_id, parent_kind) REFERENCES public.node_classes(id, kind);
-
-
---
--- Name: node_classes node_classes_parent_node_type_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.node_classes
-    ADD CONSTRAINT node_classes_parent_node_type_fkey FOREIGN KEY (parent_id, parent_node_type) REFERENCES public.node_classes(id, node_type);
 
 
 --

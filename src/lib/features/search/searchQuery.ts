@@ -35,7 +35,8 @@ export function toListQuery(applied: SearchParams, ids: SearchIds): SearchListQu
     conditions.push({ intrinsic: { field: 'CLASS_ID', operator: 'EQ', value: ids.classId, ...(applied.exact ? { classMatch: 'EXACT' as const } : {}) } });
   }
   if (applied.tags.length) conditions.push({ tag: { operator: 'HAS_ANY', values: applied.tags } });
-  if (applied.type) conditions.push({ intrinsic: { field: 'TYPE', operator: 'EQ', value: applied.type } });
+  // The address keeps its `type`; the field is the node's body.
+  if (applied.type) conditions.push({ intrinsic: { field: 'BODY', operator: 'EQ', value: applied.type } });
   if (ids.spaceId) conditions.push({ intrinsic: { field: 'SPACE_ID', operator: 'EQ', value: ids.spaceId } });
   const filter = conditions.length === 0 ? null : conditions.length === 1 ? conditions[0] : { and: conditions };
 

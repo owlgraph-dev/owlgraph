@@ -4,9 +4,9 @@
   This file is part of owlgraph. See LICENSE and PLUGIN-EXCEPTION.md.
 -->
 <script lang="ts">
-  // With more than one group on the class chain contributing, each gets a
-  // caption naming the class it's inherited from, so an invoice's Documents
-  // fields read as inherited (docs/architecture/semantic-layer.md).
+  // With more than one group contributing, each gets a caption naming where it
+  // comes from — an ancestor class, or the node's kind of body — so an invoice's
+  // Documents fields read as the document's (docs/architecture/semantic-layer.md).
   import { untrack } from 'svelte';
   import { Input, Textarea, EmptyState } from '#lib/design-system/index.ts';
   import * as m from '#lib/paraglide/messages.js';
@@ -26,7 +26,7 @@
     slots: ClassPropertySlot[];
     // Nearest first.
     groups?: ClassFieldGroup[];
-    // The classes the node has: a group from any other is captioned with where it comes from.
+    // The classes the node has: a group from anywhere else is captioned with where it comes from.
     ownClassIds?: string[];
     onSetField: (name: string, value: string) => void;
     heading?: boolean;
@@ -64,7 +64,7 @@
     if (contributing.length <= 1) return [{ caption: null, inheritedFrom: null, ...split(slots) }];
     return contributing.map((g) => ({
       caption: g.label,
-      inheritedFrom: ownClassIds.length > 0 && !ownClassIds.includes(g.fromClass.id) ? g.fromClass.label : null,
+      inheritedFrom: ownClassIds.length > 0 && (g.from.classId === null || !ownClassIds.includes(g.from.classId)) ? g.from.label : null,
       ...split(slots.filter((s) => groupOf(s.name) === g.slug)),
     }));
   });

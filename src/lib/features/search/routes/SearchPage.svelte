@@ -17,7 +17,7 @@
   import SearchCompactRow from './SearchCompactRow.svelte';
   import { countLine } from './countLine';
   import { ALL, orNull, classPickerItems, matchItems, typePickerItems, spacePickerItems, sortItems } from './filterItems';
-  import type { NodeType } from '#lib/features/nodes/index.ts';
+  import type { BodyKind } from '#lib/features/nodes/index.ts';
 
   interface SearchPageData {
     applied: SearchParams;
@@ -95,7 +95,7 @@
           removeLabel={m.search_page_tag_remove()}
         />
       </div>
-      <Select items={typePickerItems()} value={applied.type ?? ALL} onValueChange={(v) => go({ type: orNull<NodeType>(v) })} ariaLabel={m.search_page_filter_type()} />
+      <Select items={typePickerItems()} value={applied.type ?? ALL} onValueChange={(v) => go({ type: orNull<BodyKind>(v) })} ariaLabel={m.search_page_filter_type()} />
       <Select items={spaces} value={applied.space ?? ALL} onValueChange={(v) => go({ space: orNull(v) })} ariaLabel={m.search_page_filter_space()} />
       <Select items={sorts} value={effectiveSort(applied)} onValueChange={(v) => go({ sort: v as SearchSort })} ariaLabel={m.search_page_sort()} />
       <SegmentedControl type="single" value={applied.view} ariaLabel={m.search_page_view()}>

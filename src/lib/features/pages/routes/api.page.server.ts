@@ -79,7 +79,7 @@ export const PATCH: RequestHandler<Params> = async ({ params, request, locals })
       const stored = await setPageVisibility(params.id, body.visibility);
       logEvent(locals.log, 'node.visibility_changed', {
         nodeId: params.id,
-        nodeType: 'page',
+        body: 'page',
         from: page.visibility as Visibility | null,
         to: stored,
         actorId: locals.user?.id ?? null,
@@ -90,7 +90,7 @@ export const PATCH: RequestHandler<Params> = async ({ params, request, locals })
       const change = await setNodeShares(params.id, body.shares);
       logEvent(locals.log, 'node.shares_changed', {
         nodeId: params.id,
-        nodeType: 'page',
+        body: 'page',
         granteeIds: change.shares,
         addedIds: change.added,
         removedIds: change.removed,
@@ -137,6 +137,6 @@ export const DELETE: RequestHandler<Params> = async ({ params, locals }) => {
     return apiError('home_page');
   }
   await deletePage(page.id);
-  logEvent(locals.log, 'node.deleted', { nodeId: page.id, nodeType: 'page', actorId: locals.user?.id ?? null });
+  logEvent(locals.log, 'node.deleted', { nodeId: page.id, body: 'page', actorId: locals.user?.id ?? null });
   return Response.json({ ok: true });
 };

@@ -23,7 +23,7 @@ export async function openRoute(request: PluginRequest, host: PluginHost): Promi
   const collection = await host.nodes.read(request.query.get('c') ?? '');
   const checked = checkSharePath(request.query.get('p') ?? '');
   const fileid = request.query.get('f');
-  if (!collection || collection.type !== 'collection' || 'problem' in checked || checked.path === '' || !isFileId(fileid)) {
+  if (!collection || collection.body !== 'collection' || 'problem' in checked || checked.path === '' || !isFileId(fileid)) {
     return host.respond.notFound();
   }
   const resolution = await resolveNode(host, collection, { operation: 'open' });
@@ -72,7 +72,7 @@ async function fileAt(host: PluginHost, access: DavAccess, path: string, fileid:
 async function serveShared(host: PluginHost, node: PluginNode, p: unknown, f: string, download: boolean): Promise<Response> {
   const checked = checkSharePath(p);
   if (typeof p !== 'string' || 'problem' in checked) return host.respond.notFound();
-  if (node.type === 'document') {
+  if (node.body === 'document') {
     // A document grants its own file and nothing else; a collection any file below its root.
     const ref = documentRef(node.ref);
     if (!ref || ref.path !== checked.path || ref.fileid !== f) return host.respond.notFound();
@@ -85,7 +85,7 @@ async function serveShared(host: PluginHost, node: PluginNode, p: unknown, f: st
   const found = await fileAt(host, access, checked.path, f, 'file:lookup');
   if (found.problem === 'revoked' || found.problem === 'unauthorized') noteShareAnswer(upstream.origin, secret, found.problem);
   if (!found.entry) {
-    if (node.type === 'document' && found.problem) await recordDocument(host, node, found.problem);
+    if (node.body === 'document' && found.problem) await recordDocument(host, node, found.problem);
     return host.respond.notFound();
   }
   const file = await streamFile(host, access, checked.path, 'file:get');
@@ -98,7 +98,7 @@ async function serveOwn(host: PluginHost, node: PluginNode, connection: PluginOp
   const root = rootOfNode(node);
   if (!access || !root.fileid) return host.respond.notFound();
   let below = '';
-  if (node.type === 'document') {
+  if (node.body === 'document') {
     // A document's own file is its root.
     if (f !== root.fileid) return host.respond.notFound();
   } else {

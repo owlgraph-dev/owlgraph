@@ -58,8 +58,8 @@ describe('traverse', () => {
     expect(res.isError).toBeFalsy();
     const nodes = jsonOf<{ title: string }[]>(res);
     expect(nodes.map((n) => n.title)).toEqual([seed.publicTitle]);
-    // The hydrated hit carries its classes: a plain page's is the page type.
-    expect(nodes[0]).toMatchObject({ classes: [expect.objectContaining({ id: expect.any(String), name: 'Page' })] });
+    // The hydrated hit carries its kind of body and its classes: a plain page has none.
+    expect(nodes[0]).toMatchObject({ body: 'page', classes: [] });
   });
 
   it('answers a filter that sets more than one of property, edge, and, or with a tool error', async () => {

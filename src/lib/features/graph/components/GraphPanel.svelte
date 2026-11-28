@@ -9,7 +9,7 @@
   // phone's bottom sheet, where every section folds so the sheet stays short.
   import { SegmentedControl, SegmentedControlItem, MultiSelect, Select, Switch, Button, Accordion, AccordionItem, Slider } from '#lib/design-system/index.ts';
   import * as m from '#lib/paraglide/messages.js';
-  import { typeItems, classItems, spaceItems, type SpaceOption, type PickerItem } from '#lib/features/query/index.ts';
+  import { bodyItems, classItems, spaceItems, type SpaceOption, type PickerItem } from '#lib/features/query/index.ts';
   import type { NodeClassOption } from '#lib/features/semantic/index.ts';
   import { LABEL_MODES, NODE_SIZES, type ColorBy, type GraphSettings, type LabelMode, type NodeSize } from '../settings';
   import { EMPTY_FILTER, isFilterEmpty, type GraphFilter } from '../graphFilter';
@@ -17,7 +17,7 @@
   import { DEFAULT_FORCES, FORCE_RANGES, type ForceParams } from '../layout/forceParams';
   import { loadOpenSections, saveOpenSections } from '../panelSections';
   import { untrack } from 'svelte';
-  import type { NodeType } from '#lib/features/nodes/index.ts';
+  import type { BodyKind } from '#lib/features/nodes/index.ts';
 
   let {
     settings,
@@ -74,7 +74,7 @@
     { value: 'space', label: m.graph_panel_filter_space() },
   ];
 
-  const typeOptions = typeItems();
+  const typeOptions = bodyItems();
   const classPickerItems = $derived(classItems(classOptions));
   const spacePickerItems = $derived(spaceItems(spaces));
   const filterActive = $derived(!isFilterEmpty(filter));
@@ -97,7 +97,7 @@
 {#snippet filterBody()}
   <label class="gp-field">
     <span class="gp-label">{m.graph_panel_filter_type()}</span>
-    <MultiSelect items={typeOptions} value={[...filter.types]} onValueChange={(v) => onFilter({ ...filter, types: new Set(v as NodeType[]) })} placeholder={m.graph_panel_filter_type_placeholder()} ariaLabel={m.graph_panel_filter_type()} width="full" />
+    <MultiSelect items={typeOptions} value={[...filter.bodies]} onValueChange={(v) => onFilter({ ...filter, bodies: new Set(v as BodyKind[]) })} placeholder={m.graph_panel_filter_type_placeholder()} ariaLabel={m.graph_panel_filter_type()} width="full" />
   </label>
   <label class="gp-field">
     <span class="gp-label">{m.graph_panel_filter_class()}</span>

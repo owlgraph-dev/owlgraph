@@ -5,7 +5,9 @@ Finding content has two views over one set of rules:
 - **The search overlay** (Ctrl/Cmd-K, the app bar's search button) is the
   quick jump: type, pick a result, go there. It asks the GraphQL `search`
   field (`searchContent`, `src/lib/features/search/search.server.ts`). Its
-  type filter narrows to pages or documents; collections come with *All*.
+  filter by kind narrows to pages or documents; collections come with *All*.
+  Text search reads a body, so a node without one is found in lists, links
+  and the graph, never by a term.
 - **The search page** (`/search`) is where content is browsed: a term and
   filters that are a URL, a list or grid of results, a page at a time. It is
   the *browsed* surface of the query system, as the query block is its
@@ -13,13 +15,13 @@ Finding content has two views over one set of rules:
 
 Both match a term the same way — `src/lib/features/search/ftsSql.server.ts`
 holds the one definition of how a term matches, ranks and is excerpted, in
-every content language ([languages.md](languages.md#search)) — and both filter by node
-type the same way. The overlay leads to the search page in two places. Its
+every content language ([languages.md](languages.md#search)) — and both filter by the
+kind of body the same way. The overlay leads to the search page in two places. Its
 list ends with "Show all results", which opens the page with the overlay's
-term and type filter; with nothing found, that item is the selected one, so
+term and kind; with nothing found, that item is the selected one, so
 Enter still hands the term over. And its footer, there in every state — before
 anything is typed too — says "Advanced search": the same page with the term
-and type filter so far, or with none, where the page lists everything. The
+and kind so far, or with none, where the page lists everything. The
 list item is the keyboard's way (arrows and Enter); the footer is the one
 always in view, reached by Tab.
 
@@ -46,13 +48,13 @@ same path. Either opens in the same tab
 | `class` | a class's key | nodes of the class **and every class below it** |
 | `exact` | `1` | with `class`: nodes of that class only |
 | `tag` | text, repeatable | nodes carrying **any** of the tags (case-insensitive) |
-| `type` | `page`, `document` | one node type |
+| `type` | `page`, `document`, `collection` | one kind of body (the interface's "Kind"; the address keeps its name) |
 | `space` | a space's slug, `_default` | one space; `_default` is the root-routed default space, which has no slug |
 | `sort` | `relevance`, `updated`, `created`, `title` | the order; the default is relevance with a term and most recently updated without one |
 | `view` | `list`, `grid` | how the results are laid out |
 | `page` | 1, 2, … | which page of results |
 
-Every value is an identity — a class's key, a space's slug, a node type —
+Every value is an identity — a class's key, a space's slug, a kind of body —
 never a label, so a link survives a renamed class. An unknown parameter is
 ignored and an invalid value falls back to its default, silently: a stale or
 hand-edited link still shows a sensible list. A sort that is the default
@@ -77,7 +79,7 @@ The URL becomes a query in three steps, and nothing else translates it:
    state in the query model's own shape — a filter in the wire format a query
    block stores, a sort, the term and the page's window. The class condition
    is the polymorphic one with `classMatch: EXACT` as the opt-out, the tags a
-   `HAS_ANY` condition, type and space intrinsic conditions, AND-ed.
+   `HAS_ANY` condition, the kind (a `body` condition) and the space intrinsic conditions, AND-ed.
 
 The third step is the seam a stored query would use: its filter and sort
 would load into the same shape instead of being built from the parameters.
@@ -123,9 +125,9 @@ One card serves pages, documents and collections, in both views
 (`SearchResultCard`):
 
 - the title, the card's one link;
-- what the node is: its classes, a badge each; for a document, its kind
-  instead — PDF, text, Markdown, or a link with its host — and its classes
-  too when they are document subclasses, which say more than "Document";
+- what the node is: its classes, a badge each, and for a document its kind
+  of document too — PDF, text, Markdown, or a link with its host; with
+  neither, its kind of body ("Page", "Collection");
 - a collection — which has no text of its own — is found by its title and
   its metadata, and leads with no excerpt unless one of those matched; and
   by what it holds: the title of a member the viewer may read
@@ -184,7 +186,7 @@ instead:
 - **Filter · N**, where N is the number of active filters, which opens the
   filter sheet;
 - the **active filters as chips** — the class (“Concept + subclasses”, or
-  “Concept” alone when it is exact), each tag, the type, the space — each
+  “Concept” alone when it is exact), each tag, the kind, the space — each
   removable, in a strip that scrolls sideways inside the row, its edge faded
   where more wait;
 - **sort** and **view** as icon buttons; sort opens a short sheet of the
@@ -199,7 +201,7 @@ and nothing to keep in step.
 
 **The filter sheet** lists every filter in one column of touch-sized rows:
 the class, with “Include subclasses” beneath it (the inverse of `exact`),
-the tags, the type, the space (the viewer's own only), the sort and the
+the tags, the kind, the space (the viewer's own only), the sort and the
 view. It works on a pending copy of the state, taken as it opens: nothing
 applies until its footer button, and closing the sheet any other way drops
 the changes — the list does not change while the sheet is open. The button
@@ -229,25 +231,25 @@ search: a title holds the term or it does not, and the picker says so.
 
 - **Nothing before a term** — or, where the caller asks (the link picker), the
   nodes the editor worked on last: a page they saved, a node they made, the
-  latest first, under "Recent". Typing searches (after a short pause). Every node of the types offered that the editor may read
+  latest first, under "Recent". Typing searches (after a short pause). Every node with a body of the kinds offered that the editor may read
   matches when its title holds the term — case aside, the term as written
   (`%` and `_` are characters, not wildcards), across every space. A title
   that *is* the term comes first, then the most recently changed.
 - **A page at a time.** The footer states the rule and the count ("Title
   contains “…” · 12+ matches"); **Show more** adds the next page. No total is
   counted: "12+" says only that more follow.
-- **The rows** show each node's glyph, its title, and below it its type (when
+- **The rows** show each node's glyph, its title, and below it its kind (when
   the picker offers several) · its space · the integration that keeps it.
   A caller may add rows of its own before the matches, drawn alike: the link
   picker's "Link to …" for a typed address and the site's own pages.
   What a row says beyond that — "In this collection", why it cannot be
   picked — is the picker's caller's; a row the caller disables keeps its reason
   at full contrast and is skipped by the arrow keys. The highlighted row says
-  what Enter does ("Add"). Chips narrow the types (All · Pages · Documents ·
+  what Enter does ("Add"). Chips narrow the kinds (All · Pages · Documents ·
   Collections).
 - **Making what nobody's title is.** For a typed term, a "New page “…”" row
-  per type the caller lets it make follows the matches, naming the space
-  the node goes into (the collection's own) — but none for a type that has a
+  per kind the caller lets it make follows the matches, naming the space
+  the node goes into (the collection's own) — but none for a kind that has a
   node titled exactly so, which is listed first instead, and none for a viewer
   who may not edit. A page or a collection is made at once and picked; a
   document opens its form (an upload or a link) in the picker itself, the
@@ -261,22 +263,22 @@ search: a title holds the term or it does not, and the picker says so.
   term, then closes (the link picker's hands the caret back to the text);
   ↑/↓ and Enter work from the field.
 
-It asks `/api/node-search` with `types`, the node picker's half of the
+It asks `/api/node-search` with `bodies`, the node picker's half of the
 endpoint (`search/nodeSearchParams.ts` reads the request once):
 
 | Parameter | Value | Meaning |
 |---|---|---|
 | `q` | text | the term a title holds |
-| `types` | `page,document,collection` | the types searched (unknown ones ignored) |
+| `bodies` | `page,document,collection` | the kinds of body searched (unknown ones ignored) |
 | `limit` | 1–50, default 12 | the page size |
 | `offset` | 0–1000 | where the page starts |
 | `exclude` | node ids, at most 50 | never listed (a collection is not offered to itself) |
 | `recent` | `1` | with no term: the nodes the viewer worked on last instead of the most recently changed |
 
-The answer is the page (`results`: each node's type, id, title, slug,
-address, space and integration), whether `more` follow, and `exact`: the
-types searched that have a node titled exactly as the term. A request
-without `types` is refused (400).
+The answer is the page (`results`: each node's kind of body (`body`), id,
+title, slug, address, space and integration), whether `more` follow, and
+`exact`: the kinds searched that have a node titled exactly as the term. A
+request without `bodies` is refused (400).
 
 ## Related pages
 

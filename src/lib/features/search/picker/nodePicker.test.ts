@@ -4,51 +4,51 @@
 
 import { describe, expect, it } from 'vitest';
 import type { NodeSearchResult } from '#lib/features/search/index.ts';
-import { appendPage, createRowTypes, pickerSpace, scopeTypes } from './nodePicker';
-import { NODE_TYPES, type NodeType } from '#lib/features/nodes/index.ts';
+import { appendPage, createRowBodies, pickerSpace, scopeBodies } from './nodePicker';
+import { BODY_KINDS, type BodyKind } from '#lib/features/nodes/index.ts';
 
-const ALL: NodeType[] = [...NODE_TYPES];
-const base = { query: 'Roadmap', scope: 'all' as const, types: ALL, create: ['page', 'collection', 'document'] as NodeType[], exact: [] as NodeType[], canCreate: true };
+const ALL: BodyKind[] = [...BODY_KINDS];
+const base = { query: 'Roadmap', scope: 'all' as const, bodies: ALL, create: ['page', 'collection', 'document'] as BodyKind[], exact: [] as BodyKind[], canCreate: true };
 
-describe('createRowTypes — the create-row decision table', () => {
+describe('createRowBodies — the create-row decision table', () => {
   it('offers nothing before a term is typed', () => {
-    expect(createRowTypes({ ...base, query: '' })).toEqual([]);
-    expect(createRowTypes({ ...base, query: '   ' })).toEqual([]);
+    expect(createRowBodies({ ...base, query: '' })).toEqual([]);
+    expect(createRowBodies({ ...base, query: '   ' })).toEqual([]);
   });
 
   it('under "All", one row per creatable type, in the create order', () => {
-    expect(createRowTypes(base)).toEqual(['page', 'collection', 'document']);
+    expect(createRowBodies(base)).toEqual(['page', 'collection', 'document']);
   });
 
   it('under a type\'s chip, that type only — and nothing when it is not creatable', () => {
-    expect(createRowTypes({ ...base, scope: 'collection' })).toEqual(['collection']);
-    expect(createRowTypes({ ...base, scope: 'document', create: ['page'] })).toEqual([]);
+    expect(createRowBodies({ ...base, scope: 'collection' })).toEqual(['collection']);
+    expect(createRowBodies({ ...base, scope: 'document', create: ['page'] })).toEqual([]);
   });
 
   it('never for a type the picker does not offer', () => {
-    expect(createRowTypes({ ...base, types: ['collection'] })).toEqual(['collection']);
+    expect(createRowBodies({ ...base, bodies: ['collection'] })).toEqual(['collection']);
   });
 
   it('no row for a type that has a node titled exactly as typed', () => {
-    expect(createRowTypes({ ...base, exact: ['page'] })).toEqual(['collection', 'document']);
-    expect(createRowTypes({ ...base, scope: 'page', exact: ['page'] })).toEqual([]);
+    expect(createRowBodies({ ...base, exact: ['page'] })).toEqual(['collection', 'document']);
+    expect(createRowBodies({ ...base, scope: 'page', exact: ['page'] })).toEqual([]);
   });
 
   it('nothing for a viewer who may not make nodes, or a picker that makes none', () => {
-    expect(createRowTypes({ ...base, canCreate: false })).toEqual([]);
-    expect(createRowTypes({ ...base, create: null })).toEqual([]);
+    expect(createRowBodies({ ...base, canCreate: false })).toEqual([]);
+    expect(createRowBodies({ ...base, create: null })).toEqual([]);
   });
 
   it('a type named twice is offered once', () => {
-    expect(createRowTypes({ ...base, create: ['page', 'page'] })).toEqual(['page']);
+    expect(createRowBodies({ ...base, create: ['page', 'page'] })).toEqual(['page']);
   });
 });
 
-describe('scopeTypes', () => {
+describe('scopeBodies', () => {
   it('asks for every type under "All", one under its chip', () => {
-    expect(scopeTypes('all', ALL)).toEqual(ALL);
-    expect(scopeTypes('document', ALL)).toEqual(['document']);
-    expect(scopeTypes('document', ['page'])).toEqual([]);
+    expect(scopeBodies('all', ALL)).toEqual(ALL);
+    expect(scopeBodies('document', ALL)).toEqual(['document']);
+    expect(scopeBodies('document', ['page'])).toEqual([]);
   });
 });
 
@@ -68,7 +68,7 @@ describe('pickerSpace', () => {
 });
 
 describe('appendPage', () => {
-  const node = (id: string): NodeSearchResult => ({ type: 'page', id, title: id, slug: id, href: `/${id}`, space: null, plugin: null, pluginLabel: null });
+  const node = (id: string): NodeSearchResult => ({ body: 'page', id, title: id, slug: id, href: `/${id}`, space: null, plugin: null, pluginLabel: null });
   it('keeps the order and shows each node once', () => {
     expect(appendPage([node('a'), node('b')], [node('b'), node('c')]).map((n) => n.id)).toEqual(['a', 'b', 'c']);
   });

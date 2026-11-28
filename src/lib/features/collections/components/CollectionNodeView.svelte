@@ -44,7 +44,7 @@
       <TabsContent value="contents">
         <div class="panel">
           <Body
-            node={{ id: collection.id, type: 'collection', title: collection.title, href: collection.href }}
+            node={{ id: collection.id, body: 'collection', title: collection.title, href: collection.href }}
             {canWrite}
             data={source.data}
             locale={getLocale()}

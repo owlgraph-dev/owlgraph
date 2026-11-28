@@ -14,14 +14,14 @@
   import type { NodeSearchResult } from '../types';
   import NodePickerPanel from './NodePickerPanel.svelte';
   import type { NodeMark, NodePickerCreate, PickerRow } from './nodePicker';
-  import type { NodeType } from '#lib/features/nodes/index.ts';
+  import type { BodyKind } from '#lib/features/nodes/index.ts';
 
   let {
     open,
     onOpenChange,
     title,
     placeholder,
-    types,
+    bodies,
     scope = true,
     exclude,
     mark,
@@ -37,7 +37,7 @@
     onOpenChange: (open: boolean) => void;
     title: string;
     placeholder: string;
-    types: readonly NodeType[];
+    bodies: readonly BodyKind[];
     scope?: boolean;
     exclude?: ReadonlySet<string>;
     mark?: (node: NodeSearchResult) => NodeMark | null;
@@ -68,12 +68,12 @@
 
 {#snippet body(hints: boolean)}
   {#if open}
-    <NodePickerPanel {title} {placeholder} {types} {scope} {exclude} {mark} {rowAction} {create} {recent} {leading} {note} {hints} onPick={picked} />
+    <NodePickerPanel {title} {placeholder} {bodies} {scope} {exclude} {mark} {rowAction} {create} {recent} {leading} {note} {hints} onPick={picked} />
   {/if}
 {/snippet}
 
 {#snippet page()}
-  <NodePickerPanel {title} {placeholder} {types} {scope} {exclude} {mark} {rowAction} {create} {recent} {leading} {note} hints={false} onPick={picked} />
+  <NodePickerPanel {title} {placeholder} {bodies} {scope} {exclude} {mark} {rowAction} {create} {recent} {leading} {note} hints={false} onPick={picked} />
 {/snippet}
 
 {#if sheet}

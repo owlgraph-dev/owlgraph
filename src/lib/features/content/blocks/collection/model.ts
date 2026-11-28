@@ -10,7 +10,7 @@ import type { SurfaceData } from '../../capabilities/surface/surface';
 import type { Attrs, JsonNode } from '../../doc/doc';
 import type { BlockFacets, BlockEdge } from '../facets';
 import type { EmbedNode } from '../embeds';
-import type { NodeType } from '#lib/features/nodes/index.ts';
+import type { BodyKind } from '#lib/features/nodes/index.ts';
 
 export const COLLECTION_BLOCK = 'collectionBlock';
 
@@ -54,7 +54,7 @@ export function newCollectionNode(): JsonNode {
 /** A member, as the collection's own page lists it. */
 export interface EmbedMember {
   id: string;
-  type: NodeType;
+  body: BodyKind | null;
   title: string;
   href: string;
   /** What the collection calls it, per language — localized where it is drawn. */

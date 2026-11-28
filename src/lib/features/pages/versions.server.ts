@@ -2,9 +2,9 @@
 // Copyright (C) 2026 Alexander Rensch
 // This file is part of owlgraph. See LICENSE and PLUGIN-EXCEPTION.md.
 
-// The type-agnostic version store: it owns identity, order, lineage, author and
-// kind (node_versions); each registered type stores its own payload. Diff and
-// cherry-pick are per-type, on top (pageDiff.ts).
+// The version store, whatever the body: it owns identity, order, lineage, author
+// and kind (node_versions); each registered kind of body stores its own payload.
+// Diff and cherry-pick are per kind, on top (pageDiff.ts).
 import { db, type TxSql } from '#lib/platform/db.server.ts';
 
 export type VersionKind = 'autosave' | 'manual' | 'lost_draft';
@@ -14,22 +14,22 @@ export interface RestoreOptions {
   acknowledgeDropped?: readonly string[];
 }
 
-export interface VersionedType {
+export interface VersionedBody {
   // An upsert keyed by versionId: an autosave collapse overwrites in place.
   writePayload(sql: TxSql, versionId: string, payload: unknown): Promise<void>;
   readPayload(sql: TxSql, versionId: string): Promise<unknown>;
-  // For restore: through the type's normal write path, its version capture and
+  // For restore: through the body's normal write path, its version capture and
   // its refusals (a page's unknownGuard.ts) included.
   applyCurrent(nodeId: string, payload: unknown, authorId: string | null, opts?: RestoreOptions): Promise<void>;
 }
 
-const registry = new Map<string, VersionedType>();
-export function registerVersionedType(nodeType: string, impl: VersionedType) {
-  registry.set(nodeType, impl);
+const registry = new Map<string, VersionedBody>();
+export function registerVersionedBody(body: string, impl: VersionedBody) {
+  registry.set(body, impl);
 }
-function impl(nodeType: string): VersionedType {
-  const t = registry.get(nodeType);
-  if (!t) throw new Error(`no versioned-type implementation registered for '${nodeType}'`);
+function impl(body: string): VersionedBody {
+  const t = registry.get(body);
+  if (!t) throw new Error(`no versioned-body implementation registered for '${body}'`);
   return t;
 }
 
@@ -39,7 +39,7 @@ function impl(nodeType: string): VersionedType {
 const AUTOSAVE_COLLAPSE_SECONDS = 120;
 
 export interface CaptureInput {
-  nodeType: string;
+  body: string;
   nodeId: string;
   payload: unknown;
   kind?: VersionKind;
@@ -59,10 +59,10 @@ interface SpineRow {
 // snapshot): the unique (node_id, version_no) is the backstop,
 // and the page row lock keeps saves serial.
 export async function captureVersion(sql: TxSql, input: CaptureInput): Promise<string> {
-  const { nodeType, nodeId, payload } = input;
+  const { body, nodeId, payload } = input;
   const kind: VersionKind = input.kind ?? 'autosave';
   const authorId = input.authorId ?? null;
-  const t = impl(nodeType);
+  const t = impl(body);
 
   const [latest] = await sql<SpineRow[]>`
     select id, version_no, kind, author_id
@@ -150,14 +150,14 @@ export async function latestVersionId(nodeId: string): Promise<string | null> {
 
 export async function getVersion(
   versionId: string
-): Promise<{ meta: { nodeType: string; nodeId: string; versionNo: number; kind: string }; payload: unknown } | null> {
+): Promise<{ meta: { body: string; nodeId: string; versionNo: number; kind: string }; payload: unknown } | null> {
   const [row] = await db<
-    { node_type: string; node_id: string; version_no: number; kind: string }[]
-  >`select n.type as node_type, v.node_id, v.version_no, v.kind from node_versions v join nodes n on n.id = v.node_id where v.id = ${versionId}`;
+    { body: string; node_id: string; version_no: number; kind: string }[]
+  >`select n.body, v.node_id, v.version_no, v.kind from node_versions v join nodes n on n.id = v.node_id where v.id = ${versionId}`;
   if (!row) return null;
-  const payload = await impl(row.node_type).readPayload(db, versionId);
+  const payload = await impl(row.body).readPayload(db, versionId);
   return {
-    meta: { nodeType: row.node_type, nodeId: row.node_id, versionNo: row.version_no, kind: row.kind },
+    meta: { body: row.body, nodeId: row.node_id, versionNo: row.version_no, kind: row.kind },
     payload,
   };
 }
@@ -167,6 +167,6 @@ export async function getVersion(
 export async function restoreVersion(versionId: string, authorId: string | null, opts?: RestoreOptions): Promise<boolean> {
   const v = await getVersion(versionId);
   if (!v) return false;
-  await impl(v.meta.nodeType).applyCurrent(v.meta.nodeId, v.payload, authorId, opts);
+  await impl(v.meta.body).applyCurrent(v.meta.nodeId, v.payload, authorId, opts);
   return true;
 }

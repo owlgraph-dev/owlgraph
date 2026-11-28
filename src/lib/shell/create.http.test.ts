@@ -75,8 +75,8 @@ describe.skipIf(app.skipped)('creating content through the Create dialog’s rou
       expect(res.status).toBe(200);
       const { id } = (await res.json()) as { id: unknown };
       expect(typeof id).toBe('string');
-      const [stored] = await db<{ type: string; created_by: string; title: string }[]>`select type, created_by, title from nodes where id = ${id as string}`;
-      expect(stored).toEqual({ type: 'page', created_by: (await userOf('editorA')).id, title: 'Untitled' });
+      const [stored] = await db<{ body: string; created_by: string; title: string }[]>`select body, created_by, title from nodes where id = ${id as string}`;
+      expect(stored).toEqual({ body: 'page', created_by: (await userOf('editorA')).id, title: 'Untitled' });
     });
 
     it('answers a multipart POST /api/documents of a text file with 200 and the new document’s id, the file stored as theirs', async () => {
@@ -84,9 +84,9 @@ describe.skipIf(app.skipped)('creating content through the Create dialog’s rou
       expect(res.status).toBe(200);
       const { id } = (await res.json()) as { id: unknown };
       expect(typeof id).toBe('string');
-      const [stored] = await db<{ type: string; created_by: string; filename: string; mime: string; bytes: Buffer }[]>`
-        select n.type, n.created_by, d.filename, d.mime, d.bytes from nodes n join documents d on d.id = n.id where n.id = ${id as string}`;
-      expect(stored).toMatchObject({ type: 'document', created_by: (await userOf('editorA')).id, filename: 'note.txt', mime: 'text/plain' });
+      const [stored] = await db<{ body: string; created_by: string; filename: string; mime: string; bytes: Buffer }[]>`
+        select n.body, n.created_by, d.filename, d.mime, d.bytes from nodes n join documents d on d.id = n.id where n.id = ${id as string}`;
+      expect(stored).toMatchObject({ body: 'document', created_by: (await userOf('editorA')).id, filename: 'note.txt', mime: 'text/plain' });
       expect(Buffer.from(stored.bytes).toString('utf8')).toBe('hi');
     });
 

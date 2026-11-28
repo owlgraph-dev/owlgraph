@@ -4,12 +4,13 @@
 
 // Client-side narrowing of an already viewer-scoped graph, in the query model's
 // vocabulary (a class admits its subclasses, as IS_A). An empty set constrains nothing.
-import type { GraphNode, GraphEdge } from './types';
+import { bodyOf, type GraphNode, type GraphEdge } from './types';
 import { subtreeOf, type NodeClassOption } from '#lib/features/semantic/index.ts';
-import type { NodeType } from '#lib/features/nodes/index.ts';
+import type { BodyKind } from '#lib/features/nodes/index.ts';
 
 export interface GraphFilter {
-  types: Set<NodeType>;
+  // A node without a body passes no kind filter.
+  bodies: Set<BodyKind>;
   classIds: Set<string>;
   spaceIds: Set<string>;
   relationshipTypes: Set<string>; // slugs
@@ -17,7 +18,7 @@ export interface GraphFilter {
 }
 
 export const EMPTY_FILTER: GraphFilter = {
-  types: new Set(),
+  bodies: new Set(),
   classIds: new Set(),
   spaceIds: new Set(),
   relationshipTypes: new Set(),
@@ -25,12 +26,12 @@ export const EMPTY_FILTER: GraphFilter = {
 };
 
 export function isFilterEmpty(f: GraphFilter): boolean {
-  return f.types.size === 0 && f.classIds.size === 0 && f.spaceIds.size === 0 && f.relationshipTypes.size === 0 && !f.hideUnconnected;
+  return f.bodies.size === 0 && f.classIds.size === 0 && f.spaceIds.size === 0 && f.relationshipTypes.size === 0 && !f.hideUnconnected;
 }
 
 /** Every chosen value counts, and the hide-unconnected switch: the phone sheet's "Filter · N". */
 export function activeFilterCount(f: GraphFilter): number {
-  return f.types.size + f.classIds.size + f.spaceIds.size + f.relationshipTypes.size + (f.hideUnconnected ? 1 : 0);
+  return f.bodies.size + f.classIds.size + f.spaceIds.size + f.relationshipTypes.size + (f.hideUnconnected ? 1 : 0);
 }
 
 // Every picked class plus its subtree, over the parent links the server's recursive CTE follows.
@@ -56,7 +57,10 @@ export function applyGraphFilter(
 
   const admittedClasses = filter.classIds.size ? expandClassIds(filter.classIds, classOptions) : null;
   const passes = (n: GraphNode): boolean => {
-    if (filter.types.size && !filter.types.has(n.type ?? 'page')) return false;
+    if (filter.bodies.size) {
+      const body = bodyOf(n);
+      if (!body || !filter.bodies.has(body)) return false;
+    }
     if (admittedClasses && !(n.classIds ?? []).some((id) => admittedClasses.has(id))) return false;
     if (filter.spaceIds.size && !(n.spaceId && filter.spaceIds.has(n.spaceId))) return false;
     return true;

@@ -28,8 +28,8 @@ describe('quickLinkTarget', () => {
 
 describe('quickLinkTargetAttrs', () => {
   it('clears the other kinds of target, so a retarget leaves nothing behind', () => {
-    expect(quickLinkTargetAttrs({ refType: 'url', url: '/search', label: 'Search' })).toEqual({ refType: 'url', targetPageId: null, targetDocId: null, url: '/search', targetSlug: '' });
-    expect(quickLinkTargetAttrs({ refType: 'page', targetPageId: 'p1', targetSlug: 'home', label: 'Home' })).toEqual({ refType: 'page', targetPageId: 'p1', targetDocId: null, url: '', targetSlug: 'home' });
+    expect(quickLinkTargetAttrs({ refType: 'url', url: '/search', label: 'Search' })).toEqual({ refType: 'url', targetPageId: null, targetDocId: null, url: '/search' });
+    expect(quickLinkTargetAttrs({ refType: 'page', targetPageId: 'p1', label: 'Home' })).toEqual({ refType: 'page', targetPageId: 'p1', targetDocId: null, url: '' });
   });
 });
 

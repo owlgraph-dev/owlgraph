@@ -23,7 +23,7 @@ export interface CollectionBodyData {
 }
 
 export async function collectionNodeView(node: PluginNode, _ctx: { canWrite: boolean }, host: PluginHost): Promise<PluginNodeViewData | null> {
-  if (node.type !== 'collection' || !(await host.settings()).enabled) return null;
+  if (node.body !== 'collection' || !(await host.settings()).enabled) return null;
   const ref = collectionRef(node.ref);
   const view = await listingOf(host, node, { path: '', sort: 'name', dir: 'asc', offset: 0, limit: DEFAULT_PAGE_SIZE }, { network: false, warm: true });
 

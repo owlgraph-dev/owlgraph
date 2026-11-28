@@ -27,7 +27,7 @@ const mockedResolveUserLabels = vi.mocked(resolveUserLabels);
 
 const nodeHit = (overrides: Record<string, unknown> = {}) => ({
   id: 'p1',
-  type: 'page' as const,
+  body: 'page' as const,
   title: 'Page One',
   url: '/p/one',
   slug: 'one',
@@ -124,7 +124,7 @@ describe('resolveQueryBlocks()', () => {
           slug: 'one',
           createdAt: '2026-01-01T00:00:00.000Z',
           updatedAt: '2026-01-02T00:00:00.000Z',
-          type: 'page',
+          body: 'page',
           spaceLabel: 'Marketing',
           creatorLabel: 'Alex',
           classLabel: 'Work package',

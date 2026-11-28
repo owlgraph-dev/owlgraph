@@ -29,9 +29,9 @@ async function picker(onPick = vi.fn()) {
   await render(NodePickerPanel, {
     title: 'Link a page',
     placeholder: 'Search pages…',
-    types: ['page'],
+    bodies: ['page'],
     rowAction: 'Link',
-    create: { types: ['page'], space: SPACE },
+    create: { bodies: ['page'], space: SPACE },
     onPick,
   });
   return onPick;
@@ -54,7 +54,7 @@ describe('the node picker’s create row', () => {
     await row.click();
 
     await vi.waitFor(() => expect(onPick).toHaveBeenCalledOnce());
-    expect(onPick).toHaveBeenCalledWith(expect.objectContaining({ type: 'page', id: 'page-1', title: 'Field notes', slug: 'field-notes', href: '/field-notes' }));
+    expect(onPick).toHaveBeenCalledWith(expect.objectContaining({ body: 'page', id: 'page-1', title: 'Field notes', slug: 'field-notes', href: '/field-notes' }));
     expect(calls.find((c) => c.url === '/api/pages')?.body).toEqual({ spaceId: SPACE.id, title: 'Field notes' });
   });
 

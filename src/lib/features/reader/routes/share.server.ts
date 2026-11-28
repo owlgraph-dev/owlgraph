@@ -5,7 +5,7 @@
 // Route adapter, re-exported by src/routes/share/[id]/+page.server.ts.
 import { notFound } from '#lib/features/auth/routes/requireAction.server.ts';
 import { resolveShareLink } from '#lib/features/nodes/server.ts';
-import { getNodeType } from '#lib/features/nodes/server.ts';
+import { getNodeBody } from '#lib/features/nodes/server.ts';
 import { getPage } from '#lib/features/pages/server.ts';
 import { getIncomingEdges, getLocalGraph } from '#lib/features/graph/server.ts';
 import { getDocument } from '#lib/features/documents/server.ts';
@@ -25,10 +25,11 @@ export const load = async ({ params, locals, setHeaders }: ServerLoadEvent<Param
   const resolved = await resolveShareLink(params.id, locals.log);
   if (!resolved) notFound(); // unknown and revoked answer alike
 
-  const type = await getNodeType(resolved.nodeId);
-  if (!type) notFound();
+  // A node without a body has nothing a link could show.
+  const body = await getNodeBody(resolved.nodeId);
+  if (!body) notFound();
 
-  if (type === 'page') {
+  if (body === 'page') {
     const page = await getPage(resolved.nodeId);
     if (!page) notFound();
     // Every block's data as nobody: the link grants the page, not what its blocks show.
@@ -51,7 +52,7 @@ export const load = async ({ params, locals, setHeaders }: ServerLoadEvent<Param
   }
 
   // A collection is shared through the pages that show it, never by a link.
-  if (type !== 'document') notFound();
+  if (body !== 'document') notFound();
 
   const doc = await getDocument(resolved.nodeId);
   if (!doc) notFound();

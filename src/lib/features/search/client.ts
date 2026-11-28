@@ -7,15 +7,15 @@
 import type { NodeSearchPage, NodeSearchResult } from './types';
 
 /**
- * Readable nodes of `types` whose title holds `query`, an exact title first
+ * Readable nodes with a body of `bodies` whose title holds `query`, an exact title first
  * (docs/architecture/search.md, "The node picker"). Null when the search failed, so a picker
  * can say so rather than "nothing found".
  */
 export async function searchNodes(
   query: string,
-  opts: { types: readonly NodeSearchResult['type'][]; limit?: number; offset?: number; exclude?: Iterable<string>; recent?: boolean }
+  opts: { bodies: readonly NodeSearchResult['body'][]; limit?: number; offset?: number; exclude?: Iterable<string>; recent?: boolean }
 ): Promise<NodeSearchPage | null> {
-  const params = new URLSearchParams({ q: query, types: opts.types.join(',') });
+  const params = new URLSearchParams({ q: query, bodies: opts.bodies.join(',') });
   if (opts.recent) params.set('recent', '1');
   if (opts.limit !== undefined) params.set('limit', String(opts.limit));
   if (opts.offset) params.set('offset', String(opts.offset));

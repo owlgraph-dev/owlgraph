@@ -2,10 +2,9 @@
 // Copyright (C) 2026 Alexander Rensch
 // This file is part of owlgraph. See LICENSE and PLUGIN-EXCEPTION.md.
 
-// The baseline's seed rows of the schema again, for ensureCoreClasses() and
-// the e2e reseed after a truncate; keep the two in step.
+// The baseline's seed rows of the schema again, for the e2e reseed after a
+// truncate; keep the two in step.
 import type { LocalizedText } from '#lib/platform/i18n/localizedText.ts';
-import type { NodeType } from '#lib/features/nodes/server.ts';
 
 export interface PropertyGroupSeed {
   slug: string;
@@ -18,12 +17,6 @@ export interface PropertyDefinitionSeed {
   groupSlug: string;
   label: LocalizedText;
   datatype: string;
-  description: LocalizedText;
-}
-
-export interface CoreClassSeed {
-  slug: string;
-  label: LocalizedText;
   description: LocalizedText;
 }
 
@@ -56,40 +49,4 @@ export const DOCUMENT_PROPERTY_SEEDS: readonly PropertyDefinitionSeed[] = [
   },
   { localName: 'description', groupSlug: 'documents', label: { en: 'Description', de: 'Beschreibung' }, datatype: 'longtext', description: {} },
   { localName: 'abstract', groupSlug: 'documents', label: { en: 'Abstract', de: 'Zusammenfassung' }, datatype: 'longtext', description: {} },
-];
-
-export const ROOT_CLASS_SEED: CoreClassSeed = {
-  slug: 'node',
-  label: { en: 'Node', de: 'Knoten' },
-  description: {
-    en: 'The abstract root of the class hierarchy: every page and document is a node.',
-    de: 'Die abstrakte Wurzel der Klassenhierarchie: Jede Seite und jedes Dokument ist ein Knoten.',
-  },
-};
-
-export const TYPE_CLASS_SEEDS: readonly (CoreClassSeed & { slug: NodeType; group: string | null })[] = [
-  {
-    slug: 'page',
-    label: { en: 'Page', de: 'Seite' },
-    description: { en: 'Editable pages: the default kind of content.', de: 'Bearbeitbare Seiten: die Standardart von Inhalten.' },
-    group: null,
-  },
-  {
-    slug: 'document',
-    label: { en: 'Document', de: 'Dokument' },
-    description: {
-      en: 'Uploaded documents: author, source, description, abstract.',
-      de: 'Hochgeladene Dokumente: Autor, Quelle, Beschreibung, Zusammenfassung.',
-    },
-    group: 'documents',
-  },
-  {
-    slug: 'collection',
-    label: { en: 'Collection', de: 'Sammlung' },
-    description: {
-      en: 'An ordered set of nodes: documents someone gathered, or a folder another service holds.',
-      de: 'Eine geordnete Menge von Knoten: Dokumente, die jemand zusammengestellt hat, oder ein Ordner, den ein anderer Dienst hält.',
-    },
-    group: null,
-  },
 ];

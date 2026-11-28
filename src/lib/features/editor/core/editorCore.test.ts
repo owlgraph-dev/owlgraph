@@ -284,18 +284,18 @@ describe('links and quick-link cards', () => {
     const c = mount(para('p-1', 'Read more'));
     const at = inside(c, 'p-1');
     c.links.range = { from: at, to: at + 4 };
-    c.links.choosePick({ type: 'page', id: 'pg-2', slug: 'other', title: 'Other page' });
-    expect(linkOf(c, 'pageLink')).toEqual({ text: 'Read', attrs: expect.objectContaining({ targetPageId: 'pg-2', targetSlug: 'other' }) });
+    c.links.choosePick({ body: 'page', id: 'pg-2', title: 'Other page' });
+    expect(linkOf(c, 'pageLink')).toEqual({ text: 'Read', attrs: { targetPageId: 'pg-2' } });
 
     c.links.range = { from: at + 9, to: at + 9 };
-    c.links.choosePick({ type: 'document', id: 'd-1', title: 'Minutes' });
+    c.links.choosePick({ body: 'document', id: 'd-1', title: 'Minutes' });
     expect(linkOf(c, 'docLink')).toEqual({ text: 'Minutes', attrs: expect.objectContaining({ targetDocId: 'd-1' }) });
   });
 
   it('retargets a quick-link card instead, once', () => {
     const c = mount({ type: 'quickLink', attrs: { blockId: 'r-1', refType: 'url', url: 'https://example.com', label: 'Docs' } });
     c.links.retargetId = 'r-1';
-    c.links.choosePick({ type: 'document', id: 'd-1', title: 'Minutes' });
+    c.links.choosePick({ body: 'document', id: 'd-1', title: 'Minutes' });
     expect(c.editor!.state.doc.firstChild!.attrs).toMatchObject({ refType: 'document', targetDocId: 'd-1', label: 'Minutes' });
     expect(c.links.retargetId).toBeNull();
   });

@@ -5,7 +5,7 @@
 // The phone's filter chips: never the term, the sort or the view, which have
 // controls of their own. Their number is the Filter button's count.
 import * as m from '#lib/paraglide/messages.js';
-import { typeItems } from '#lib/features/query/index.ts';
+import { bodyItems } from '#lib/features/query/index.ts';
 import type { SearchParams } from '#lib/features/search/index.ts';
 
 export interface ActiveFilter {
@@ -28,7 +28,7 @@ export function activeFilters(
     out.push({ key: `tag:${tag.toLowerCase()}`, label: tag, remove: { tags: applied.tags.filter((t) => t !== tag) } });
   }
   if (applied.type) {
-    const label = typeItems().find((t) => t.value === applied.type)?.label ?? applied.type;
+    const label = bodyItems().find((t) => t.value === applied.type)?.label ?? applied.type;
     out.push({ key: 'type', label, remove: { type: null } });
   }
   if (applied.space) {

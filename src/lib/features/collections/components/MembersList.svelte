@@ -14,9 +14,10 @@
 
   const rows = $derived(
     memberRows(
-      members.map((member) => ({ id: member.id, type: member.type, title: member.title, href: member.url, label: member.label, source: member.pluginLabel })),
+      members.map((member) => ({ id: member.id, body: member.body, title: member.title, href: member.url, label: member.label, source: member.pluginLabel })),
       {
-        types: { page: m.node_type_page(), document: m.node_type_document(), collection: m.node_type_collection() },
+        kinds: { page: m.node_type_page(), document: m.node_type_document(), collection: m.node_type_collection() },
+        none: m.node_type_none(),
         kind: (type, source) => m.collection_member_kind({ type, source }),
       }
     )

@@ -11,7 +11,7 @@
   import { styleNonceFor } from '#lib/platform/styleNonce.ts';
   let { data } = $props();
 
-  const headTitle = $derived(data.kind === 'page' ? data.title : data.kind === 'document' ? data.doc.title : data.kind === 'collection' ? data.collection.title : '');
+  const headTitle = $derived(data.kind === 'page' ? data.title : data.kind === 'document' ? data.doc.title : data.kind === 'collection' ? data.collection.title : data.node.title);
 </script>
 
 <svelte:head>
@@ -45,5 +45,11 @@
   {#key data.collection.id}
     <NodeHeader view={data.header} />
     <CollectionNodeView collection={data.collection} members={data.members} source={data.source} canWrite={data.canEdit} />
+  {/key}
+
+{:else if data.kind === 'node'}
+  <!-- A node without a body: its header is all of its page. -->
+  {#key data.node.id}
+    <NodeHeader view={data.header} />
   {/key}
 {/if}

@@ -19,7 +19,8 @@ export interface SpaceOption {
   name: string;
 }
 
-export function typeItems(): PickerItem[] {
+// The kinds of body, for a condition on `body`.
+export function bodyItems(): PickerItem[] {
   return [
     { value: 'page', label: m.editor_intrinsic_condition_type_page() },
     { value: 'document', label: m.editor_intrinsic_condition_type_document() },
@@ -37,7 +38,7 @@ export function localeItems(): PickerItem[] {
 // collapses a regular space.
 const INDENT = ' ';
 export function classItems(classOptions: readonly NodeClassOption[]): PickerItem[] {
-  return classOptions.map((c) => ({ value: c.id, label: `${INDENT.repeat(Math.max(0, c.depth - 1))}${c.label}` }));
+  return classOptions.map((c) => ({ value: c.id, label: `${INDENT.repeat(c.depth)}${c.label}` }));
 }
 
 export function spaceItems(spaces: readonly SpaceOption[]): PickerItem[] {

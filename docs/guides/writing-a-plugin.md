@@ -172,5 +172,5 @@ When a plugin leaves, move its block kinds into `RETIRED_BLOCK_KINDS`
 (`src/lib/plugins/index.ts`: the kind, the plugin's id and the kind's name per
 language) — pure data, no code of the plugin — so its unknown blocks say
 whose they were ("Block of an unavailable plugin: Nextcloud folder") instead
-of only their node type. There is no script that removes its blocks from
+of only their block's node type. There is no script that removes its blocks from
 every page for good; one would run with a backup first.

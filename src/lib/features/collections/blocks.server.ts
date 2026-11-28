@@ -18,7 +18,7 @@ const HIDDEN: CollectionBlockData = { state: 'hidden' };
 
 const embedMember = (member: CollectionMember): EmbedMember => ({
   id: member.id,
-  type: member.type,
+  body: member.body,
   title: member.title,
   href: member.url,
   label: member.labelText,

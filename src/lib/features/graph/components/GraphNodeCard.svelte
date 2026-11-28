@@ -9,12 +9,12 @@
   import { Button, Badge } from '#lib/design-system/index.ts';
   import Icon from '#lib/design-system/Icon.svelte';
   import * as m from '#lib/paraglide/messages.js';
-  import type { NodeType } from '#lib/features/nodes/index.ts';
+  import type { BodyKind } from '#lib/features/nodes/index.ts';
 
   let {
     title,
     href,
-    type,
+    body,
     className = null,
     spaceName = null,
     connections,
@@ -25,7 +25,8 @@
   }: {
     title: string;
     href: string;
-    type: NodeType;
+    // Null for a node without a body.
+    body: BodyKind | null;
     className?: string | null;
     spaceName?: string | null;
     connections: number;
@@ -43,7 +44,7 @@
     <Button type="button" variant="ghost" size="sm" icon aria-label={m.graph_node_card_close()} title={m.graph_node_card_close()} onclick={onClose}><Icon name="x" size={14} /></Button>
   </div>
   <dl class="node-card-meta">
-    <div><dt>{m.graph_panel_filter_type()}</dt><dd><Badge tone={type === 'document' ? 'info' : 'accent'}>{type === 'document' ? m.graph_view_legend_document() : type === 'collection' ? m.graph_view_legend_collection() : m.graph_view_legend_page()}</Badge></dd></div>
+    <div><dt>{m.graph_panel_filter_type()}</dt><dd><Badge tone={body === 'document' ? 'info' : body ? 'accent' : 'neutral'}>{body === 'document' ? m.graph_view_legend_document() : body === 'collection' ? m.graph_view_legend_collection() : body === 'page' ? m.graph_view_legend_page() : m.graph_view_legend_none()}</Badge></dd></div>
     {#if className}<div><dt>{m.graph_panel_filter_class()}</dt><dd>{className}</dd></div>{/if}
     {#if spaceName}<div><dt>{m.graph_panel_filter_space()}</dt><dd>{spaceName}</dd></div>{/if}
     <div><dt>{m.graph_node_card_connections()}</dt><dd>{connections}</dd></div>

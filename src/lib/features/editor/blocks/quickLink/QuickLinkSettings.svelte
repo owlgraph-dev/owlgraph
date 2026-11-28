@@ -23,7 +23,7 @@
   const url = $derived((attrs.url as string | undefined) ?? '');
   const urlInvalid = $derived(!!url && !isValidUrl(url));
   const typeLabel = $derived(refType === 'document' ? m.editor_block_settings_quick_link_type_document() : m.editor_block_settings_quick_link_type_page());
-  const targetText = $derived((attrs.label as string) || (attrs.targetSlug as string) || typeLabel);
+  const targetText = $derived((attrs.label as string) || typeLabel);
 
   const variantLabel: Record<QuickLinkVariant, () => string> = {
     link: m.editor_block_settings_quick_link_style_bare,

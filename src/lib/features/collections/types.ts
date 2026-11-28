@@ -3,11 +3,11 @@
 // This file is part of owlgraph. See LICENSE and PLUGIN-EXCEPTION.md.
 
 import type { LocalizedText } from '#lib/platform/i18n/localizedText.ts';
-import type { NodeType } from '#lib/features/nodes/index.ts';
+import type { BodyKind } from '#lib/features/nodes/index.ts';
 
 export interface CollectionMember {
   id: string;
-  type: NodeType;
+  body: BodyKind | null;
   title: string;
   url: string;
   /** From 1 among the members this viewer may read, so one they may not read leaves no gap to count. */

@@ -5,6 +5,7 @@
 import { describe, expect, inject, it } from 'vitest';
 import { db } from '#lib/platform/db.server.ts';
 import { createPage } from '#lib/features/pages/server.ts';
+import { createDocument } from '#lib/features/documents/server.ts';
 import {
   deleteNodeClass,
   deletePropertyDefinition,
@@ -28,15 +29,13 @@ import { userOf } from '#tests/integration/users.ts';
 // refusal as a failure carrying the message.
 
 const seed = inject('seed');
-const CORE = ['node', 'page', 'document', 'collection'];
 
 /** The catalogue row of a class by key, as the classes page loads it. */
 const rowOf = async (slug: string) => (await listNodeClasses()).find((c) => c.slug === slug);
-const typeId = async (slug: 'page' | 'document') => (await rowOf(slug))!.id;
 
 let n = 0;
-/** A domain class of the test's own under `parentId`. */
-const domainClass = async (base: string, parentId: string, propertyGroup?: string) => {
+/** A class of the test's own under `parentId`, or at the top. */
+const domainClass = async (base: string, parentId: string | null = null, propertyGroup?: string) => {
   const slug = `int-${base}-${++n}`;
   const label = `Int ${base} ${n}`;
   return { ...(await upsertNodeClass({ slug, label: { en: label }, parentId, propertyGroup })), label };
@@ -53,35 +52,29 @@ const corePage = async () => {
 };
 
 describe('the class catalog', () => {
-  it('lists the core classes, deletes none of them, and refuses a domain class under a core key as reserved', async () => {
-    const catalog = await listNodeClasses();
-    for (const slug of CORE) {
-      const row = catalog.find((c) => c.slug === slug);
-      expect(row?.kind, slug).toBe(slug === 'node' ? 'root' : 'type');
-      await expect(deleteNodeClass(row!.id), slug).rejects.toMatchObject({ code: 'class_protected' });
-    }
-    expect((await listNodeClasses()).filter((c) => CORE.includes(c.slug)).map((c) => c.slug).sort()).toEqual([...CORE].sort());
-
-    const refused = upsertNodeClass({ slug: 'page', label: { en: 'Not allowed' }, parentId: await typeId('page') });
-    await expect(refused).rejects.toMatchObject({ code: 'reserved_key', message: expect.stringContaining('reserved') });
+  it('holds only classes of the instance’s own: none is a kind of body, so a kind’s name is a key like any other', async () => {
+    expect((await listNodeClasses()).map((c) => c.slug)).not.toContain('node');
+    const named = await upsertNodeClass({ slug: 'document', label: { en: 'Document class' } });
+    expect(await rowOf('document')).toMatchObject({ id: named.id, parent_id: null, depth: 0 });
+    await deleteNodeClass(named.id);
   });
 
-  it('refuses to delete a class while a node has it, counting the node meanwhile, and deletes it once the node is back to its type', async () => {
-    const cls = await domainClass('assigned', await typeId('page'));
+  it('refuses to delete a class while a node has it, counting the node meanwhile, and deletes it once the node has no class', async () => {
+    const cls = await domainClass('assigned');
     const page = await createPage(`Assigned ${n}`, await userOf('admin'), { visibility: 'restricted' });
     await setNodeClasses(page.id, [cls.id]);
 
     await expect(deleteNodeClass(cls.id)).rejects.toMatchObject({ code: 'class_in_use', message: 'Cannot delete a class that is still assigned to nodes.' });
     expect((await rowOf(cls.slug))?.node_count).toBe(1);
 
-    expect((await setNodeClasses(page.id, [])).map((c) => c.slug)).toEqual(['page']);
+    expect(await setNodeClasses(page.id, [])).toEqual([]);
     expect((await rowOf(cls.slug))?.node_count).toBe(0);
     await deleteNodeClass(cls.id);
     expect(await rowOf(cls.slug)).toBeUndefined();
   });
 
   it('refuses to delete a class that still has subclasses, listing the child directly under its parent one level deeper, and deletes it once they are gone', async () => {
-    const parent = await domainClass('parent', await typeId('page'));
+    const parent = await domainClass('parent');
     const child = await domainClass('child', parent.id);
 
     await expect(deleteNodeClass(parent.id)).rejects.toMatchObject({ code: 'class_has_children', message: expect.stringContaining('subclasses') });
@@ -96,39 +89,31 @@ describe('the class catalog', () => {
 });
 
 describe('moving a class', () => {
-  it('is refused under itself or one of its subclasses, and under another node type while a node carries it or a subclass — and leaves it where it was', async () => {
-    const parent = await domainClass('mover', await typeId('page'));
+  it('is refused under itself or one of its subclasses, leaving it where it was, and moves under another class or to the top, its subtree with it, while a node has it', async () => {
+    const parent = await domainClass('mover');
     const child = await domainClass('moved-child', parent.id);
+    const other = await domainClass('other-parent');
     const move = (parentId: string) => upsertNodeClass({ id: parent.id, slug: parent.slug, label: { en: parent.label }, parentId });
 
     for (const into of [parent.id, child.id]) {
       await expect(move(into)).rejects.toMatchObject({ code: 'class_cycle', message: 'A class cannot be moved under itself or one of its subclasses.' });
     }
+    expect(await rowOf(parent.slug)).toMatchObject({ parent_slug: null, depth: 0 });
 
     const page = await createPage(`Carries the child ${n}`, await userOf('admin'), { visibility: 'restricted' });
     await setNodeClasses(page.id, [child.id]);
-    await expect(move(await typeId('document'))).rejects.toMatchObject({
-      code: 'class_reparent_blocked',
-      message: 'Cannot move this class under a different node type while nodes still carry it or one of its subclasses.',
-    });
-    for (const [cls, under] of [
-      [parent, 'page'],
-      [child, parent.slug],
-    ] as const) {
-      expect(await rowOf(cls.slug), cls.slug).toMatchObject({ parent_slug: under, node_type: 'page' });
-    }
-
-    // Nothing carries it any more: it moves, its subtree with it.
-    await setNodeClasses(page.id, []);
-    await move(await typeId('document'));
-    expect(await rowOf(parent.slug)).toMatchObject({ parent_slug: 'document', node_type: 'document' });
-    expect(await rowOf(child.slug)).toMatchObject({ parent_slug: parent.slug, node_type: 'document' });
+    await move(other.id);
+    expect(await rowOf(parent.slug)).toMatchObject({ parent_slug: other.slug, depth: 1 });
+    expect(await rowOf(child.slug)).toMatchObject({ parent_slug: parent.slug, depth: 2 });
+    await move('');
+    expect(await rowOf(parent.slug)).toMatchObject({ parent_slug: null, depth: 0 });
+    expect((await getNodeClassFields(page.id))!.classes.map((c) => c.id)).toEqual([child.id]);
   });
 });
 
 describe('fields on a classified node', () => {
   it("gives a subclass's page its own group's fields and its ancestors', named after the ancestor; the catalog counts one inherited group, and the parent picker leaves out the class and its descendants", async () => {
-    const parent = await domainClass('fields-parent', await typeId('page'), 'core');
+    const parent = await domainClass('fields-parent', null, 'core');
     const child = await domainClass('fields-child', parent.id, 'edge');
     const page = await corePage();
     await setNodeClasses(page.id, [child.id]);
@@ -136,7 +121,7 @@ describe('fields on a classified node', () => {
     // What the page properties dialog renders.
     const fields = (await getNodeClassFields(page.id))!;
     expect(fields.classes).toMatchObject([{ id: child.id, label: child.label }]);
-    expect(fields.groups.map((g) => [g.slug, g.fromClass.id, g.fromClass.label])).toEqual([
+    expect(fields.groups.map((g) => [g.slug, g.from.classId, g.from.label])).toEqual([
       ['edge', child.id, child.label],
       ['core', parent.id, parent.label],
     ]);
@@ -151,11 +136,10 @@ describe('fields on a classified node', () => {
     expect(inheritedGroups(catalog, child.parent_id)).toEqual(['core']);
     const excluded = subtreeOf(catalog, parent.id);
     expect([...excluded].sort()).toEqual([parent.id, child.id].sort());
-    expect(excluded.has(await typeId('page'))).toBe(false);
   });
 
   it('gives a node with several classes the groups of each, a group their chains share once, and names each group after the class that carries it', async () => {
-    const shared = await domainClass('fields-shared', await typeId('page'), 'core');
+    const shared = await domainClass('fields-shared', null, 'core');
     const left = await domainClass('fields-left', shared.id, 'edge');
     const right = await domainClass('fields-right', shared.id);
     const page = await corePage();
@@ -163,11 +147,24 @@ describe('fields on a classified node', () => {
 
     const fields = (await getNodeClassFields(page.id))!;
     expect(fields.classes.map((c) => c.id).sort()).toEqual([left.id, right.id].sort());
-    expect(fields.groups.map((g) => [g.slug, g.fromClass.id])).toEqual([
+    expect(fields.groups.map((g) => [g.slug, g.from.classId])).toEqual([
       ['edge', left.id],
       ['core', shared.id],
     ]);
     expect(fields.definitions.filter((d) => d.name === 'core:status')).toHaveLength(1);
+  });
+
+  it('gives a document its kind of body’s fields after its classes’, named after the kind, and a plain page none', async () => {
+    const cls = await domainClass('fields-on-document', null, 'core');
+    const admin = await userOf('admin');
+    const doc = await createDocument({ bytes: Buffer.from('# Note'), mime: 'text/markdown', filename: 'note.md', title: `Fielded ${n}`, createdBy: admin.id, user: admin });
+    expect((await getNodeClassFields(doc.id))!.groups.map((g) => [g.slug, g.from.classId, g.from.label])).toEqual([['documents', null, 'Document']]);
+    await setNodeClasses(doc.id, [cls.id]);
+    expect((await getNodeClassFields(doc.id))!.groups.map((g) => [g.slug, g.from.classId, g.from.label])).toEqual([
+      ['core', cls.id, cls.label],
+      ['documents', null, 'Document'],
+    ]);
+    expect(await getNodeClassFields((await corePage()).id)).toBeNull();
   });
 });
 

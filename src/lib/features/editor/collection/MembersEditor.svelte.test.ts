@@ -18,11 +18,11 @@ const COLLECTION = 'c0000000-0000-4000-8000-000000000001';
 const SPACE = { id: 'ns-default', name: 'Default', slug: null };
 
 function member(id: string, title: string, extra: Partial<CollectionMember> = {}): CollectionMember {
-  return { id, type: 'page', title, url: `/${id}`, position: 1, label: null, labelText: null, plugin: null, pluginLabel: null, ...extra };
+  return { id, body: 'page', title, url: `/${id}`, position: 1, label: null, labelText: null, plugin: null, pluginLabel: null, ...extra };
 }
 
-function node(id: string, title: string, type: NodeSearchResult['type'] = 'collection'): NodeSearchResult {
-  return { type, id, title, slug: id, href: `/${id}`, space: SPACE.name, plugin: null, pluginLabel: null };
+function node(id: string, title: string, body: NodeSearchResult['body'] = 'collection'): NodeSearchResult {
+  return { body, id, title, slug: id, href: `/${id}`, space: SPACE.name, plugin: null, pluginLabel: null };
 }
 
 
@@ -98,7 +98,7 @@ describe("the members editor's picker", () => {
     await expect.element(picker.getByText(`Title contains “${token}” · 12+ matches`)).toBeVisible();
     const asked = searchParams(calls.find((c) => c.url.startsWith('/api/node-search'))!);
     expect(asked.get('q')).toBe(token);
-    expect(asked.get('types')).toBe('page,document,collection');
+    expect(asked.get('bodies')).toBe('page,document,collection');
     expect(asked.get('exclude')).toBe(COLLECTION);
 
     // The list scrolls under the search field; neither the field nor the page moves.
@@ -128,16 +128,16 @@ describe("the members editor's picker", () => {
     const calls = stubFetch((call) => {
       if (call.url.startsWith('/api/node-search')) {
         const q = searchParams(call).get('q');
-        const types = searchParams(call).get('types')!.split(',');
+        const bodies = searchParams(call).get('bodies')!.split(',');
         // A page is titled as the first term: it is listed, and its type is an exact match.
-        if (q === token && types.includes('page')) return Response.json({ results: [node('p-made', token, 'page')], more: false, exact: ['page'] });
+        if (q === token && bodies.includes('page')) return Response.json({ results: [node('p-made', token, 'page')], more: false, exact: ['page'] });
         return Response.json({ results: [], more: false, exact: [] });
       }
       if (call.method === 'POST' && call.url === '/api/pages') return Response.json({ id: 'p-fresh', slug: 'made-token-fresh', spaceSlug: null });
       if (call.method === 'POST' && call.url === '/api/documents') return Response.json({ id: 'd-paper', slug: 'made-token-paper' });
       if (call.method === 'POST' && call.url === `/api/collections/${COLLECTION}/members`) {
         const id = (call.body as { nodeId: string }).nodeId;
-        members = [...members, id === 'p-fresh' ? member('p-fresh', fresh) : member('d-paper', paper, { type: 'document' })];
+        members = [...members, id === 'p-fresh' ? member('p-fresh', fresh) : member('d-paper', paper, { body: 'document' })];
         return membersAnswer(members);
       }
     });

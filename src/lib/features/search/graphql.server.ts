@@ -3,15 +3,15 @@
 // This file is part of owlgraph. See LICENSE and PLUGIN-EXCEPTION.md.
 
 // The `search` query field; the host schema registers it.
-import { builder, NodeTypeEnum } from '#lib/features/query/graphql/builder.server.ts';
+import { builder, BodyKindEnum } from '#lib/features/query/graphql/builder.server.ts';
 import { searchContent, type SearchHit } from '#lib/features/search/server.ts';
-import type { NodeType } from '#lib/features/nodes/index.ts';
+import type { BodyKind } from '#lib/features/nodes/index.ts';
 
 const SearchResult = builder.objectRef<SearchHit>('SearchResult').implement({
   description: 'A single content item matching a search, scoped to the requesting user.',
   fields: (t) => ({
     id: t.exposeID('id'),
-    type: t.expose('type', { type: NodeTypeEnum }),
+    body: t.expose('body', { type: BodyKindEnum, description: 'Its kind of body: text search reads a body.' }),
     title: t.exposeString('title'),
     url: t.exposeString('url', { description: 'Relative URL at which the item can be viewed.' }),
     snippet: t.exposeString('snippet', {
@@ -28,10 +28,10 @@ export function registerSearchQueryFields(): void {
         "Full-text search over readable pages and documents — titles, text and metadata, ranked by relevance. Each node is matched in its own content language (its `locale`), and the query is read in every language a node can carry, so one query finds each language's inflections. Results are limited to what the requesting user is allowed to read.",
       args: {
         text: t.arg.string({ required: true, description: 'The search text.' }),
-        types: t.arg({
-          type: [NodeTypeEnum],
+        bodies: t.arg({
+          type: [BodyKindEnum],
           required: false,
-          description: 'Restrict results to these content types. Omit for all types.'
+          description: 'Restrict results to nodes with these kinds of body. Omit for all.'
         }),
         first: t.arg.int({
           required: false,
@@ -43,7 +43,7 @@ export function registerSearchQueryFields(): void {
       resolve: (_root, args, ctx) =>
         searchContent(ctx.user, {
           text: args.text,
-          types: (args.types ?? null) as NodeType[] | null,
+          bodies: (args.bodies ?? null) as BodyKind[] | null,
           first: args.first,
           offset: args.offset
         })

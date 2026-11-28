@@ -19,7 +19,7 @@ function stem(name: string): string {
 
 export function searchText(node: PluginSearchNode): string {
   let words: string[];
-  if (node.type === 'collection') {
+  if (node.body === 'collection') {
     const ref = collectionRef(node.ref);
     words = [ref.name, ...segments(ref.path)];
   } else {

@@ -26,7 +26,7 @@ export const POST: RequestHandler<Params> = async ({ params, request, locals }) 
   const body = await request.json().catch(() => ({}));
   if (!body?.doc || typeof body.doc !== 'object') return apiError('invalid_request', { field: 'doc' });
   const versionId = await captureStandaloneVersion({
-    nodeType: 'page',
+    body: 'page',
     nodeId: params.id,
     // A client that didn't unwrap its unknown blocks is unwrapped here (docs/architecture/blocks/anatomy.md, "Unknown blocks").
     payload: unwrapUnknown(body.doc as JsonDoc),

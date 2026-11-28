@@ -10,7 +10,7 @@ import { normalizeUrl, quickLinkTargetAttrs, type QuickLinkTarget } from '#lib/f
 import { setBlockAttrsById } from '#lib/features/content/editor.ts';
 import type { SitePage } from '../shared/sitePages';
 
-export type LinkResult = { type: 'page' | 'document'; id: string; slug?: string; title: string };
+export type LinkResult = { body: 'page' | 'document'; id: string; title: string };
 
 export class LinkInsertion {
   // The selection when the picker opened, since focusing its input blurs the
@@ -44,11 +44,11 @@ export class LinkInsertion {
     this.retargetId = null;
   };
 
-  applyInline = (page: { id: string; slug: string; title: string }) => {
+  applyInline = (page: { id: string; title: string }) => {
     const editor = this.#editor();
     if (!editor || !this.range) return;
     const { from, to } = this.range;
-    const attrs = { targetPageId: page.id, targetSlug: page.slug };
+    const attrs = { targetPageId: page.id };
     if (from === to) {
       editor.chain().focus().insertContentAt(from, { type: 'text', text: page.title, marks: [{ type: 'pageLink', attrs }] }).run();
     } else {
@@ -97,11 +97,11 @@ export class LinkInsertion {
 
   choosePick = (r: LinkResult) => {
     if (this.retargetId) {
-      if (r.type === 'document') this.placeQuickLink({ refType: 'document', targetDocId: r.id, label: r.title });
-      else this.placeQuickLink({ refType: 'page', targetPageId: r.id, targetSlug: r.slug ?? '', label: r.title });
+      if (r.body === 'document') this.placeQuickLink({ refType: 'document', targetDocId: r.id, label: r.title });
+      else this.placeQuickLink({ refType: 'page', targetPageId: r.id, label: r.title });
       return;
     }
-    if (r.type === 'document') this.applyDocInline({ id: r.id, title: r.title });
-    else this.applyInline({ id: r.id, slug: r.slug ?? '', title: r.title });
+    if (r.body === 'document') this.applyDocInline({ id: r.id, title: r.title });
+    else this.applyInline({ id: r.id, title: r.title });
   };
 }

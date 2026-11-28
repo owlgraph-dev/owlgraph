@@ -4,9 +4,8 @@
   This file is part of owlgraph. See LICENSE and PLUGIN-EXCEPTION.md.
 -->
 <script lang="ts">
-  // A node's classes, any number of them. Only the classes under the node's
-  // type are offered: the hierarchy bounds what a node can be, and with none
-  // chosen it is its type alone (docs/architecture/semantic-layer.md).
+  // A node's classes, any number of them or none. Every class is offered,
+  // whatever the node holds (docs/architecture/semantic-layer.md).
   import { untrack } from 'svelte';
   import * as m from '#lib/paraglide/messages.js';
   import { FormField, MultiSelect } from '#lib/design-system/index.ts';
@@ -17,9 +16,9 @@
     nodeClasses = [],
     onSetNodeClasses,
   }: {
-    // Every class the node has: its own, or its type class alone.
+    // Every class the node has.
     nodeClassIds?: string[];
-    // Every assignable class (types + domain classes); narrowed below.
+    // Every class there is, in tree order.
     nodeClasses?: NodeClassOption[];
     onSetNodeClasses?: (ids: string[]) => Promise<{ ok: boolean; error?: string } | undefined>;
   } = $props();
@@ -29,10 +28,7 @@
   $effect(() => {
     current = nodeClassIds;
   });
-  // A node always has a class until the type classes go, so its classes name its type.
-  const nodeType = $derived(nodeClasses.find((c) => current.includes(c.id))?.nodeType ?? null);
-  const typeClass = $derived(nodeClasses.find((c) => c.kind === 'type' && c.nodeType === nodeType) ?? null);
-  const options = $derived(nodeClasses.filter((c) => c.kind === 'domain' && (nodeType === null || c.nodeType === nodeType)));
+  const options = $derived(nodeClasses);
   const chosen = $derived(options.filter((c) => current.includes(c.id)));
   let error = $state<string | null>(null);
 
@@ -60,7 +56,7 @@
         items={options.map((c) => ({ value: c.id, label: c.label }))}
         value={chosen.map((c) => c.id)}
         onValueChange={choose}
-        placeholder={typeClass?.label ?? ''}
+        placeholder={m.editor_class_field_none()}
         disabled={!onSetNodeClasses}
         invalid={!!error}
         width="full"

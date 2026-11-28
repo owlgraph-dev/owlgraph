@@ -28,7 +28,7 @@ Being on the allowlist doesn't mean "no authorization" — it means the route is
 responsible for its own. Two shapes show up among the current entries:
 
 - Re-deriving per-resource visibility internally: `/[[space]]/[slug]`
-  (dispatches to a page, a document or a collection by node type — see routing.md for how the
+  (dispatches to a page, a document, a collection or a node's header by its kind of body — see routing.md for how the
   space segment resolves), `/api/media/[id]`, and `/api/documents/[id]/content` are
   public routes whose handlers apply the node check below. A node the caller
   may not read is answered as one that does not exist, in the same words:
@@ -128,7 +128,7 @@ pure, plus `access.server.ts` for the share/membership lookups):
 
    `visibility` and `created_by` live on the shared `nodes` row (see
    [architecture/overview.md](overview.md#the-node-model)), not on `pages`/
-   `documents` themselves — so this check is defined once for every node type.
+   `documents` themselves — so this check is defined once for every node, whatever its body.
    SQL call sites compose the same predicate via `readableNodes()`
    (`src/lib/features/nodes/nodes.server.ts`) rather than each hand-rolling it;
    the pure functions in `access.ts` take one `NodeAccess` shape

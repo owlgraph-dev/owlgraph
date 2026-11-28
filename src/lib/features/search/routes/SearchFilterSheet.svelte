@@ -13,7 +13,7 @@
   import type { NodeClassOption } from '#lib/features/semantic/index.ts';
   import { effectiveSort, searchHref, type SearchSpaceOption, type SearchParams, type SearchSort } from '#lib/features/search/index.ts';
   import { ALL, orNull, classPickerItems, typePickerItems, spacePickerItems, sortItems } from './filterItems';
-  import type { NodeType } from '#lib/features/nodes/index.ts';
+  import type { BodyKind } from '#lib/features/nodes/index.ts';
 
   let {
     open = $bindable(false),
@@ -109,7 +109,7 @@
     <FormField label={m.search_page_filter_type()} group>
       <SegmentedControl type="single" stretch value={pending.type ?? ALL} ariaLabel={m.search_page_filter_type()}>
         {#each typePickerItems() as item (item.value)}
-          <SegmentedControlItem value={item.value} onclick={() => (pending = { ...pending, type: orNull<NodeType>(item.value) })}>{item.label}</SegmentedControlItem>
+          <SegmentedControlItem value={item.value} onclick={() => (pending = { ...pending, type: orNull<BodyKind>(item.value) })}>{item.label}</SegmentedControlItem>
         {/each}
       </SegmentedControl>
     </FormField>

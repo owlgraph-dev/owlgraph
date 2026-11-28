@@ -111,7 +111,7 @@ describe('the collection block', () => {
     await vi.waitFor(() => expect(make.elements()).toHaveLength(1));
     await expect.element(make).toMatchTextContent(`New collection “${title}”`);
     await expect.element(make).toMatchTextContent(`in ${SPACE.name}`);
-    expect(new URL(calls.find((c) => c.url.startsWith('/api/node-search'))!.url, 'http://localhost').searchParams.get('types')).toBe('collection');
+    expect(new URL(calls.find((c) => c.url.startsWith('/api/node-search'))!.url, 'http://localhost').searchParams.get('bodies')).toBe('collection');
     await make.click();
 
     await expect.element(picker).not.toBeInTheDocument();
@@ -131,7 +131,7 @@ describe('a plugin’s collections in the collection block’s picker', () => {
     page.data = { user: { id: 'u-admin', role: 'admin' } };
     const source = pluginKind!.source!;
     const label = pluginLabel(source);
-    const mirrored = { type: 'collection', id: MIRRORED, title: 'Ablage', slug: 'ablage', href: '/ablage', space: SPACE.name, plugin: source, pluginLabel: label };
+    const mirrored = { body: 'collection', id: MIRRORED, title: 'Ablage', slug: 'ablage', href: '/ablage', space: SPACE.name, plugin: source, pluginLabel: label };
     stubFetch((call) => (call.url.startsWith('/api/node-search') ? Response.json({ results: [mirrored], more: false, exact: ['collection'] }) : undefined));
     const { updates, swapEmbed } = await panel(new Set());
     const picker = await openPicker();

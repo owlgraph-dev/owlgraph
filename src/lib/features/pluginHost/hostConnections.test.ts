@@ -18,7 +18,7 @@ const fake = vi.hoisted(() => ({
 }));
 
 vi.mock('#lib/platform/db.server.ts', () => ({ db: { begin: async (run: (sql: unknown) => unknown) => run({}) } }));
-vi.mock('#lib/features/nodes/server.ts', () => ({ getNodeType: async () => null, resolveShareLink: async () => null }));
+vi.mock('#lib/features/nodes/server.ts', () => ({ getNodeBody: async () => null, resolveShareLink: async () => null }));
 vi.mock('#lib/features/pages/server.ts', () => ({ getPage: async () => null, userCanWritePage: async () => false }));
 vi.mock('#lib/features/collections/server.ts', () => ({}));
 vi.mock('#lib/features/documents/server.ts', () => ({}));

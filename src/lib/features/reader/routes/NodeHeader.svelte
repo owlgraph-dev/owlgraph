@@ -49,6 +49,10 @@
         {/if}
       </li>
     {/each}
+    <!-- What it is, when no class says: its kind of body. -->
+    {#if view.classes.length === 0}
+      <li title={m.node_kind()}><Badge tone="accent">{view.kind}</Badge></li>
+    {/if}
     {#if sourceLabel}
       <li title={m.node_source()}><Badge tone="info">{sourceLabel}</Badge></li>
     {/if}

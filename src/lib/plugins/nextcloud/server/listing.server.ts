@@ -248,7 +248,7 @@ async function record(host: PluginHost, collection: PluginNode, path: string, li
 /** GET listing?c=<collection>&p=<path>&sort=&dir=&offset=&limit=[&r=<the page it is shown on>] */
 export async function listingRoute(request: PluginRequest, host: PluginHost): Promise<Response> {
   const collection = await host.nodes.read(request.query.get('c') ?? '');
-  if (!collection || collection.type !== 'collection') return host.respond.error(404, 'not_found');
+  if (!collection || collection.body !== 'collection') return host.respond.error(404, 'not_found');
   const q = listingQuery(request.query);
   if (!q) return host.respond.error(400, 'invalid_request');
   return host.respond.json(await listingOf(host, collection, q, { network: true, returnTo: request.query.get('r') }));

@@ -15,7 +15,7 @@ import { getIncomingEdges, getGraph, getLocalGraph } from './server';
 
 const seed = inject('seed');
 
-type Graph = { nodes: { id: string; type: string }[]; edges: { source: string; target: string; relationshipType?: string }[] };
+type Graph = { nodes: { id: string; body: string | null }[]; edges: { source: string; target: string; relationshipType?: string }[] };
 
 const nodeIds = (graph: Graph) => graph.nodes.map((n) => n.id);
 const edgeEnds = (graph: Graph) => graph.edges.flatMap((e) => [e.source, e.target]);
@@ -45,7 +45,7 @@ describe('the local graph', () => {
     const local = await getLocalGraph(seed.graphPageId, await userOf('admin'));
     expect(local.focusId).toBe(seed.graphPageId);
     expect(local.nodes).toEqual(
-      expect.arrayContaining([expect.objectContaining({ id: seed.publicId, type: 'page' }), expect.objectContaining({ id: seed.publicDocId, type: 'document' })])
+      expect.arrayContaining([expect.objectContaining({ id: seed.publicId, body: 'page' }), expect.objectContaining({ id: seed.publicDocId, body: 'document' })])
     );
   });
 

@@ -5,7 +5,7 @@
 // Shared by the filter row and the phone's filter sheet, so a filter reads the
 // same in both. Every value is what the URL carries, never a label.
 import * as m from '#lib/paraglide/messages.js';
-import { classItems, typeItems, type PickerItem } from '#lib/features/query/index.ts';
+import { classItems, bodyItems, type PickerItem } from '#lib/features/query/index.ts';
 import type { NodeClassOption } from '#lib/features/semantic/index.ts';
 import type { SearchSpaceOption, SearchSort } from '#lib/features/search/index.ts';
 
@@ -29,7 +29,7 @@ export function matchItems(): PickerItem[] {
 }
 
 export function typePickerItems(): PickerItem[] {
-  return [{ value: ALL, label: m.search_page_filter_type_all() }, ...typeItems()];
+  return [{ value: ALL, label: m.search_page_filter_type_all() }, ...bodyItems()];
 }
 
 export function spacePickerItems(spaces: readonly SearchSpaceOption[]): PickerItem[] {

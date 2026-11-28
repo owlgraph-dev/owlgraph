@@ -12,7 +12,7 @@ import { randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import pino, { type Logger } from 'pino';
-import type { NodeType, Visibility } from '#lib/features/nodes/index.ts';
+import type { BodyKind, Visibility } from '#lib/features/nodes/index.ts';
 import type { DocumentSource } from '#lib/features/documents/index.ts';
 
 export type { Logger };
@@ -210,7 +210,7 @@ export interface EventFields {
 
   'authz.denied': {
     action: string;
-    resourceType: NodeType | 'space' | 'route' | 'tool';
+    resourceType: BodyKind | 'space' | 'route' | 'tool';
     resourceId?: string;
     via: 'route' | 'api' | 'mcp';
   };
@@ -258,18 +258,18 @@ export interface EventFields {
   /** `source` is set for a document only. */
   'node.created': {
     nodeId: string;
-    nodeType: NodeType;
+    body: BodyKind;
     spaceId: string | null;
     actorId: string | null;
     source?: DocumentSource;
   };
   /** Never the URL: it is content. */
   'document.source_changed': { nodeId: string; from: DocumentSource; to: DocumentSource; actorId: string | null };
-  'node.deleted': { nodeId: string; nodeType: NodeType; actorId: string | null };
+  'node.deleted': { nodeId: string; body: BodyKind; actorId: string | null };
   /** `null` on either side is "inherits its space's access level". */
   'node.visibility_changed': {
     nodeId: string;
-    nodeType: NodeType;
+    body: BodyKind;
     from: Visibility | null;
     to: Visibility | null;
     actorId: string | null;
@@ -277,7 +277,7 @@ export interface EventFields {
   /** Narrowing grants to named users, not the widening share links (share.created/revoked). */
   'node.shares_changed': {
     nodeId: string;
-    nodeType: NodeType;
+    body: BodyKind;
     granteeIds: string[];
     addedIds: string[];
     removedIds: string[];

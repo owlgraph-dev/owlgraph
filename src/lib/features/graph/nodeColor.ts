@@ -5,7 +5,7 @@
 // Node colouring (docs/architecture/graph-view.md). Slots are assigned over the whole loaded
 // graph, so a filter never repaints the survivors. A class takes its slot by
 // its slug, never its localized label, so it keeps its colour in every language.
-import type { GraphNode } from './types';
+import { bodyOf, type GraphNode } from './types';
 import type { ColorBy } from './settings';
 
 // Scheme tokens. The slots' order is validated against colour-vision
@@ -32,6 +32,9 @@ export interface ColorLabels {
   page: string;
   document: string;
   collection: string;
+  // A node without a body, and one without a class.
+  none: string;
+  noClass: string;
   other: string;
   classLabel(classId: string): string | null;
   // The class's slug: the stable key its colour slot is assigned by.
@@ -44,20 +47,25 @@ export interface ColorLabels {
 const CLASS_SEP = '+';
 const classesKey = (n: GraphNode): string | null => (n.classIds?.length ? [...n.classIds].sort().join(CLASS_SEP) : null);
 const keyOf = (colorBy: ColorBy, n: GraphNode): string | null =>
-  colorBy === 'class' ? classesKey(n) : colorBy === 'space' ? (n.spaceId ?? null) : (n.type ?? 'page');
+  colorBy === 'class' ? classesKey(n) : colorBy === 'space' ? (n.spaceId ?? null) : bodyOf(n);
 /** Each class of a combination, by `name`, sorted. */
 const namesOf = (key: string, name: (id: string) => string | null): string[] =>
   key.split(CLASS_SEP).map((id) => name(id) ?? id).sort((a, b) => a.localeCompare(b));
 
 export function buildColorScheme(colorBy: ColorBy, allNodes: readonly GraphNode[], labels: ColorLabels): ColorScheme {
   if (colorBy === 'type') {
-    // A collection is the neutral colour on its own shape: no slot is spent on a node type.
+    // A collection and a node without a body are the neutral colour, each on its
+    // own shape: no slot is spent on a kind of body.
     return {
-      colorOf: (n) => (n.type === 'document' ? DOCUMENT_COLOR : n.type === 'collection' ? OTHER_COLOR : PAGE_COLOR),
+      colorOf: (n) => {
+        const body = bodyOf(n);
+        return body === 'document' ? DOCUMENT_COLOR : body === 'page' ? PAGE_COLOR : OTHER_COLOR;
+      },
       legend: (visibleNodes) => [
         { key: 'page', label: labels.page, color: PAGE_COLOR, shape: 'circle' },
         { key: 'document', label: labels.document, color: DOCUMENT_COLOR, shape: 'square' },
-        ...(visibleNodes.some((n) => n.type === 'collection') ? [{ key: 'collection', label: labels.collection, color: OTHER_COLOR, shape: 'diamond' as const }] : []),
+        ...(visibleNodes.some((n) => bodyOf(n) === 'collection') ? [{ key: 'collection', label: labels.collection, color: OTHER_COLOR, shape: 'diamond' as const }] : []),
+        ...(visibleNodes.some((n) => bodyOf(n) === null) ? [{ key: 'none', label: labels.none, color: OTHER_COLOR, shape: 'circle' as const }] : []),
       ],
     };
   }
@@ -78,7 +86,9 @@ export function buildColorScheme(colorBy: ColorBy, allNodes: readonly GraphNode[
     legend: (visibleNodes) => {
       const present = new Set(visibleNodes.map((n) => keyOf(colorBy, n)));
       const entries: LegendEntry[] = [];
-      let hasOther = present.has(null);
+      // A node with no class is neutral, as one past the last slot is.
+      const hasNone = present.has(null);
+      let hasOther = false;
       for (const key of keys) {
         if (!present.has(key)) continue;
         const slot = slotOf.get(key)!;
@@ -86,7 +96,8 @@ export function buildColorScheme(colorBy: ColorBy, allNodes: readonly GraphNode[
         entries.push({ key, label: labelOf(key), color: VIZ_COLORS[slot], shape: 'circle' });
       }
       entries.sort((a, b) => a.label.localeCompare(b.label));
-      if (hasOther) entries.push({ key: '__other', label: labels.other, color: OTHER_COLOR, shape: 'circle' });
+      if (hasNone && colorBy === 'class') entries.push({ key: '__none', label: labels.noClass, color: OTHER_COLOR, shape: 'circle' });
+      if (hasOther || (hasNone && colorBy !== 'class')) entries.push({ key: '__other', label: labels.other, color: OTHER_COLOR, shape: 'circle' });
       return entries;
     },
   };

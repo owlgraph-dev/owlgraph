@@ -129,8 +129,8 @@ describe('viewer scoping', () => {
     expect(titles((await nodesAs('editorA', eitherStatus)).nodes)).toEqual(all);
   });
 
-  it('a type EQ page condition run for a viewer includes the public and the internal page and leaves out the restricted one', async () => {
-    const { errors, nodes } = await nodesAs('viewer', { intrinsic: { field: 'TYPE', operator: 'EQ', value: 'page' } });
+  it('a body EQ page condition run for a viewer includes the public and the internal page and leaves out the restricted one', async () => {
+    const { errors, nodes } = await nodesAs('viewer', { intrinsic: { field: 'BODY', operator: 'EQ', value: 'page' } });
     expect(errors).toBeUndefined();
     const found = titles(nodes);
     expect(found).toContain(seed.publicTitle);

@@ -17,10 +17,10 @@ vi.mock('$app/navigation', async (original) => ({
   },
 }));
 
-const HIT = { id: 'p-1', type: 'page', title: 'E2E Public Page', url: '/e2e-public-page', snippet: '' };
+const HIT = { id: 'p-1', body: 'page', title: 'E2E Public Page', url: '/e2e-public-page', snippet: '' };
 
 function api() {
-  const asked: { text: string; types: unknown }[] = [];
+  const asked: { text: string; bodies: unknown }[] = [];
   vi.stubGlobal(
     'fetch',
     vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -53,7 +53,7 @@ describe('the search overlay’s results', () => {
     await userEvent.type(dialog.getByPlaceholder('Search…'), 'Public');
     const result = dialog.getByRole('option').filter({ hasText: HIT.title });
     await expect.element(result).toBeVisible();
-    expect(asked.at(-1)).toEqual({ text: 'Public', types: null });
+    expect(asked.at(-1)).toEqual({ text: 'Public', bodies: null });
     await result.click();
 
     await expect.element(dialog).not.toBeInTheDocument();

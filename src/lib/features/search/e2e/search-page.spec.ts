@@ -119,7 +119,7 @@ test.describe('as an editor', () => {
 
     await expect(page).toHaveURL(new RegExp(`/search\\?q=${term}&type=document$`));
     await expect(page.getByRole('searchbox', { name: 'Search term' })).toHaveValue(term);
-    await expect(page.getByRole('combobox', { name: 'Type' })).toContainText('Document');
+    await expect(page.getByRole('combobox', { name: 'Kind' })).toContainText('Document');
     expect(await titles(page)).toEqual([title]);
     await expect(count(page)).toHaveText(`1 document for “${term}”`);
   });
@@ -163,7 +163,7 @@ test.describe('as an editor', () => {
     await expect(page).toHaveURL(new RegExp(`/search\\?q=${term}&type=document$`));
     await waitForHydration(page);
     await expect(page.getByRole('searchbox', { name: 'Search term' })).toHaveValue(term);
-    await expect(page.getByRole('combobox', { name: 'Type' })).toContainText('Document');
+    await expect(page.getByRole('combobox', { name: 'Kind' })).toContainText('Document');
     expect(await titles(page)).toEqual([title]);
   });
 

@@ -85,7 +85,7 @@ for (const width of [360, 390]) {
       await page.goto('/graph');
       await expect(graphButton(page, 'Graph Test Page')).toBeVisible();
       await openSheet(page);
-      await sheet(page).getByRole('combobox', { name: 'Type', exact: true }).click();
+      await sheet(page).getByRole('combobox', { name: 'Kind', exact: true }).click();
       await page.getByRole('option', { name: 'Document', exact: true }).click();
       await page.keyboard.press('Escape'); // closes the picker's list, not the sheet
       await expect(sheet(page)).toBeVisible();
@@ -111,7 +111,7 @@ test.describe("the graph's settings on a phone, by touch", () => {
     for (const name of ['Display', 'Forces']) await sheet.getByRole('button', { name, exact: true }).tap();
     await expect.poll(() => touchTargets(page, '[role="dialog"]')).toEqual([]);
     await expect.poll(() => horizontalOverflow(page)).toEqual([]);
-    expect(await sheet.getByRole('combobox', { name: 'Type', exact: true }).evaluate((el) => getComputedStyle(el).fontSize)).toBe('16px');
+    expect(await sheet.getByRole('combobox', { name: 'Kind', exact: true }).evaluate((el) => getComputedStyle(el).fontSize)).toBe('16px');
   });
 });
 

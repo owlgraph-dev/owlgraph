@@ -17,7 +17,7 @@ const PAGE = 'a0000000-0000-4000-8000-0000000000a1';
 
 const share: PluginNode = {
   id: SHARE,
-  type: 'collection',
+  body: 'collection',
   title: 'Unterlagen',
   href: '/unterlagen',
   ref: { path: '', name: 'Projektunterlagen', fileid: '530', status: 'revoked', count: 3, checkedAt: '2026-10-09T10:00:00.000Z' },
@@ -26,7 +26,7 @@ const share: PluginNode = {
 };
 const own: PluginNode = {
   id: OWN,
-  type: 'collection',
+  body: 'collection',
   title: 'Team',
   href: '/team',
   ref: { path: '', name: 'Team', fileid: '531', pathHint: 'Projekte/Team', hintUid: 'alice', status: 'ok', count: 2, checkedAt: '2026-10-09T10:00:00.000Z' },

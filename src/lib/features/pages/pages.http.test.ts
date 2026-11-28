@@ -46,7 +46,7 @@ describe.skipIf(app.skipped)('pages, served', () => {
       const taken = await ownPage('admin');
       const [before] = await db<{ slug: string; title: string }[]>`select slug, title from nodes where id = ${page.id}`;
 
-      // A page's and a document's: slugs are one space across node types.
+      // A page's and a document's: slugs are one space across kinds of body.
       for (const slug of [taken.slug, seed.docSlug]) {
         const res = await patch(page.id, { slug });
         expect(res.status, slug).toBe(409);

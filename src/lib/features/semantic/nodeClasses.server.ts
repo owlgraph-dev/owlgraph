@@ -2,33 +2,23 @@
 // Copyright (C) 2026 Alexander Rensch
 // This file is part of owlgraph. See LICENSE and PLUGIN-EXCEPTION.md.
 
-// The class hierarchy (docs/architecture/semantic-layer.md), one single-parent tree:
-//   L0  node                         kind 'root'    abstract, never assigned
-//   L1  page, document, collection   kind 'type'    the node types
-//   L2+ domain classes               kind 'domain'  admin-defined, any depth
-// A node states any number of classes (node_class_statements), all of its own
-// type: composite FKs hold a statement's type to its node's and its class's, so
-// the rules below are friendly errors over what the database enforces anyway.
+// The class hierarchy (docs/architecture/semantic-layer.md): admin-defined
+// classes, each with one parent or none, to any depth. A class says what a node
+// is, never what it holds: a node states any number of classes, or none
+// (node_class_statements), whatever its kind of body.
 import { db, type TxSql } from '#lib/platform/db.server.ts';
 import { isUuid } from '#lib/features/nodes/index.ts';
-import { readableNodes, type NodeType } from '#lib/features/nodes/server.ts';
+import { readableNodes, type BodyKind } from '#lib/features/nodes/server.ts';
+import { bodyLabel } from '#lib/features/nodes/index.ts';
 import { labelCache, localize, compareLabels, type LocalizedText } from '#lib/platform/i18n/localizedText.ts';
 import { localizedJson, parseLocalizedText } from '#lib/platform/i18n/localizedText.server.ts';
 import { NAME_RE } from './properties.server';
 import { PARAMETER_GROUP, mergeChainDefinitions } from './propertyGroups';
 import { orderClassTree } from './nodeClassTree';
 import { localizeDefinition } from './localizeSchema';
-import { ROOT_CLASS_SEED, TYPE_CLASS_SEEDS } from './schemaSeeds.server';
 import { nodePath } from '#lib/features/nodes/index.ts';
-import type { ClassFields, ClassFieldGroup, NodeClassKind, NodeClassOption, NodeClassRef } from './nodeClass';
+import type { ClassFields, ClassFieldGroup, NodeClassOption, NodeClassRef } from './nodeClass';
 import { CodedError } from '#lib/platform/codedError.ts';
-
-export const ROOT_CLASS_SLUG = 'node';
-export const PAGE_CLASS_SLUG = 'page';
-export const DOCUMENT_CLASS_SLUG = 'document';
-export const COLLECTION_CLASS_SLUG = 'collection';
-// Core schema, never admin-creatable; their slugs are reserved.
-export const CORE_CLASS_SLUGS: ReadonlySet<string> = new Set([ROOT_CLASS_SLUG, PAGE_CLASS_SLUG, DOCUMENT_CLASS_SLUG, COLLECTION_CLASS_SLUG]);
 
 // label and description are stored LocalizedText; each channel resolves them (docs/architecture/languages.md).
 export interface NodeClassRow {
@@ -38,9 +28,7 @@ export interface NodeClassRow {
   description: LocalizedText;
   property_group: string | null;
   overview_node_id: string | null;
-  kind: NodeClassKind;
-  parent_id: string | null; // null only for the root
-  node_type: NodeType | null; // nearest L1 slug; null only for the root
+  parent_id: string | null; // null for a class at the top
 }
 
 export interface NodeClassListRow extends NodeClassRow {
@@ -48,10 +36,10 @@ export interface NodeClassListRow extends NodeClassRow {
   overview_title: string | null;
   overview_path: string | null;
   parent_slug: string | null;
-  depth: number; // root 0, types 1, direct subclasses 2, …
+  depth: number; // a class at the top 0, its subclasses 1, …
 }
 
-const CLASS_COLUMNS = 'c.id, c.slug, c.label, c.description, c.property_group, c.overview_node_id, c.kind, c.parent_id, c.node_type';
+const CLASS_COLUMNS = 'c.id, c.slug, c.label, c.description, c.property_group, c.overview_node_id, c.parent_id';
 // Same list without the alias — for an INSERT's `returning`, which has none.
 const CLASS_COLUMNS_BARE = CLASS_COLUMNS.replaceAll('c.', '');
 
@@ -62,9 +50,7 @@ export function toNodeClassOption(row: NodeClassRow, depth: number): NodeClassOp
     slug: row.slug,
     label: localize(row.label, row.slug),
     description: localize(row.description, ''),
-    kind: row.kind,
     parentId: row.parent_id,
-    nodeType: row.node_type,
     depth,
   };
 }
@@ -97,9 +83,9 @@ export async function listNodeClasses(): Promise<NodeClassListRow[]> {
   }));
 }
 
-// Every assignable class, in tree order: the one list every picker and catalogue reads.
+// Every class, in tree order: the one list every picker and catalogue reads.
 export async function listNodeClassOptions(): Promise<NodeClassOption[]> {
-  return (await listNodeClasses()).filter((c) => c.kind !== 'root').map((c) => toNodeClassOption(c, c.depth));
+  return (await listNodeClasses()).map((c) => toNodeClassOption(c, c.depth));
 }
 
 export async function getNodeClass(id: string, sql: TxSql = db): Promise<NodeClassRow | null> {
@@ -125,35 +111,6 @@ export async function listClassIdsInUse(user: { id: string; role: string } | nul
   return new Set(rows.map((r) => r.id));
 }
 
-// What a new node states, and a node with no class of its own has. Missing
-// means an unmigrated database, or a test truncate without ensureCoreClasses.
-export async function getTypeClass(sql: TxSql, type: NodeType): Promise<NodeClassRow> {
-  const [row] = await sql<NodeClassRow[]>`select ${sql.unsafe(CLASS_COLUMNS)} from node_classes c where c.kind = 'type' and c.slug = ${type}`;
-  if (!row) throw new CodedError('core_class_missing', `Core class "${type}" is missing — has the database been migrated?`);
-  return row;
-}
-
-// The baseline's seed rows of the core classes again, for the e2e suite, whose
-// truncate empties node_classes through the overview FK. An existing row keeps
-// its label; only the hierarchy columns are asserted. Keep the two in step.
-export async function ensureCoreClasses(sql: TxSql = db): Promise<void> {
-  await sql`
-    insert into node_classes (slug, label, description, kind)
-    values (${ROOT_CLASS_SEED.slug}, ${localizedJson(sql, ROOT_CLASS_SEED.label)}, ${localizedJson(sql, ROOT_CLASS_SEED.description)}, 'root')
-    on conflict (slug) do update
-      set kind = 'root', parent_id = null, parent_kind = null, node_type = null, parent_node_type = null`;
-  const [root] = await sql<{ id: string }[]>`select id from node_classes where slug = ${ROOT_CLASS_SLUG}`;
-  for (const t of TYPE_CLASS_SEEDS) {
-    await sql`
-      insert into node_classes (slug, label, description, property_group, kind, parent_id, parent_kind, node_type)
-      values (${t.slug}, ${localizedJson(sql, t.label)}, ${localizedJson(sql, t.description)},
-              (select slug from property_groups where slug = ${t.group}),
-              'type', ${root.id}, 'root', ${t.slug})
-      on conflict (slug) do update
-        set kind = 'type', parent_id = ${root.id}, parent_kind = 'root', node_type = excluded.node_type, parent_node_type = null`;
-  }
-}
-
 // `union`, not `union all`, terminates even on a cycle.
 async function subtreeIds(sql: TxSql, rootId: string): Promise<string[]> {
   const rows = await sql<{ id: string }[]>`
@@ -170,7 +127,7 @@ function isFkViolationOn(err: { code?: string; constraint_name?: string }, ...co
   return err.code === '23503' && !!err.constraint_name && constraints.includes(err.constraint_name);
 }
 
-async function validateClassRefs(sql: TxSql, propertyGroup: string | null, overviewNodeId: string | null): Promise<void> {
+async function validateClassRefs(sql: TxSql, propertyGroup: string | null, overviewNodeId: string | null, parentId: string | null): Promise<void> {
   if (propertyGroup === PARAMETER_GROUP) {
     throw new CodedError('group_not_found', `"${PARAMETER_GROUP}" is reserved for query-template parameters and cannot be a class's group.`);
   }
@@ -182,12 +139,14 @@ async function validateClassRefs(sql: TxSql, propertyGroup: string | null, overv
     const [n] = await sql`select 1 from nodes where id = ${overviewNodeId}`;
     if (!n) throw new CodedError('node_not_found', 'Unknown overview page');
   }
+  if (parentId) {
+    const [p] = await sql`select 1 from node_classes where id = ${isUuid(parentId) ? parentId : null}`;
+    if (!p) throw new CodedError('parent_invalid', 'Unknown parent class');
+  }
 }
 
-// Creates only domain classes, whose parent fixes the node type they may be
-// assigned to. A core class keeps its slug, kind and parent; the rest stays
-// editable. A move to another node type is refused (node_class_statements_class_type_fkey)
-// once any node has the subtree: a page can't become a document by moving its class.
+// Creates a class, or changes one. `parentId` places it: under that class, or
+// at the top when empty. Left out on a change, the class stays where it is.
 export async function upsertNodeClass(def: {
   id?: string | null;
   slug: string;
@@ -205,123 +164,73 @@ export async function upsertNodeClass(def: {
   const description = localizedJson(db, parseLocalizedText(def.description));
   const propertyGroup = String(def.propertyGroup ?? '').trim() || null;
   const overviewNodeId = String(def.overviewNodeId ?? '').trim() || null;
-  const parentId = String(def.parentId ?? '').trim() || null;
+  const parentId = def.parentId === undefined ? undefined : String(def.parentId ?? '').trim() || null;
 
   try {
     return await db.begin(async (sql) => {
-      await validateClassRefs(sql, propertyGroup, overviewNodeId);
+      await validateClassRefs(sql, propertyGroup, overviewNodeId, parentId ?? null);
 
       if (def.id) {
         const [existing] = await sql<NodeClassRow[]>`select ${sql.unsafe(CLASS_COLUMNS)} from node_classes c where c.id = ${def.id} for update`;
         if (!existing) throw new CodedError('not_found', 'Class not found');
-
-        if (existing.kind !== 'domain') {
-          if (slug !== existing.slug) throw new CodedError('class_protected', `"${existing.slug}" is a core class; its key cannot change.`);
-          if (parentId && parentId !== existing.parent_id) throw new CodedError('class_protected', `"${existing.slug}" is a core class; it cannot be moved.`);
-          const [row] = await sql<NodeClassRow[]>`
-            update node_classes c set label = ${label}, description = ${description},
-              property_group = ${propertyGroup}, overview_node_id = ${overviewNodeId}, updated_at = now()
-            where c.id = ${def.id}
-            returning ${sql.unsafe(CLASS_COLUMNS)}`;
-          return row;
+        const parent = parentId === undefined ? existing.parent_id : parentId;
+        if (parent && parent !== existing.parent_id && (await subtreeIds(sql, existing.id)).includes(parent)) {
+          throw new CodedError('class_cycle', 'A class cannot be moved under itself or one of its subclasses.');
         }
-
-        if (CORE_CLASS_SLUGS.has(slug)) throw new CodedError('reserved_key', `"${slug}" is reserved for a core class.`);
         const [row] = await sql<NodeClassRow[]>`
           update node_classes c set slug = ${slug}, label = ${label}, description = ${description},
-            property_group = ${propertyGroup}, overview_node_id = ${overviewNodeId}, updated_at = now()
+            property_group = ${propertyGroup}, overview_node_id = ${overviewNodeId}, parent_id = ${parent}, updated_at = now()
           where c.id = ${def.id}
           returning ${sql.unsafe(CLASS_COLUMNS)}`;
-        if (parentId && parentId !== existing.parent_id) return reparentTx(sql, row, parentId);
         return row;
       }
 
-      if (CORE_CLASS_SLUGS.has(slug)) throw new CodedError('reserved_key', `"${slug}" is reserved for a core class.`);
-      if (!parentId) throw new CodedError('parent_required', 'A class needs a parent: a node type or another class.');
-      const parent = await getNodeClass(parentId, sql);
-      if (!parent || parent.kind === 'root') throw new CodedError('parent_invalid', 'Unknown parent class');
       const [row] = await sql<NodeClassRow[]>`
-        insert into node_classes (slug, label, description, property_group, overview_node_id, kind, parent_id, parent_kind, node_type, parent_node_type)
-        values (${slug}, ${label}, ${description}, ${propertyGroup}, ${overviewNodeId}, 'domain', ${parent.id}, ${parent.kind}, ${parent.node_type}, ${parent.node_type})
+        insert into node_classes (slug, label, description, property_group, overview_node_id, parent_id)
+        values (${slug}, ${label}, ${description}, ${propertyGroup}, ${overviewNodeId}, ${parentId ?? null})
         returning ${sql.unsafe(CLASS_COLUMNS_BARE)}`;
       return row;
     });
   } catch (e) {
     const err = e as Error & { code?: string; constraint_name?: string };
     if (err.code === '23505') throw new CodedError('class_slug_taken', 'A class with that key already exists.');
-    if (isFkViolationOn(err, 'node_class_statements_class_type_fkey')) {
-      throw new CodedError('class_reparent_blocked', 'Cannot move this class under a different node type while nodes still carry it or one of its subclasses.');
-    }
     throw e;
   }
 }
 
-// The caller locks the row. One UPDATE over the subtree, so the
-// parent_node_type FK sees a consistent tree at statement end.
-async function reparentTx(sql: TxSql, row: NodeClassRow, parentId: string): Promise<NodeClassRow> {
-  const parent = await getNodeClass(parentId, sql);
-  if (!parent || parent.kind === 'root') throw new CodedError('parent_invalid', 'Unknown parent class');
-  const subtree = await subtreeIds(sql, row.id);
-  if (subtree.includes(parent.id)) throw new CodedError('class_cycle', 'A class cannot be moved under itself or one of its subclasses.');
-  const [updated] = await sql<NodeClassRow[]>`
-    update node_classes c
-      set parent_id = case when c.id = ${row.id} then ${parent.id} else c.parent_id end,
-          parent_kind = case when c.id = ${row.id} then ${parent.kind} else c.parent_kind end,
-          node_type = ${parent.node_type},
-          parent_node_type = ${parent.node_type},
-          updated_at = now()
-    where c.id = any(${subtree}::uuid[])
-    returning ${sql.unsafe(CLASS_COLUMNS)}`;
-  return updated.id === row.id ? updated : ((await getNodeClass(row.id, sql)) as NodeClassRow);
-}
-
-// Only domain classes can be deleted.
 export async function deleteNodeClass(id: string): Promise<void> {
   try {
-    const rows = await db`delete from node_classes where id = ${id} and kind = 'domain' returning id`;
-    if (rows.length === 0) {
-      const existing = await getNodeClass(id);
-      if (existing) throw new CodedError('class_protected', `"${existing.slug}" is a core class and cannot be deleted.`);
-      throw new CodedError('not_found', 'Class not found');
-    }
+    const rows = await db`delete from node_classes where id = ${isUuid(id) ? id : null} returning id`;
+    if (rows.length === 0) throw new CodedError('not_found', 'Class not found');
   } catch (e) {
     const err = e as Error & { code?: string; constraint_name?: string };
-    if (isFkViolationOn(err, 'node_class_statements_class_fkey', 'node_class_statements_class_type_fkey')) {
+    if (isFkViolationOn(err, 'node_class_statements_class_fkey')) {
       throw new CodedError('class_in_use', 'Cannot delete a class that is still assigned to nodes.');
     }
-    if (isFkViolationOn(err, 'node_classes_parent_id_fkey', 'node_classes_parent_kind_fkey', 'node_classes_parent_node_type_fkey')) {
+    if (isFkViolationOn(err, 'node_classes_parent_id_fkey')) {
       throw new CodedError('class_has_children', 'Cannot delete a class that still has subclasses.');
     }
     throw e;
   }
 }
 
-// Replaces the node's classes with `classIds`, each once. A node with no class
-// of its own has its type class until the type classes go, so an empty list
-// states that one, and beside any other class the type class is dropped. An
-// ordinary node write, gated by the caller, not by class:manage. Property
-// values and relationships stay: a class only changes which groups render as
-// fields (docs/features/006-semantic-layer.md, criterion 6).
+// Replaces the node's classes with `classIds`, each once: any class, whatever
+// the node's body, and an empty list leaves it none. An ordinary node write,
+// gated by the caller, not by class:manage. Property values and relationships
+// stay: a class only changes which groups render as fields
+// (docs/features/006-semantic-layer.md, criteria 6 and 7).
 export async function setNodeClasses(id: string, classIds: readonly string[]): Promise<NodeClassRow[]> {
   const ids = [...new Set(classIds)];
   if (!ids.every(isUuid)) throw new CodedError('class_not_found', 'Unknown class');
   return db.begin(async (sql) => {
-    const [node] = await sql<{ type: NodeType }[]>`select type from nodes where id = ${id} for update`;
+    const [node] = await sql`select 1 from nodes where id = ${id} for update`;
     if (!node) throw new CodedError('not_found', 'Not found');
-    const found = ids.length ? await sql<NodeClassRow[]>`select ${sql.unsafe(CLASS_COLUMNS)} from node_classes c where c.id = any(${ids}::uuid[])` : [];
+    const found: NodeClassRow[] = ids.length ? [...(await sql<NodeClassRow[]>`select ${sql.unsafe(CLASS_COLUMNS)} from node_classes c where c.id = any(${ids}::uuid[])`)] : [];
     if (found.length !== ids.length) throw new CodedError('class_not_found', 'Unknown class');
-    for (const target of found) {
-      if (target.kind === 'root') throw new CodedError('class_not_assignable', 'The root class is abstract and cannot be assigned.');
-      if (target.node_type !== node.type) {
-        throw new CodedError('class_type_mismatch', `"${localize(target.label, target.slug)}" is a ${target.node_type} class and cannot be assigned to a ${node.type}.`);
-      }
-    }
-    const own = found.filter((c) => c.kind === 'domain');
-    const stated = own.length ? own : [await getTypeClass(sql, node.type)];
     await sql`delete from node_class_statements where node_id = ${id}`;
-    for (const c of stated) await sql`insert into node_class_statements (node_id, class_id, node_type) values (${id}, ${c.id}, ${node.type})`;
+    for (const c of found) await sql`insert into node_class_statements (node_id, class_id) values (${id}, ${c.id})`;
     await sql`update nodes set updated_at = now() where id = ${id}`;
-    return stated;
+    return found;
   });
 }
 
@@ -330,7 +239,7 @@ export async function setNodeClasses(id: string, classIds: readonly string[]): P
 const ALIAS_RE = /^[a-z_][a-z0-9_]*$/i;
 export function nodeClassesColumn(alias = 'n'): string {
   if (!ALIAS_RE.test(alias)) throw new Error('nodeClassesColumn: invalid alias');
-  return `coalesce((select json_agg(json_build_object('id', c.id, 'slug', c.slug, 'label', c.label, 'kind', c.kind) order by c.slug)
+  return `coalesce((select json_agg(json_build_object('id', c.id, 'slug', c.slug, 'label', c.label) order by c.slug)
     from node_class_statements s join node_classes c on c.id = s.class_id where s.node_id = ${alias}.id), '[]'::json) as classes`;
 }
 
@@ -346,13 +255,12 @@ export interface StoredClassRef {
   id: string;
   slug: string;
   label: LocalizedText;
-  kind: NodeClassKind;
 }
 
 /** Named in the request's language, in the order of their names. */
 export function toClassRefs(stored: readonly StoredClassRef[], label = labelCache()): NodeClassRef[] {
   return stored
-    .map((c) => ({ id: c.id, slug: c.slug, name: label(c.slug, c.label), kind: c.kind }))
+    .map((c) => ({ id: c.id, slug: c.slug, name: label(c.slug, c.label) }))
     .sort((a, b) => compareLabels(a.name, b.name) || a.slug.localeCompare(b.slug));
 }
 
@@ -362,11 +270,24 @@ export async function getNodeClassRefs(nodeId: string): Promise<NodeClassRef[]> 
   return toClassRefs(row?.classes ?? []);
 }
 
-// The union of every property group on the chains of the node's classes: each
-// class's own first, then its ancestors', a group once, the nearer winning
-// (docs/architecture/semantic-layer.md). Null for a node with no class. Labels
-// are resolved here, for the request's locale.
+// The groups a kind of body gives its nodes, nearest first
+// (body_property_groups), which no setting changes.
+async function bodyGroups(body: BodyKind | null): Promise<{ slug: string; label: LocalizedText | null }[]> {
+  if (!body) return [];
+  return db<{ slug: string; label: LocalizedText | null }[]>`
+    select b.property_group as slug, g.label from body_property_groups b
+    left join property_groups g on g.slug = b.property_group
+    where b.body = ${body} order by b.position, b.property_group`;
+}
+
+// The union of every property group on the chains of the node's classes, each
+// class's own first and then its ancestors', and then its kind of body's, a
+// group once, the nearer winning (docs/architecture/semantic-layer.md). Null
+// for a node that gets fields from neither. Labels are resolved here, for the
+// request's locale.
 export async function getNodeClassFields(nodeId: string): Promise<ClassFields | null> {
+  const [node] = await db<{ body: BodyKind | null }[]>`select body from nodes where id = ${nodeId}`;
+  if (!node) return null;
   const chain = await db<(NodeClassRow & { start_id: string; distance: number; group_label: LocalizedText | null; overview_slug: string | null; overview_space_slug: string | null })[]>`
     with recursive up as (
       select s.class_id as start_id, c.id, c.parent_id, 0 as distance
@@ -381,11 +302,12 @@ export async function getNodeClassFields(nodeId: string): Promise<ClassFields | 
     left join nodes o on o.id = c.overview_node_id
     left join spaces ons on ons.id = o.space_id
     order by up.distance`;
+  const fromBody = await bodyGroups(node.body);
   const own = chain.filter((c) => c.distance === 0);
-  if (own.length === 0) return null;
+  if (own.length === 0 && fromBody.length === 0) return null;
   const classes = own
     .map((c) => ({
-      // A chain runs own class -> root, so its length - 1 is the depth.
+      // A chain runs own class -> top, so its length - 1 is the depth.
       ...toNodeClassOption(c, chain.filter((r) => r.start_id === c.id).length - 1),
       overviewPath: c.overview_slug ? nodePath(c.overview_space_slug, c.overview_slug) : null,
     }))
@@ -394,12 +316,12 @@ export async function getNodeClassFields(nodeId: string): Promise<ClassFields | 
   for (const cls of classes) {
     for (const c of chain.filter((r) => r.start_id === cls.id && r.property_group)) {
       if (groups.some((g) => g.slug === c.property_group)) continue;
-      groups.push({
-        slug: c.property_group!,
-        label: localize(c.group_label, c.property_group!),
-        fromClass: { id: c.id, slug: c.slug, label: localize(c.label, c.slug) },
-      });
+      groups.push({ slug: c.property_group!, label: localize(c.group_label, c.property_group!), from: { classId: c.id, label: localize(c.label, c.slug) } });
     }
+  }
+  for (const g of fromBody) {
+    if (groups.some((x) => x.slug === g.slug)) continue;
+    groups.push({ slug: g.slug, label: localize(g.label, g.slug), from: { classId: null, label: bodyLabel(node.body) } });
   }
   const rows = groups.length
     ? await db<{ name: string; label: LocalizedText; datatype: string; description: LocalizedText; group: string }[]>`

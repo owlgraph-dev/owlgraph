@@ -7,13 +7,11 @@ import { activeFilterCount, applyGraphFilter, EMPTY_FILTER, expandClassIds, isFi
 import type { GraphNode, GraphEdge } from './types';
 import type { NodeClassOption } from '#lib/features/semantic/index.ts';
 
-const cls = (id: string, parentId: string | null, depth: number): NodeClassOption => ({
-  id, slug: id, label: id, description: '', kind: depth === 1 ? 'type' : 'domain', parentId, nodeType: 'page', depth,
-});
-// page → article → news; document
-const classes = [cls('page', null, 1), cls('article', 'page', 2), cls('news', 'article', 3), cls('document', null, 1)];
+const cls = (id: string, parentId: string | null, depth: number): NodeClassOption => ({ id, slug: id, label: id, description: '', parentId, depth });
+// topic → article → news; report
+const classes = [cls('topic', null, 0), cls('article', 'topic', 1), cls('news', 'article', 2), cls('report', null, 0)];
 
-const node = (id: string, over: Partial<GraphNode> = {}): GraphNode => ({ id, title: id, type: 'page', classIds: ['page'], spaceId: 'ns1', ...over });
+const node = (id: string, over: Partial<GraphNode> = {}): GraphNode => ({ id, title: id, body: 'page', classIds: ['topic'], spaceId: 'ns1', ...over });
 const edge = (source: string, target: string, relationshipType?: string): GraphEdge => ({
   source, target, edgeId: `${source}-${target}`,
   ...(relationshipType ? { relationshipType, relationshipLabel: relationshipType.toUpperCase() } : {}),
@@ -23,7 +21,7 @@ const nodes = [
   node('a'),
   node('b', { classIds: ['article'] }),
   node('c', { classIds: ['news'], spaceId: 'ns2' }),
-  node('d', { type: 'document', classIds: ['document'] }),
+  node('d', { body: 'document', classIds: ['report'] }),
   node('lonely'),
 ];
 const edges = [edge('a', 'b'), edge('b', 'c', 'mentions'), edge('a', 'd', 'attaches')];
@@ -39,21 +37,23 @@ describe('applyGraphFilter', () => {
     expect(isFilterEmpty(EMPTY_FILTER)).toBe(true);
   });
 
-  it('filters by node type and drops edges that lose an endpoint', () => {
-    const out = applyGraphFilter(nodes, edges, filter({ types: new Set(['document']) }), classes);
+  it('filters by kind of body and drops edges that lose an endpoint; a node without a body passes no kind', () => {
+    const out = applyGraphFilter(nodes, edges, filter({ bodies: new Set(['document']) }), classes);
     expect(ids(out)).toEqual(['d']);
     expect(out.edges).toEqual([]);
+    const every = applyGraphFilter([...nodes, node('bare', { body: null })], edges, filter({ bodies: new Set(['page', 'document', 'collection']) }), classes);
+    expect(ids(every)).not.toContain('bare');
   });
 
   it('treats a class filter as is-a: the class and every subclass', () => {
     const out = applyGraphFilter(nodes, edges, filter({ classIds: new Set(['article']) }), classes);
     expect(ids(out)).toEqual(['b', 'c']);
     expect(out.edges.map((e) => e.edgeId)).toEqual(['b-c']);
-    expect(expandClassIds(new Set(['page']), classes)).toEqual(new Set(['page', 'article', 'news']));
+    expect(expandClassIds(new Set(['topic']), classes)).toEqual(new Set(['topic', 'article', 'news']));
   });
 
   it('admits a node with several classes when any one of them passes', () => {
-    const several = [node('both', { classIds: ['document', 'news'] }), node('neither', { classIds: ['document'] })];
+    const several = [node('both', { classIds: ['report', 'news'] }), node('neither', { classIds: ['report'] })];
     expect(ids(applyGraphFilter(several, [], filter({ classIds: new Set(['article']) }), classes))).toEqual(['both']);
   });
 
@@ -76,7 +76,7 @@ describe('applyGraphFilter', () => {
   });
 
   it('combines dimensions with AND', () => {
-    const out = applyGraphFilter(nodes, edges, filter({ classIds: new Set(['page']), spaceIds: new Set(['ns1']), types: new Set(['page']) }), classes);
+    const out = applyGraphFilter(nodes, edges, filter({ classIds: new Set(['topic']), spaceIds: new Set(['ns1']), bodies: new Set(['page']) }), classes);
     expect(ids(out)).toEqual(['a', 'b', 'lonely']);
   });
 });
@@ -93,9 +93,9 @@ describe('relationshipTypeItems', () => {
 describe('activeFilterCount', () => {
   it('counts every chosen value and the hide-unconnected switch', () => {
     expect(activeFilterCount(EMPTY_FILTER)).toBe(0);
-    expect(activeFilterCount({ ...EMPTY_FILTER, types: new Set(['document']) })).toBe(1);
+    expect(activeFilterCount({ ...EMPTY_FILTER, bodies: new Set(['document']) })).toBe(1);
     expect(
-      activeFilterCount({ types: new Set(['page']), classIds: new Set(['a', 'b']), spaceIds: new Set(['n']), relationshipTypes: new Set(['cites']), hideUnconnected: true })
+      activeFilterCount({ bodies: new Set(['page']), classIds: new Set(['a', 'b']), spaceIds: new Set(['n']), relationshipTypes: new Set(['cites']), hideUnconnected: true })
     ).toBe(6);
   });
 });

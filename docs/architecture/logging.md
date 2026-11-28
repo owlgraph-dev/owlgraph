@@ -404,11 +404,11 @@ belongs to.
 
 | event | level | fields | emitted at |
 |---|---|---|---|
-| `node.created` | `info` | `nodeId`, `nodeType`, `spaceId`, `actorId`, and for a document `source` (`upload`/`link`) | `createPage`/`createBlankPage`, `createDocument`/`createLinkDocument` (the documents route and MCP `create_document_link`) |
+| `node.created` | `info` | `nodeId`, `body` (its kind of body), `spaceId`, `actorId`, and for a document `source` (`upload`/`link`) | `createPage`/`createBlankPage`, `createDocument`/`createLinkDocument` (the documents route and MCP `create_document_link`) |
 | `document.source_changed` | `info` | `nodeId`, `from`, `to`, `actorId` — never the address, which is content | `api.documentContent.server.ts`, when a `PUT` of the content switches a document between an upload and a link ([documents.md](documents.md#choosing-and-switching-the-source)) |
-| `node.deleted` | `info` | `nodeId`, `nodeType`, `actorId` | `deletePage`, `deleteNode` (via their adapters) |
-| `node.visibility_changed` | `info` | `nodeId`, `nodeType`, `from`, `to` (`null`: inherits the space), `actorId` | `api.page.server.ts`, `api.document.server.ts` |
-| `node.shares_changed` | `info` | `nodeId`, `nodeType`, `granteeIds`, `addedIds`, `removedIds`, `actorId` | `setNodeShares` (via the page, document and collection adapters) |
+| `node.deleted` | `info` | `nodeId`, `body`, `actorId` | `deletePage`, `deleteNode` (via their adapters) |
+| `node.visibility_changed` | `info` | `nodeId`, `body`, `from`, `to` (`null`: inherits the space), `actorId` | `api.page.server.ts`, `api.document.server.ts` |
+| `node.shares_changed` | `info` | `nodeId`, `body`, `granteeIds`, `addedIds`, `removedIds`, `actorId` | `setNodeShares` (via the page, document and collection adapters) |
 | `space.access_changed` | `info` | `spaceId`, `from`, `to`, `actorId` | `setSpaceAccessLevel` |
 | `space.membership_changed` | `info` | `spaceId`, `addedIds`, `removedIds`, `actorId` | `setSpaceMembers` |
 | `user.created` | `info` | `userId`, `role`, `actorId` | `settings.users.server.ts`'s `create` |
@@ -573,7 +573,7 @@ The labels, at their call sites:
 | `traversal.traverse` | `query/traversal.server.ts`'s `traverseNodes` |
 | `traversal.hydrate` | `query/traversal.server.ts`'s `hydrateContentNodes` |
 | `query.filter` | `query/filterSql.server.ts`'s `findNodesByFilter` over pages (`findPagesByFilter`: the GraphQL `nodes` query, query blocks) |
-| `query.list` | `query/filterSql.server.ts`'s `findNodesByFilter` over every node type (the search page) |
+| `query.list` | `query/filterSql.server.ts`'s `findNodesByFilter` over every node (the search page) |
 | `query.count` | `query/filterSql.server.ts`'s `countNodesByFilter` (the search page's total, and the filter sheet's live count through `/api/search-count`) |
 | `search.pages_fts` | `search/search.server.ts`'s `searchPagesFts` |
 | `search.documents_fts` | `search/search.server.ts`'s `searchDocumentsFts` |

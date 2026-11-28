@@ -2,11 +2,12 @@
 // Copyright (C) 2026 Alexander Rensch
 // This file is part of owlgraph. See LICENSE and PLUGIN-EXCEPTION.md.
 
-import type { NodeType } from '#lib/features/nodes/index.ts';
+import type { BodyKind } from '#lib/features/nodes/index.ts';
 
 export interface GraphNode {
   id: string;
-  type?: NodeType;
+  // Its kind of body; null for a node without one.
+  body?: BodyKind | null;
   slug?: string;
   spaceSlug?: string | null;
   title: string;
@@ -15,6 +16,9 @@ export interface GraphNode {
   classIds?: string[];
   spaceId?: string | null;
 }
+
+/** Its kind of body: one handed to the view as a bare {id, title} is drawn as a page. */
+export const bodyOf = (n: GraphNode): BodyKind | null => (n.body === undefined ? 'page' : n.body);
 
 export interface GraphEdge {
   source: string;

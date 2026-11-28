@@ -29,7 +29,7 @@ const may = (set: Set<string>, user: { id: string } | null, id: string) => set.h
 
 vi.mock('#lib/platform/db.server.ts', () => ({ db: { begin: async (run: (sql: unknown) => unknown) => run({}) } }));
 vi.mock('#lib/features/nodes/server.ts', () => ({
-  getNodeType: async (id: string) => fake.types.get(id) ?? null,
+  getNodeBody: async (id: string) => fake.types.get(id) ?? null,
   resolveShareLink: async () => null,
 }));
 vi.mock('#lib/features/pages/server.ts', () => ({

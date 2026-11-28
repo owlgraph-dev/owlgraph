@@ -109,7 +109,7 @@ export function registerDocumentTools({ user, log, tool, documentTool }: ToolReg
       if (!title.trim()) return errText('A title is required.');
       try {
         const { id, slug } = await createLinkDocument({ url: parsed.url, title, createdBy: user.id, user, spaceId, locale });
-        logEvent(log, 'node.created', { nodeId: id, nodeType: 'document', spaceId: spaceId ?? null, actorId: user.id, source: 'link' });
+        logEvent(log, 'node.created', { nodeId: id, body: 'document', spaceId: spaceId ?? null, actorId: user.id, source: 'link' });
         return text(JSON.stringify({ id, slug, sourceKind: 'link', externalUrl: parsed.url }, null, 2));
       } catch (e) {
         const err = e as Error & { code?: string };

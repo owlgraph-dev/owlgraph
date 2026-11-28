@@ -7,15 +7,16 @@ All content — pages, documents and collections alike — reads at `/[[space=sp
 resolves the optional `space` param to a space (`resolveSpaceParam`,
 `src/lib/features/spaces/spaces.server.ts` — absent → the default space), then the
 slug to a node within it via `getNodeBySlug` (`src/lib/features/nodes/nodes.server.ts`), a
-single indexed lookup, then dispatches on `node.type` — the node type its
-class descends from (`page`/`document`/`collection`, see
-[semantic-layer.md](semantic-layer.md)), cached on the node row precisely so
-this dispatch needs no walk of the class hierarchy: a page renders its
+single indexed lookup, then dispatches on `node.body` — its kind of body
+(`page`/`document`/`collection`, or none; see [overview.md](overview.md#the-node-model)),
+kept on the node row so this dispatch reads nothing else: a page renders its
 content inline; a document renders a metadata/management view (title,
 visibility, shares, download links); a collection its members, or what its
-integration shows of its source. Editing lives at
-`/[[space=space]]/[slug]/edit` for each (the document and collection
-editors are forms over the same chrome).
+integration shows of its source; a node without a body its node header
+alone. Editing lives at `/[[space=space]]/[slug]/edit` for each kind (the
+document and collection editors are forms over the same chrome); a node
+without a body has no edit address, nor a share link, and both answer as for
+a node that does not exist.
 
 There is no back-compat for the routes this replaced (`/p/[slug]`,
 `/d/[id]`, `/edit/[id]`) and no slug-history: a changed slug's old URL
@@ -226,12 +227,10 @@ rather than trusting a cached one. Two call sites do this:
   tolerance the editor already has elsewhere (e.g. its link-autocomplete
   data), and refreshed on the editor's next full load.
 
-A stored `targetSlug`/`data-slug` attribute (where one exists, e.g. on
-`pageLink`) is never the source of a rendered href, in the editor or on the
-page: it carries no space, it goes stale, and it would show the address
-of a node to a reader who may not read it. A quick link without a label
-shows it in the label's place — on the page only to a reader who may read
-the target.
+A link names its target by id alone: neither an inline link nor a quick
+link stores the target's slug, which would carry no space, go stale, and
+show the address of a node to a reader who may not read it. A quick link
+without a label shows the word "link" in its place.
 
 ## Reserved-word policy
 

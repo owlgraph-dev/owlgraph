@@ -6,14 +6,17 @@
 // page"): words resolved for the viewer's interface, lists pruned to what they may read.
 import type { Visibility } from './access';
 
-/** The node types (docs/architecture/overview.md, "The node model"). */
-export type NodeType = 'page' | 'document' | 'collection';
-export const NODE_TYPES: readonly NodeType[] = ['page', 'document', 'collection'];
+/**
+ * The kinds of body a node may have, one at most (docs/architecture/overview.md,
+ * "The node model"). A node without one is a node all the same.
+ */
+export type BodyKind = 'page' | 'document' | 'collection';
+export const BODY_KINDS: readonly BodyKind[] = ['page', 'document', 'collection'];
 
 /** A node another one is related to, as a header links it. */
 export interface RelatedNodeView {
   id: string;
-  type: NodeType;
+  body: BodyKind | null;
   title: string;
   href: string;
 }
@@ -38,6 +41,8 @@ export interface NodeHeaderView {
   title: string;
   /** The language of its title and its field values (docs/architecture/languages.md). */
   locale: string;
+  /** Its kind of body by name, "Node" for none: what it is when it has no class. */
+  kind: string;
   /** Every class it has, each with its overview page when it has one. */
   classes: { label: string; href: string | null }[];
   /** The integration its source belongs to, and how the node can be read; null for a node of the core's own. */

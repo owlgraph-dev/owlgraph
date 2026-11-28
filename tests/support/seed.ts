@@ -19,8 +19,7 @@ import { setManualProperties, upsertPropertyDefinition, upsertPropertyGroup } fr
 import { upsertRelationshipType, setRelationshipTypeProperties } from '../../src/lib/features/semantic/server';
 import { createDocument } from '../../src/lib/features/documents/server';
 import { setNodeShares, setNodeVisibility } from '../../src/lib/features/nodes/server';
-import { ensureCoreClasses, getTypeClass, upsertNodeClass } from '../../src/lib/features/semantic/server';
-import { CORE_GROUP_SEED, DOCUMENTS_GROUP_SEED, DOCUMENT_PROPERTY_SEEDS, TYPE_CLASS_SEEDS } from '../../src/lib/features/semantic/server';
+import { CORE_GROUP_SEED, DOCUMENTS_GROUP_SEED, DOCUMENT_PROPERTY_SEEDS } from '../../src/lib/features/semantic/server';
 import { getDefaultSpace, setSpaceAccessLevel } from '../../src/lib/features/spaces/server';
 import { createImageAsset } from '../../src/lib/features/media/server';
 import { seedParagraphStylesIfEmpty } from '../../src/lib/features/content/server';
@@ -108,32 +107,17 @@ async function makeUser(email: string, role: Role) {
  */
 export async function prepareTestDatabase(): Promise<PreparedSeed> {
   await runMigrations(db);
-  // The one place the migrations' class hierarchy is seen before reset()
-  // truncates it: missing, the migrations and ensureCoreClasses drifted.
-  await getTypeClass(db, 'page');
-  await getTypeClass(db, 'document');
-  await getTypeClass(db, 'collection');
   await reset();
 
   // property_definitions is truncated, so the document editor's well-known
-  // fields are re-seeded from their runtime twin (schemaSeeds.server.ts).
+  // fields are re-seeded from their runtime twin (schemaSeeds.server.ts). The
+  // document kind of body keeps showing them (body_property_groups), and the
+  // cascade from nodes empties node_classes and the paragraph styles (through users).
   await upsertPropertyGroup(DOCUMENTS_GROUP_SEED);
   for (const definition of DOCUMENT_PROPERTY_SEEDS) await upsertPropertyDefinition(definition);
-  // The cascade from nodes empties node_classes, the core hierarchy every
-  // createPage needs, and the paragraph styles (through users); the document
-  // type's group is attached again below, since the migration does it on insert only.
-  await ensureCoreClasses(db);
+  await db`insert into body_property_groups (body, property_group, position) values ('document', 'documents', 0) on conflict do nothing`;
   await seedParagraphStylesIfEmpty(db);
   await seedPageLayoutPresetsIfEmpty(db);
-  const documentType = await getTypeClass(db, 'document');
-  const documentSeed = TYPE_CLASS_SEEDS.find((t) => t.slug === 'document')!;
-  await upsertNodeClass({
-    id: documentType.id,
-    slug: documentType.slug,
-    label: documentSeed.label,
-    description: documentSeed.description,
-    propertyGroup: 'documents',
-  });
 
   // A node is never more accessible than its space (docs/architecture/authorization.md),
   // so a public fixture needs a public space: the suite opens the default

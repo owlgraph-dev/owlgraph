@@ -39,7 +39,7 @@ describe('condition group tree', () => {
     expect(bare.group.items).toHaveLength(1);
     expect(bare.group.items[0]).toMatchObject({ kind: 'property', name: 'core:status' });
 
-    const flat = filterToGroup({ or: [{ property: { name: 'a', operator: 'EQ', value: '1' } }, { intrinsic: { field: 'TYPE', operator: 'EQ', value: 'page' } }] });
+    const flat = filterToGroup({ or: [{ property: { name: 'a', operator: 'EQ', value: '1' } }, { intrinsic: { field: 'BODY', operator: 'EQ', value: 'page' } }] });
     expect(flat.group.combinator).toBe('or');
     expect(flat.group.items.map((i) => i.kind)).toEqual(['property', 'intrinsic']);
   });
@@ -136,7 +136,7 @@ describe('traversal step drafts', () => {
   it('round-trip a step with an edge property and a nested target filter', () => {
     const wire = {
       edge: { type: 'author-of', direction: 'INCOMING' as const, property: { name: 'core:year', operator: 'GT' as const, value: '1990' } },
-      targetFilter: { and: [{ intrinsic: { field: 'TYPE' as const, operator: 'EQ' as const, value: 'page' } }, { tag: { operator: 'HAS' as const, value: 'x' } }] },
+      targetFilter: { and: [{ intrinsic: { field: 'BODY' as const, operator: 'EQ' as const, value: 'page' } }, { tag: { operator: 'HAS' as const, value: 'x' } }] },
       repeat: 3
     };
     const { step, unsupported } = stepFromWire(wire);
@@ -160,23 +160,23 @@ describe('intrinsic condition rows', () => {
   });
 
   it('converts a single intrinsic row to a bare {intrinsic} filter', () => {
-    const rows: ConditionRow[] = [{ kind: 'intrinsic', id: '1', field: 'TYPE', operator: 'EQ', value: 'page', valuesText: '' }];
-    expect(toFilter(rows)).toEqual({ intrinsic: { field: 'TYPE', operator: 'EQ', value: 'page' } });
+    const rows: ConditionRow[] = [{ kind: 'intrinsic', id: '1', field: 'BODY', operator: 'EQ', value: 'page', valuesText: '' }];
+    expect(toFilter(rows)).toEqual({ intrinsic: { field: 'BODY', operator: 'EQ', value: 'page' } });
   });
 
   it('combines an intrinsic row with a property row under the chosen combinator', () => {
     const rows: ConditionRow[] = [
       { kind: 'property', id: '1', name: 'core:status', operator: 'EQ', value: 'done', valuesText: '' },
-      { kind: 'intrinsic', id: '2', field: 'TYPE', operator: 'EQ', value: 'page', valuesText: '' }
+      { kind: 'intrinsic', id: '2', field: 'BODY', operator: 'EQ', value: 'page', valuesText: '' }
     ];
     expect(toFilter(rows)).toEqual({
-      and: [{ property: { name: 'core:status', operator: 'EQ', value: 'done' } }, { intrinsic: { field: 'TYPE', operator: 'EQ', value: 'page' } }]
+      and: [{ property: { name: 'core:status', operator: 'EQ', value: 'done' } }, { intrinsic: { field: 'BODY', operator: 'EQ', value: 'page' } }]
     });
   });
 
   it('treats the IN operator\'s comma-list value as "values", not "value", for an intrinsic row', () => {
-    const rows: ConditionRow[] = [{ kind: 'intrinsic', id: '1', field: 'TYPE', operator: 'IN', value: '', valuesText: 'page, document' }];
-    expect(toFilter(rows)).toEqual({ intrinsic: { field: 'TYPE', operator: 'IN', values: ['page', 'document'] } });
+    const rows: ConditionRow[] = [{ kind: 'intrinsic', id: '1', field: 'BODY', operator: 'IN', value: '', valuesText: 'page, document' }];
+    expect(toFilter(rows)).toEqual({ intrinsic: { field: 'BODY', operator: 'IN', values: ['page', 'document'] } });
   });
 
   it('round-trips a bare intrinsic filter back to a single row', () => {
@@ -188,7 +188,7 @@ describe('intrinsic condition rows', () => {
 
   it('round-trips a flat and/or of property + intrinsic conditions', () => {
     const filter: WireNodeFilter = {
-      or: [{ property: { name: 'core:status', operator: 'EQ', value: 'done' } }, { intrinsic: { field: 'TYPE', operator: 'EQ', value: 'page' } }]
+      or: [{ property: { name: 'core:status', operator: 'EQ', value: 'done' } }, { intrinsic: { field: 'BODY', operator: 'EQ', value: 'page' } }]
     };
     const { rows, combinator, unsupported } = toRows(filter);
     expect(unsupported).toBe(0);
@@ -202,8 +202,8 @@ describe('intrinsic condition rows', () => {
   });
 
   it('flags a missing comma-list on an intrinsic IN row', () => {
-    const rows: ConditionRow[] = [{ kind: 'intrinsic', id: '1', field: 'TYPE', operator: 'IN', value: '', valuesText: '  ' }];
-    expect(validate(rows)).toEqual({ code: 'in-needs-value', name: 'TYPE', operator: 'IN' });
+    const rows: ConditionRow[] = [{ kind: 'intrinsic', id: '1', field: 'BODY', operator: 'IN', value: '', valuesText: '  ' }];
+    expect(validate(rows)).toEqual({ code: 'in-needs-value', name: 'BODY', operator: 'IN' });
   });
 
   it('passes a fully-filled intrinsic row', () => {
@@ -240,8 +240,8 @@ describe('intrinsic condition rows', () => {
     });
 
     it('classMatch is never emitted for a non-class field', () => {
-      const rows: ConditionRow[] = [{ kind: 'intrinsic', id: '1', field: 'TYPE', operator: 'EQ', value: 'page', valuesText: '', classMatch: 'EXACT' }];
-      expect(toFilter(rows)).toEqual({ intrinsic: { field: 'TYPE', operator: 'EQ', value: 'page' } });
+      const rows: ConditionRow[] = [{ kind: 'intrinsic', id: '1', field: 'BODY', operator: 'EQ', value: 'page', valuesText: '', classMatch: 'EXACT' }];
+      expect(toFilter(rows)).toEqual({ intrinsic: { field: 'BODY', operator: 'EQ', value: 'page' } });
     });
 
     it('an "is any of" class row round-trips its id set through valuesText', () => {

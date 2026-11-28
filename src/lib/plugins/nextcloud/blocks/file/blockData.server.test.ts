@@ -12,7 +12,7 @@ const COLLECTION = '6f1c1a52-0c5a-4b8e-9d0f-6b1f0e2a9c11';
 
 const collection: PluginNode = {
   id: COLLECTION,
-  type: 'collection',
+  body: 'collection',
   title: 'Unterlagen',
   href: '/unterlagen',
   ref: { path: '', name: 'Projektunterlagen', status: 'ok', count: 3 },
@@ -21,7 +21,7 @@ const collection: PluginNode = {
 };
 const document: PluginNode = {
   id: DOC,
-  type: 'document',
+  body: 'document',
   title: 'Quartalsbericht',
   href: '/quartalsbericht',
   ref: { path: '2026 Q3/Bericht.pdf', fileid: '48213', etag: '"e1"', modified: '2026-10-02T09:30:00.000Z', status: 'ok', checkedAt: '2026-10-09T10:00:00.000Z', seenAt: '2026-10-09T10:00:00.000Z', collectionId: COLLECTION },

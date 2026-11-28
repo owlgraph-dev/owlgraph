@@ -6,7 +6,7 @@
 // fields through their `graphql.server.ts` adapters, registered in a fixed order
 // below, which fixes the printed schema the MCP `schema` tool hands to agents.
 import { getNodeProperties } from '#lib/features/semantic/server.ts';
-import { builder, NodeTypeEnum, type GraphQLContext } from './builder.server';
+import { builder, BodyKindEnum, type GraphQLContext } from './builder.server';
 import { NodeProperty, registerSemanticQueryFields, LocaleType } from '#lib/features/semantic/graphql.server.ts';
 import { registerSearchQueryFields } from '#lib/features/search/graphql.server.ts';
 import { registerPageNodeFields } from '#lib/features/pages/graphql.server.ts';
@@ -66,13 +66,13 @@ const EdgeConditionInputType = builder.inputType('EdgeCondition', {
 
 const IntrinsicFieldType = builder.enumType('IntrinsicField', {
   description:
-    'A node-level intrinsic field (slug, title, timestamps, type, space, creator, class) — a column of the node itself, as opposed to a semantic property (optional, user-defined, in node_properties). CLASS_ID is the node\'s class (a node_classes id, see the `nodeClasses` query); every node has one, at least its node type (page/document/collection) — TYPE is that class\'s nearest node-type ancestor. A CLASS_ID condition is polymorphic by default (see IntrinsicCondition.classMatch). EXTERNAL_URL is a link document\'s external URL — null for a page and an uploaded document, so it alone takes EXISTS/NOT_EXISTS (no value) as well as EQ, NEQ, CONTAINS and STARTS_WITH. LOCALE is the language the node\'s content is in (a language code such as "de" or "en"; EQ, NEQ, IN) — not the language of the interface.',
+    'A node-level intrinsic field (slug, title, timestamps, body, space, creator, class) — a field of the node itself, as opposed to a semantic property (optional, user-defined, in node_properties). BODY is the node\'s kind of body (page, document, collection: EQ, NEQ, IN), which a node may lack: EXISTS / NOT_EXISTS (no value) ask whether it has one. CLASS_ID is the classes the node has (node_classes ids, see the `nodeClasses` query), any number of them or none, whatever its body: EQ, NEQ and IN match against them, polymorphically by default (see IntrinsicCondition.classMatch), and EXISTS / NOT_EXISTS (no value) ask whether it has a class at all. EXTERNAL_URL is a link document\'s external URL — null for a page and an uploaded document, so it takes EXISTS/NOT_EXISTS as well as EQ, NEQ, CONTAINS and STARTS_WITH. LOCALE is the language the node\'s content is in (a language code such as "de" or "en"; EQ, NEQ, IN) — not the language of the interface.',
   values: {
     SLUG: { value: 'slug' },
     TITLE: { value: 'title' },
     CREATED_AT: { value: 'createdAt' },
     UPDATED_AT: { value: 'updatedAt' },
-    TYPE: { value: 'type' },
+    BODY: { value: 'body' },
     SPACE_ID: { value: 'spaceId' },
     CREATED_BY: { value: 'createdBy' },
     CLASS_ID: { value: 'classId' },
@@ -83,22 +83,22 @@ const IntrinsicFieldType = builder.enumType('IntrinsicField', {
 
 const ClassMatchType = builder.enumType('ClassMatch', {
   description:
-    'How a CLASS_ID condition reads its class id(s) against the class hierarchy, over every class a node has. IS_A (the default): one of them is the class or any of its subclasses — "is a document" includes every document subclass, and a node type id selects every node of that type. EXACT: one of them is precisely that class, no subclasses; a node type id then selects the nodes of that type with no class of their own. NEQ: none of them matches.',
+    'How a CLASS_ID comparison reads its class id(s) against the class hierarchy, over every class a node has. IS_A (the default): one of them is the class or any of its subclasses — "is a report" includes every subclass of report. EXACT: one of them is precisely that class, no subclasses. NEQ: none of them matches.',
   values: { IS_A: { value: 'isA' }, EXACT: { value: 'exact' } } satisfies Record<string, { value: ClassMatch }>
 });
 
 const IntrinsicConditionInputType = builder.inputType('IntrinsicCondition', {
   description:
-    'A single intrinsic node-field condition, e.g. type = PAGE or createdAt >= "2026-01-01". Allowed operators depend on the field\'s category (text/date/type/space/creator/class) — see IntrinsicField. CLASS_ID filters the EXPLICIT class assignment (never class-implied properties) with EQ ("is a"), NEQ ("is not a") and IN ("is any of"), all polymorphic by default — see classMatch.',
+    'A single intrinsic node-field condition, e.g. body = "page" or createdAt >= "2026-01-01". Allowed operators depend on the field\'s category (text/date/body/space/creator/class) — see IntrinsicField. CLASS_ID filters the EXPLICIT class assignment (never class-implied properties) with EQ ("is a"), NEQ ("is not a") and IN ("is any of"), all polymorphic by default — see classMatch — and with EXISTS ("has a class") and NOT_EXISTS ("has no class").',
   fields: (t) => ({
     field: t.field({ type: IntrinsicFieldType, required: true }),
     operator: t.field({ type: PropertyOperatorType, required: true }),
-    value: t.string({ required: false, description: 'Comparison value. Required for all operators except IN.' }),
+    value: t.string({ required: false, description: 'Comparison value. Required for all operators except IN, EXISTS and NOT_EXISTS.' }),
     values: t.stringList({ required: false, description: 'Comparison values for the IN operator.' }),
     classMatch: t.field({
       type: ClassMatchType,
       required: false,
-      description: 'CLASS_ID only. Omitted = IS_A (the class and its subclasses); EXACT compares the classes a node states alone.'
+      description: 'A CLASS_ID comparison only (EQ, NEQ, IN). Omitted = IS_A (the class and its subclasses); EXACT compares the classes a node states alone.'
     })
   })
 });
@@ -203,10 +203,10 @@ const NodeClassOfNode = builder.objectRef<NodeClassRef>('NodeClassOfNode').imple
 });
 
 const ContentNode = builder.objectRef<ContentNodeHit>('ContentNode').implement({
-  description: 'A knowledge-graph node (a page or document) matching a NodeFilter or reached by a traversal. `id` is the node\'s id, which is also its page\'s or document\'s id — the one links, MCP and every other query use. `nodes` stays page-scoped (only pages currently have a properties write-path/UI); `traverse` is node-generic, since edges connect nodes of any type.',
+  description: 'A knowledge-graph node matching a NodeFilter or reached by a traversal. `id` is the node\'s id, which is also its body\'s id — the one links, MCP and every other query use. `nodes` stays page-scoped (only pages currently have a properties write-path/UI); `traverse` is node-generic, since edges connect any nodes.',
   fields: (t) => ({
     id: t.exposeID('id'),
-    type: t.expose('type', { type: NodeTypeEnum }),
+    body: t.expose('body', { type: BodyKindEnum, nullable: true, description: 'Its kind of body; null for a node without one.' }),
     title: t.exposeString('title'),
     url: t.exposeString('url', { description: 'Relative URL at which the node can be viewed.' }),
     slug: t.exposeString('slug'),
@@ -216,7 +216,7 @@ const ContentNode = builder.objectRef<ContentNodeHit>('ContentNode').implement({
     createdBy: t.exposeID('createdBy', { nullable: true }),
     classes: t.field({
       type: [NodeClassOfNode],
-      description: "Every class the node has, in the order of their names — a node has any number of them. One with no class of its own has its node type's class, e.g. \"Page\". A condition on the intrinsic field classId matches a node when one of its classes does.",
+      description: "Every class the node has, in the order of their names — a node has any number of them, or none. A condition on the intrinsic field classId matches a node when one of its classes does.",
       resolve: (n) => n.classes,
     }),
     externalUrl: t.exposeString('externalUrl', {
@@ -264,7 +264,7 @@ builder.queryType({
     traverse: t.field({
       type: [ContentNode],
       description:
-        'Multi-hop graph traversal from a start set along ordered typed-edge steps, scoped to the requesting user\'s readability at every hop (a hidden intermediate node prunes that path silently). Node-generic: results may be pages or documents.',
+        'Multi-hop graph traversal from a start set along ordered typed-edge steps, scoped to the requesting user\'s readability at every hop (a hidden intermediate node prunes that path silently). Node-generic: results may be any node, with any body or none.',
       args: {
         query: t.arg({ type: TraversalQueryInputType, required: true }),
         first: t.arg.int({

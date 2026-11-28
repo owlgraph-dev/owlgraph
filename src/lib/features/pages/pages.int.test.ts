@@ -92,7 +92,7 @@ describe('the unknown-block guard', () => {
 
   it('restores a version that lacks one only when the restore names it', async () => {
     const { id } = await guardedPage();
-    const versionId = await captureStandaloneVersion({ nodeType: 'page', nodeId: id, payload: doc(textPara('p-old', 'An older page')), kind: 'manual' });
+    const versionId = await captureStandaloneVersion({ body: 'page', nodeId: id, payload: doc(textPara('p-old', 'An older page')), kind: 'manual' });
 
     const refusal = await restoreVersion(versionId, null).catch((e: unknown) => e);
     expect(isUnknownDropped(refusal)).toBe(true);
@@ -239,7 +239,7 @@ describe('deleting a page', () => {
     const other = await adminPage('Linked from');
     const page = await adminPage('Doomed', doc(textPara('p-out', 'Out to the other', [pageLink(other)])));
     const linking = await adminPage('Links in', doc(textPara('p-in', 'In to the doomed', [pageLink(page)])));
-    await captureStandaloneVersion({ nodeType: 'page', nodeId: page.id, payload: doc(textPara('p-kept', 'A version of it')), kind: 'manual' });
+    await captureStandaloneVersion({ body: 'page', nodeId: page.id, payload: doc(textPara('p-kept', 'A version of it')), kind: 'manual' });
 
     const versionIds = async (id: string) => (await db<{ id: string }[]>`select id from node_versions where node_id = ${id}`).map((r) => r.id);
     const ids = await versionIds(page.id);
@@ -314,7 +314,7 @@ describe('a lost draft kept as a version', () => {
         { type: 'flexCell', content: [placeholder('ph-cell')] },
       ],
     });
-    const versionId = await captureStandaloneVersion({ nodeType: 'page', nodeId: page.id, payload: draft, kind: 'lost_draft' });
+    const versionId = await captureStandaloneVersion({ body: 'page', nodeId: page.id, payload: draft, kind: 'lost_draft' });
 
     const version = (await getVersion(versionId))?.payload;
     expect(holds(version, 'In a cell')).toBe(true);

@@ -34,14 +34,14 @@ export const quickLinkInputShape = z.object({
 export type QuickLinkInput = z.infer<typeof quickLinkInputShape>;
 
 /**
- * `resolved` is the looked-up target: its slug (for the editor's href) and
- * title (the label when none was given). Without it the node is built as given.
+ * `resolved` is the looked-up target: its title is the label when none was
+ * given. Without it the node is built as given. A link names its target by id alone.
  */
-export function quickLinkNode(input: QuickLinkInput, resolved: { slug?: string; title?: string } = {}): JsonNode {
+export function quickLinkNode(input: QuickLinkInput, resolved: { title?: string } = {}): JsonNode {
   // The first target given wins, in buildQuickLink's order.
   const refType = input.targetPageId ? 'page' : input.targetDocId ? 'document' : input.url ? 'url' : 'page';
   const attrs: Record<string, unknown> = { refType, blockId: randomUUID() };
-  if (refType === 'page') Object.assign(attrs, { targetPageId: input.targetPageId ?? null, targetSlug: resolved.slug ?? '' });
+  if (refType === 'page') attrs.targetPageId = input.targetPageId ?? null;
   if (refType === 'document') attrs.targetDocId = input.targetDocId;
   if (refType === 'url') attrs.url = input.url;
   attrs.label = input.label ?? resolved.title ?? input.url ?? '';

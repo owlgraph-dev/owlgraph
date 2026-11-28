@@ -52,7 +52,7 @@ export interface PluginManifest {
   blocks: readonly PluginBlockKind[];
   /** Its section under Settings → Integrations, with the switch that turns it on; without one it is always on. */
   settings?: PluginSettingsSection;
-  /** The forms that connect a node to the plugin's source, by node type. */
+  /** The forms that connect a node to the plugin's source, by kind of body. */
   sources?: { collection?: PluginSourceForm };
   /** Lets a person connect their own account at the plugin's service; the server half's `connections` runs the handshake. */
   connections?: PluginConnectionsManifest;
@@ -166,7 +166,7 @@ export type PluginIslands = Readonly<Record<string, Component<any>>>;
  * It speaks the interface's language: the node route is the app's, not the content's.
  */
 export interface PluginNodeBodyProps {
-  node: { id: string; type: 'collection'; title: string; href: string };
+  node: { id: string; body: 'collection'; title: string; href: string };
   canWrite: boolean;
   /** What the server half's `nodeView` resolved for this viewer: plain JSON. */
   data: unknown;
@@ -176,7 +176,7 @@ export interface PluginNodeBodyProps {
   onChange(): void;
 }
 
-/** The bodies of the plugin's nodes' own pages, by node type. */
+/** The bodies of the plugin's nodes' own pages, by kind of body. */
 export interface PluginNodeViews<M extends PluginManifest = PluginManifest> {
   id: M['id'];
   collection?: Component<PluginNodeBodyProps>;
@@ -369,7 +369,7 @@ export interface PluginNodeViewData {
 
 /** What a node's search words are made from. */
 export interface PluginSearchNode {
-  type: 'collection' | 'document';
+  body: 'collection' | 'document';
   title: string;
   ref: Readonly<Record<string, unknown>>;
   file: PluginFile | null;
@@ -389,7 +389,7 @@ export interface PluginNodeSource {
   /**
    * What a node's own page shows of its source, for a viewer the core has checked may read the node. Like
    * block data, from what the plugin holds: the page never waits on the service. Null leaves the page to
-   * the core's view (the plugin is off). Only a plugin whose node views draw the type implements it.
+   * the core's view (the plugin is off). Only a plugin whose node views draw the kind implements it.
    */
   nodeView?(node: PluginNode, ctx: { canWrite: boolean }, host: PluginHost): Promise<PluginNodeViewData | null>;
   /**
@@ -457,7 +457,8 @@ export interface PluginFile {
 /** A node the plugin's source backs, as the host shows it to the plugin. */
 export interface PluginNode {
   id: string;
-  type: 'collection' | 'document';
+  /** Its kind of body. */
+  body: 'collection' | 'document';
   title: string;
   /** Its address in the app. */
   href: string;
@@ -481,8 +482,8 @@ export interface PluginNodes {
   canWrite(id: string): Promise<boolean>;
   /** A collection's documents from the plugin's source that the viewer may read, in the collection's order. */
   members(collectionId: string): Promise<PluginNode[]>;
-  /** The plugin's nodes of one type the viewer may read (or write, with `writable`) whose title holds `q`. */
-  search(type: 'collection' | 'document', q: string, opts?: { writable?: boolean; limit?: number }): Promise<PluginNode[]>;
+  /** The plugin's nodes with one kind of body the viewer may read (or write, with `writable`) whose title holds `q`. */
+  search(body: 'collection' | 'document', q: string, opts?: { writable?: boolean; limit?: number }): Promise<PluginNode[]>;
   /**
    * Whether the viewer may make a node beside the page `pageId`. Ask before sending anything to the service on
    * their behalf, so a caller who may not learns nothing from it (whether a password was right). A page the

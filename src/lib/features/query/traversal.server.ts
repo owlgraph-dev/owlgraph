@@ -15,7 +15,7 @@ import { filterFragment, edgePropertyPredicate } from './filterSql.server';
 import type { EdgeConditionInput, EdgeDirection, NodeFilterInput } from './nodeFilter';
 import type { TraversalStartInput, TraversalStepInput, TraversalQueryInput } from './traversal';
 import { MAX_HOP_CANDIDATES, MAX_STEP_ACCUMULATED, MAX_START_NODE_IDS } from './traversal';
-import { nodePath, type NodeType } from '#lib/features/nodes/index.ts';
+import { nodePath, type BodyKind } from '#lib/features/nodes/index.ts';
 import { nodeClassesColumn, toClassRefs, type StoredClassRef } from '#lib/features/semantic/server.ts';
 import type { NodeClassRef } from '#lib/features/semantic/index.ts';
 
@@ -182,7 +182,8 @@ async function traverseNodesImpl(
 
 export interface TraversalNodeHit {
   id: string;
-  type: NodeType;
+  // Its kind of body; null for a node without one.
+  body: BodyKind | null;
   title: string;
   url: string;
   slug: string;
@@ -206,9 +207,9 @@ export function hydrateContentNodes(...args: Parameters<typeof hydrateContentNod
 async function hydrateContentNodesImpl(ids: string[]): Promise<TraversalNodeHit[]> {
   if (ids.length === 0) return [];
   const rows = await db<
-    { id: string; type: NodeType; slug: string; space_slug: string | null; title: string; created_at: Date; updated_at: Date; space_id: string; created_by: string | null; classes: StoredClassRef[]; external_url: string | null; locale: string }[]
+    { id: string; body: BodyKind | null; slug: string; space_slug: string | null; title: string; created_at: Date; updated_at: Date; space_id: string; created_by: string | null; classes: StoredClassRef[]; external_url: string | null; locale: string }[]
   >`
-    select n.id, n.type, n.slug, ${db.unsafe(spaceSlugColumn())}, n.title, n.created_at, n.updated_at, n.space_id, n.created_by,
+    select n.id, n.body, n.slug, ${db.unsafe(spaceSlugColumn())}, n.title, n.created_at, n.updated_at, n.space_id, n.created_by,
            ${db.unsafe(nodeClassesColumn())}, d.external_url, n.locale
     from nodes n ${db.unsafe(spaceJoin('n'))}
     left join documents d on d.id = n.id
@@ -221,7 +222,7 @@ async function hydrateContentNodesImpl(ids: string[]): Promise<TraversalNodeHit[
     .filter((r): r is NonNullable<typeof r> => r != null)
     .map((r) => ({
       id: r.id,
-      type: r.type,
+      body: r.body,
       title: r.title,
       url: nodePath(r.space_slug, r.slug),
       slug: r.slug,
