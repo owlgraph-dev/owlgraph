@@ -140,13 +140,14 @@ condition's subject, the sort key (fields and properties) and a template
 parameter's mapping source (the binding keys and properties, plus
 "automatic" for the direct name match). A condition is one uniform row —
 source, operator, value, remove — whose operator list and value control
-follow the chosen source: a text or date input, a closed picker for
-type/space/creator, the class picker with its subclass toggle, a chip
+follow the chosen source: a text or date input, a closed picker for the
+kind of body, the space and the creator, the class picker with its subclass
+toggle ("has a class" and "has no class" need neither), a chip
 input with autocomplete for tags, and, for a relationship, the direction as
 the operator with an optional edge-property condition on a second line.
 
 A mapping source's Fields are the node's intrinsic **binding keys**
-(`title`, `url`, `slug`, `createdAt`, `updatedAt`, `type`, `space`,
+(`title`, `url`, `slug`, `createdAt`, `updatedAt`, `body`, `space`,
 `creator`, `class`, `externalUrl`, `locale`), available on every result whatever
 properties it carries, with a real property of the same name taking
 precedence. `url` is always the node's own page; `externalUrl` is a link
@@ -159,13 +160,13 @@ content), `class` the labels of every class the node has, joined by a comma
 in the order of their names (a class label is localized text, resolved by
 its fallback chain — [languages.md](languages.md)). `locale` binds the result's
 content language as its code (`de`, `en`) — for a `lang` attribute or a
-language badge. A node with no class of its own has its node type's, so
-`class` is never empty: a page with no domain class binds its type class's
-label ("Page" / "Seite" as seeded, or whatever an admin renamed it to). Each
-key has a fixed transform category — dates for `createdAt`/`updatedAt`, url
-for `url`/`externalUrl`, text for `title`/`slug`/`class` (so a class chip can
-take case and truncate transforms), and reference (universal transforms only)
-for `type`/`space`/`creator`/`locale`. The label is resolved in the
+language badge — and `body` the kind of body as its name (`page`,
+`document`, `collection`), empty for a node without one. `class` is empty for
+a node with no class. Each key has a fixed transform category — dates for
+`createdAt`/`updatedAt`, url for `url`/`externalUrl`, text for
+`title`/`slug`/`class` (so a class chip can take case and truncate
+transforms), and reference (universal transforms only) for
+`body`/`space`/`creator`/`locale`. The label is resolved in the
 result query itself (from `node_class_statements` and `node_classes`), so it covers exactly the
 nodes the viewer may already read.
 
@@ -224,18 +225,21 @@ locally when `ENABLE_GRAPHIQL` is set (see `.env.example`).
 
 A `NodeFilter` leaf is a semantic-property condition, a typed-edge (`edge`)
 condition, an **intrinsic** condition on a column of the node itself
-(`slug`, `title`, `createdAt`, `updatedAt`, `type`, `spaceId`,
+(`slug`, `title`, `createdAt`, `updatedAt`, `body` — the kind of body,
+`EQ`/`NEQ`/`IN` over `page`, `document` and `collection` — `spaceId`,
 `createdBy`, `classId`, `locale` — the language the node's content is in,
 `EQ`/`NEQ`/`IN` over language codes — and a link document's `externalUrl`),
 or a **tag** condition. An intrinsic sort names one of these fields; an
-unknown name is refused as bad input. `externalUrl` is the one intrinsic field that can be absent (null
-on a page and on an uploaded document), so it alone takes `EXISTS` /
-`NOT_EXISTS` — "is a link document" — besides `EQ`, `NEQ`, `CONTAINS` and
-`STARTS_WITH`; `NEQ` counts a node without an address as different. The class condition selects
-nodes by the classes they state (any number; one with no class of its own
-has its node type's), matching when one of them matches, polymorphically by
-default — a class and its subclasses — with `classMatch: EXACT` as the
-opt-out; a node's classes are a set, so no list is sorted by `classId`. The
+unknown name is refused as bad input. Three intrinsic fields can be absent,
+and only they take `EXISTS` / `NOT_EXISTS`, which take no value: `body` (a
+node without a body), `classId` (a node with no class) and `externalUrl`
+(null on a page and on an uploaded document — "is a link document" — which
+also takes `EQ`, `NEQ`, `CONTAINS` and `STARTS_WITH`); `NEQ` counts a node
+without one as different. The class condition selects nodes by the classes
+they state (any number, or none), matching when one of them matches,
+polymorphically by default — a class and its subclasses — with
+`classMatch: EXACT` as the opt-out; a node's classes are a set, so no list is
+sorted by `classId`. The
 operators are described in
 [semantic-layer.md](semantic-layer.md#querying-by-class). The tag condition
 is a set predicate over a node's tags (many per node, uncontrolled
@@ -247,7 +251,8 @@ The `propertyDefinitions`, `relationshipTypes`, `nodeClasses` and `tags`
 queries expose the catalogues a client needs to build these conditions.
 
 A result `ContentNode` carries the same intrinsic fields as ids
-(`spaceId`, `createdBy`) plus `locale`, its content language, `classes`,
+(`spaceId`, `createdBy`) plus `body`, its kind of body (null for a node
+without one), `locale`, its content language, `classes`,
 every class it has — each `NodeClassOfNode` with its id, slug and name, the
 name in the request's interface language
 ([languages.md](languages.md#api-channels)) — and, for a page, `contentScheme`, the colour scheme its content
@@ -265,7 +270,7 @@ filter — is page-scoped: the list query below runs it over pages only, so a
 filter written for pages never starts listing documents. Documents are
 reached through `traverse` below, whose walk and hydration are node-generic —
 a literature list is a traversal from a page to the documents it cites — and
-through the search page, which runs the list query over every node type. The `/graph` view and each page's local-graph
+through the search page, which runs the list query over every node. The `/graph` view and each page's local-graph
 sidebar are a separate, non-GraphQL read path (`getGraph`/`getLocalGraph` in
 `src/lib/features/graph/graph.server.ts`) over the same `nodes` + `edges` tables.
 
@@ -276,7 +281,7 @@ One SQL statement lists nodes by a filter
 every flat list in the app is it:
 
 - **Scope.** Pages only for the GraphQL `nodes` query and query blocks
-  (`findPagesByFilter`); every node type for the search page
+  (`findPagesByFilter`); every node for the search page
   ([search.md](search.md)). The statement reads `nodes`, left-joining pages
   and documents; the page scope is "has a pages row".
 - **The filter** is compiled against the node row (`filterFragment` with

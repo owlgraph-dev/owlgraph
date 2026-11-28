@@ -38,7 +38,7 @@ describe('a collection', () => {
     expect(walked.map((n) => n.id).sort()).toEqual([c.first.id, c.second.id].sort());
 
     const graph = await getGraph(await userOf('admin'));
-    expect(graph.nodes.find((node) => node.id === c.id)?.type).toBe('collection');
+    expect(graph.nodes.find((node) => node.id === c.id)?.body).toBe('collection');
     expect(graph.edges.filter((e) => e.source === c.id && e.relationshipType === 'contains').map((e) => e.target).sort()).toEqual([c.first.id, c.second.id].sort());
   });
 

@@ -190,7 +190,7 @@ export async function createDocumentRoute(request: PluginRequest, host: PluginHo
   const file = fileQuery(request.body);
   if (typeof body.collectionId !== 'string' || !file) return host.respond.error(400, 'invalid_request');
   const collection = await host.nodes.read(body.collectionId);
-  if (!collection || collection.type !== 'collection') return host.respond.error(404, 'not_found');
+  if (!collection || collection.body !== 'collection') return host.respond.error(404, 'not_found');
   if (!(await host.nodes.canWrite(collection.id))) return host.respond.error(403, 'forbidden');
   const looked = await lookUpShared(host, collection.id, file.path, file.fileid, 'documents:create');
   if (!looked.ok) return refused(host, looked.problem);
@@ -215,7 +215,7 @@ export async function searchDocumentsRoute(request: PluginRequest, host: PluginH
 /** GET documents/:id */
 export async function getDocumentRoute(request: PluginRequest, host: PluginHost): Promise<Response> {
   const doc = await host.nodes.read(request.params.id ?? '');
-  if (!doc || doc.type !== 'document') return host.respond.error(404, 'not_found');
+  if (!doc || doc.body !== 'document') return host.respond.error(404, 'not_found');
   return host.respond.json({ document: await documentView(host, doc) });
 }
 
@@ -226,7 +226,7 @@ export async function getDocumentRoute(request: PluginRequest, host: PluginHost)
  */
 export async function rebindDocumentRoute(request: PluginRequest, host: PluginHost): Promise<Response> {
   const doc = await host.nodes.read(request.params.id ?? '');
-  if (!doc || doc.type !== 'document') return host.respond.error(404, 'not_found');
+  if (!doc || doc.body !== 'document') return host.respond.error(404, 'not_found');
   if (!(await host.nodes.canWrite(doc.id))) return host.respond.error(403, 'forbidden');
   const before = documentRef(doc.ref);
   const own = (request.body as { own?: unknown } | undefined)?.own;
@@ -256,7 +256,7 @@ export async function rebindDocumentRoute(request: PluginRequest, host: PluginHo
  */
 export async function checkDocumentRoute(request: PluginRequest, host: PluginHost): Promise<Response> {
   const doc = await host.nodes.read(request.params.id ?? '');
-  if (!doc || doc.type !== 'document') return host.respond.error(404, 'not_found');
+  if (!doc || doc.body !== 'document') return host.respond.error(404, 'not_found');
   if (!(await host.nodes.canWrite(doc.id))) return host.respond.error(403, 'forbidden');
   if (await turnedOff(host)) return host.respond.json({ document: await documentView(host, doc), problem: 'disabled' });
   const ref = documentRef(doc.ref);

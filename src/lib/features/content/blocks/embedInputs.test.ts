@@ -10,7 +10,7 @@ const COLLECTION = '6f1c1a52-0c5a-4b8e-9d0f-6b1f0e2a9c11';
 const DOCUMENT = '2b4f0c1e-6d3a-4c59-9e1a-7f0b3c2d1e44';
 const MIRRORED = '0d4e8b3c-2a1f-4c6d-8e9b-1a2b3c4d5e6f';
 
-const refs = (readable: Record<string, { type: 'collection' | 'document'; plugin: string | null }>): BlockRefResolvers => ({
+const refs = (readable: Record<string, { body: 'collection' | 'document'; plugin: string | null }>): BlockRefResolvers => ({
   resolvePage: async () => null,
   resolveDocument: async () => null,
   resolveEmbedTarget: async (id) => (readable[id] ? { id, ...readable[id] } : null),
@@ -36,13 +36,13 @@ describe('an embedding block from an agent', () => {
 
   it('embeds only what the agent writing may read', async () => {
     await expect(buildNode(parse({ kind: 'collection', nodeId: COLLECTION }), refs({}))).rejects.toThrow(`collection ${COLLECTION} not found`);
-    await expect(buildNode(parse({ kind: 'document', nodeId: DOCUMENT }), refs({ [DOCUMENT]: { type: 'collection', plugin: null } }))).rejects.toThrow('not found');
-    const built = await buildNode(parse({ kind: 'collection', nodeId: COLLECTION }), refs({ [COLLECTION]: { type: 'collection', plugin: null } }));
+    await expect(buildNode(parse({ kind: 'document', nodeId: DOCUMENT }), refs({ [DOCUMENT]: { body: 'collection', plugin: null } }))).rejects.toThrow('not found');
+    const built = await buildNode(parse({ kind: 'collection', nodeId: COLLECTION }), refs({ [COLLECTION]: { body: 'collection', plugin: null } }));
     expect(built).toMatchObject({ type: 'collectionBlock', attrs: { nodeId: COLLECTION } });
   });
 
   it('points an integration’s node to the kind that shows it', async () => {
-    await expect(buildNode(parse({ kind: 'collection', nodeId: MIRRORED }), refs({ [MIRRORED]: { type: 'collection', plugin: 'acme' } }))).rejects.toThrow("embed it with kind 'acme-thing'");
+    await expect(buildNode(parse({ kind: 'collection', nodeId: MIRRORED }), refs({ [MIRRORED]: { body: 'collection', plugin: 'acme' } }))).rejects.toThrow("embed it with kind 'acme-thing'");
   });
 
   it('refuses where no reader of the writer’s was given', async () => {

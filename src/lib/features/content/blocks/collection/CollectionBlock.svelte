@@ -45,13 +45,13 @@
       ? memberRows(
           listed.map((member) => ({
             id: member.id,
-            type: member.type,
+            body: member.body,
             title: member.title,
             href: member.href,
             label: config.showLabels ? localize(member.label, '', locale as Locale) || null : null,
             source: member.pluginLabel,
           })),
-          { types: texts.types, kind: (type, source) => fill(texts.memberKind, { type, source }) },
+          { kinds: texts.kinds, none: texts.none, kind: (type, source) => fill(texts.memberKind, { type, source }) },
           { link: mode === 'page' }
         )
       : []

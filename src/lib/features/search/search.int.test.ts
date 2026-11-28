@@ -9,7 +9,6 @@ import { createSpace } from '#lib/features/spaces/server.ts';
 import { searchNodesForUser } from '#lib/features/nodes/server.ts';
 import { createPage, saveDoc } from '#lib/features/pages/server.ts';
 import { setNodeClasses, setNodeTags, upsertNodeClass } from '#lib/features/semantic/server.ts';
-import { db } from '#lib/platform/db.server.ts';
 import { parseNodeSearchParams } from './nodeSearchParams';
 import { HL_START, HL_STOP } from './searchSnippet';
 import { load } from './routes/searchPage.server';
@@ -54,10 +53,9 @@ describe('the search page', () => {
   });
 
   it('lists for class=parent the parent’s and the child’s pages but not the sibling’s, and with exact=1 only the parent’s', async () => {
-    const pageType = (await db<{ id: string }[]>`select id from node_classes where slug = 'page'`)[0].id;
-    const parent = await upsertNodeClass({ slug: 's-parent', label: { en: 'S Parent' }, parentId: pageType });
+    const parent = await upsertNodeClass({ slug: 's-parent', label: { en: 'S Parent' } });
     const child = await upsertNodeClass({ slug: 's-child', label: { en: 'S Child' }, parentId: parent.id });
-    const sibling = await upsertNodeClass({ slug: 's-sibling', label: { en: 'S Sibling' }, parentId: pageType });
+    const sibling = await upsertNodeClass({ slug: 's-sibling', label: { en: 'S Sibling' } });
     await listedPage({ title: 'Parent kind', tags: ['classes'], classId: parent.id });
     await listedPage({ title: 'Child kind', tags: ['classes'], classId: child.id });
     await listedPage({ title: 'Sibling kind', tags: ['classes'], classId: sibling.id });
@@ -106,8 +104,7 @@ describe('the search page', () => {
   });
 
   it('offers in its pickers only the tags and classes of nodes the viewer can read', async () => {
-    const pageType = (await db<{ id: string }[]>`select id from node_classes where slug = 'page'`)[0].id;
-    const hiddenClass = await upsertNodeClass({ slug: 's-hidden-only', label: { en: 'Hidden only' }, parentId: pageType });
+    const hiddenClass = await upsertNodeClass({ slug: 's-hidden-only', label: { en: 'Hidden only' } });
     await listedPage({ title: 'Hidden picks', tags: ['only-on-hidden'], visibility: 'restricted', classId: hiddenClass.id });
 
     const viewer = await searchAs('viewer', '');
@@ -121,7 +118,7 @@ describe('the search page', () => {
 
 describe('the node picker’s link search', () => {
   const titlesFor = async (role: Role, q: string) => {
-    const typed = parseNodeSearchParams(new URLSearchParams({ q, types: 'page' }))!;
+    const typed = parseNodeSearchParams(new URLSearchParams({ q, bodies: 'page' }))!;
     return (await searchNodesForUser(await userOf(role), typed.q, typed)).hits.map((h) => h.title);
   };
 

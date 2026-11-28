@@ -5,28 +5,23 @@
 // Identifiers say nodeClass, clear of the `class` keyword; "class" is the
 // user-facing term.
 
-// 'type' is a node type, 'domain' a class below one (docs/architecture/semantic-layer.md).
-// The abstract 'root' never reaches a picker.
-export type NodeClassKind = 'root' | 'type' | 'domain';
-
 export interface NodeClassOption {
   id: string;
   slug: string;
   label: string;
   description: string;
-  kind: NodeClassKind;
+  // Null for a class at the top.
   parentId: string | null;
-  // Which nodes this class can be assigned to; null only for the root.
-  nodeType: string | null;
-  // Root 0, a node type 1, its subclasses 2, …
+  // A class at the top 0, its subclasses 1, …
   depth: number;
 }
 
-// A group giving a node fields, and the class on its chain that carries it.
+// A group giving a node fields, and where it comes from: a class on one of the
+// node's chains, or its kind of body (classId null), by name.
 export interface ClassFieldGroup {
   slug: string;
   label: string;
-  fromClass: { id: string; slug: string; label: string };
+  from: { classId: string | null; label: string };
 }
 
 // A class a node has, as every surface names it: in the request's language.
@@ -34,12 +29,11 @@ export interface NodeClassRef {
   id: string;
   slug: string;
   name: string;
-  kind: NodeClassKind;
 }
 
-// The node's classes in the order of their names, their chains' groups, each
-// class's own first and a group once, and their definitions, the nearest
-// winning a collision (mergeChainDefinitions).
+// The node's classes in the order of their names, their chains' groups and its
+// kind of body's, each class's own first and a group once, and their
+// definitions, the nearest winning a collision (mergeChainDefinitions).
 export interface ClassFields {
   classes: (NodeClassOption & { overviewPath: string | null })[];
   groups: ClassFieldGroup[];

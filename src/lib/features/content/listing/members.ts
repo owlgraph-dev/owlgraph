@@ -4,13 +4,13 @@
 
 // A collection's members as listing rows, the same on the collection's page
 // and in a collection block. A labelled member goes by its label, its title below.
-import { NODE_TYPE_GLYPH, type NodeType } from '#lib/features/nodes/index.ts';
+import { bodyGlyph, type BodyKind } from '#lib/features/nodes/index.ts';
 import type { EntryRow } from './types';
 
 /** A member as a listing shows it. */
 export interface MemberEntry {
   id: string;
-  type: NodeType;
+  body: BodyKind | null;
   title: string;
   href: string;
   /** What the collection calls it, in the language drawn in — or null. */
@@ -20,22 +20,24 @@ export interface MemberEntry {
 }
 
 export interface MemberTexts {
-  types: Readonly<Record<NodeType, string>>;
-  /** A mirrored member's kind: its type and where it comes from ("Document · <integration>"). */
+  /** Each kind of body by name, and a node without one. */
+  kinds: Readonly<Record<BodyKind, string>>;
+  none: string;
+  /** A mirrored member's kind: its kind of body and where it comes from ("Document · <integration>"). */
   kind(type: string, source: string): string;
 }
 
 /** The rows for the members, in their order: each a link to the member's own page — or, `link` false (the editor), no link. */
 export function memberRows(members: readonly MemberEntry[], texts: MemberTexts, opts: { link?: boolean } = {}): EntryRow[] {
   return members.map((member) => {
-    const type = texts.types[member.type];
-    const kind = member.source ? texts.kind(type, member.source) : type;
+    const name = member.body ? texts.kinds[member.body] : texts.none;
+    const kind = member.source ? texts.kind(name, member.source) : name;
     return {
       key: member.id,
       name: member.label ?? member.title,
       note: member.label ? member.title : null,
-      glyph: NODE_TYPE_GLYPH[member.type],
-      folder: member.type === 'collection',
+      glyph: bodyGlyph(member.body),
+      folder: member.body === 'collection',
       chip: null,
       meta: kind,
       kind,

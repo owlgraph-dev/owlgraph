@@ -10,14 +10,14 @@ import { getContentSchemeDefault } from '#lib/features/content/server.ts';
 import { resolveContentScheme } from '#lib/features/content/index.ts';
 import { getPageContentScheme } from '#lib/features/pages/server.ts';
 
-export function registerPageNodeFields(ContentNode: ObjectRef<any, { id: string; type: string }>): void {
+export function registerPageNodeFields(ContentNode: ObjectRef<any, { id: string; body: string | null }>): void {
   builder.objectField(ContentNode, 'contentScheme', (t) =>
     t.string({
       nullable: true,
       description:
-        "The colour scheme the page's content renders in: 'light' or 'dark' (pinned), or 'adaptive' (follows each reader's own light/dark scheme) — the page's own choice, else the site default. Null for a node that is not a page.",
+        "The colour scheme the page's content renders in: 'light' or 'dark' (pinned), or 'adaptive' (follows each reader's own light/dark scheme) — the page's own choice, else the site default. Null for a node whose body is not a page.",
       resolve: async (node) => {
-        if (node.type !== 'page') return null;
+        if (node.body !== 'page') return null;
         const [own, site] = await Promise.all([getPageContentScheme(node.id), getContentSchemeDefault()]);
         return resolveContentScheme({ page: own, site });
       },

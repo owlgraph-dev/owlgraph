@@ -77,22 +77,21 @@ const DOCUMENTS = { slug: 'documents', label: { en: 'Documents', de: 'Dokumente'
 describe('the class catalog', () => {
   type Row = ClassesData['classes'][number];
   const base = { description: {}, property_group: null, overview_node_id: null, node_count: 0, overview_title: null, overview_path: null } as const;
-  const ROOT: Row = { ...base, id: 'c-root', slug: 'node', label: { en: 'Node', de: 'Knoten' }, kind: 'root', parent_id: null, node_type: null, parent_slug: null, depth: 0 };
-  const PAGE: Row = { ...base, id: 'c-page', slug: 'page', label: { en: 'Page', de: 'Seite' }, kind: 'type', parent_id: 'c-root', node_type: 'page', parent_slug: 'node', depth: 1, node_count: 4 };
-  const DOCUMENT: Row = { ...base, id: 'c-document', slug: 'document', label: { en: 'Document', de: 'Dokument' }, property_group: 'documents', kind: 'type', parent_id: 'c-root', node_type: 'document', parent_slug: 'node', depth: 1 };
-  const WORK_PACKAGE: Row = { ...base, id: 'c-work-package', slug: 'work-package', label: { en: 'Work package' }, property_group: 'core', kind: 'domain', parent_id: 'c-page', node_type: 'page', parent_slug: 'page', depth: 2 };
+  const TOPIC: Row = { ...base, id: 'c-topic', slug: 'topic', label: { en: 'Topic', de: 'Thema' }, parent_id: null, parent_slug: null, depth: 0, node_count: 4 };
+  const REPORT: Row = { ...base, id: 'c-report', slug: 'report', label: { en: 'Report', de: 'Bericht' }, property_group: 'documents', parent_id: null, parent_slug: null, depth: 0 };
+  const WORK_PACKAGE: Row = { ...base, id: 'c-work-package', slug: 'work-package', label: { en: 'Work package' }, property_group: 'core', parent_id: 'c-topic', parent_slug: 'topic', depth: 1 };
   const data = (classes: Row[]) => ({ classes, groups: [CORE, DOCUMENTS] }) as unknown as ClassesData;
 
   it('posts a new class’s key, English label, parent and property group to the save action, and its row’s Delete posts its id', async () => {
-    const view = await render(ClassesPage, { data: data([ROOT, PAGE, DOCUMENT]), form: null });
+    const view = await render(ClassesPage, { data: data([REPORT, TOPIC]), form: null });
     // The save reloads the catalogue: the class is listed under its parent.
-    forms.applied = (result) => view.rerender({ data: data([ROOT, PAGE, WORK_PACKAGE, DOCUMENT]), form: result.type === 'success' ? { saved: true } : null });
+    forms.applied = (result) => view.rerender({ data: data([REPORT, TOPIC, WORK_PACKAGE]), form: result.type === 'success' ? { saved: true } : null });
 
     await screen.getByRole('button', { name: 'Add class' }).click();
     await expect.element(dialog()).toBeVisible();
     await dialog().getByLabelText('Key', { exact: true }).fill('work-package');
     await dialog().getByRole('textbox', { name: 'Label English', exact: true }).fill('Work package');
-    await pick(dialog().getByRole('combobox', { name: 'Parent' }), /\(page\)$/);
+    await pick(dialog().getByRole('combobox', { name: 'Parent' }), /\(topic\)$/);
     await pick(dialog().getByRole('combobox', { name: 'Property group (optional)' }), /\(core\)$/);
     await dialog().getByRole('button', { name: 'Save' }).click();
 
@@ -102,7 +101,7 @@ describe('the class catalog', () => {
     expect(save.formData.get('id')).toBe('');
     expect(save.formData.get('slug')).toBe('work-package');
     expect(save.formData.get('label.en')).toBe('Work package');
-    expect(save.formData.get('parentId')).toBe(PAGE.id);
+    expect(save.formData.get('parentId')).toBe(TOPIC.id);
     expect(save.formData.get('propertyGroup')).toBe('core');
     await expect.element(dialog()).not.toBeInTheDocument();
 
@@ -115,6 +114,17 @@ describe('the class catalog', () => {
     await vi.waitFor(() => expect(forms.posts).toHaveLength(2));
     expect(lastPost().action).toBe('?/delete');
     expect(lastPost().formData.get('id')).toBe(WORK_PACKAGE.id);
+  });
+
+  it('places a class with no parent at the top', async () => {
+    await render(ClassesPage, { data: data([REPORT, TOPIC]), form: null });
+    await screen.getByRole('button', { name: 'Add class' }).click();
+    await dialog().getByLabelText('Key', { exact: true }).fill('memo');
+    await dialog().getByRole('textbox', { name: 'Label English', exact: true }).fill('Memo');
+    await dialog().getByRole('button', { name: 'Save' }).click();
+    await vi.waitFor(() => expect(forms.posts).toHaveLength(1));
+    expect(lastPost().formData.get('slug')).toBe('memo');
+    expect(lastPost().formData.get('parentId')).toBe('');
   });
 });
 

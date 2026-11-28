@@ -40,19 +40,19 @@ async function sourceSearchText(plugin: string, node: PluginSearchNode, locale: 
 }
 
 /** Call after a node's source record was written. */
-export async function indexSourceSearch(type: 'collection' | 'document', id: string, log?: Logger): Promise<void> {
-  if (type === 'collection') {
+export async function indexSourceSearch(body: 'collection' | 'document', id: string, log?: Logger): Promise<void> {
+  if (body === 'collection') {
     const row = await getCollection(id);
     const ref = row?.plugin ? await getCollectionSourceRef(id) : null;
     if (!row?.plugin || !ref) return;
-    await setCollectionSourceSearch(id, await sourceSearchText(row.plugin, { type, title: row.title, ref, file: null }, row.locale, log));
+    await setCollectionSourceSearch(id, await sourceSearchText(row.plugin, { body, title: row.title, ref, file: null }, row.locale, log));
     return;
   }
   const row = await getDocument(id);
   const ref = row?.source === 'plugin' && row.plugin ? await getDocumentSourceRef(id) : null;
   if (!row?.plugin || !ref) return;
   const file = { filename: row.filename, mime: row.mime, size: row.size };
-  await setDocumentSourceSearch(id, await sourceSearchText(row.plugin, { type, title: row.title, ref, file }, row.locale, log));
+  await setDocumentSourceSearch(id, await sourceSearchText(row.plugin, { body, title: row.title, ref, file }, row.locale, log));
 }
 
 /** For when a plugin changes what it says (scripts/backfill-search.ts). */

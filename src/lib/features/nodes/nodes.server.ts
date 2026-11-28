@@ -2,8 +2,8 @@
 // Copyright (C) 2026 Alexander Rensch
 // This file is part of owlgraph. See LICENSE and PLUGIN-EXCEPTION.md.
 
-// The row pages, documents and collections share by primary key: class and its
-// derived type, space + slug (the route), visibility, owner, timestamps.
+// The row every node has, and its body's row shares by primary key: its kind
+// of body, space + slug (the route), visibility, owner, timestamps.
 // Free of SvelteKit-only imports: the MCP server imports it too.
 import { randomUUID } from 'node:crypto';
 import type postgres from 'postgres';
@@ -11,7 +11,7 @@ import { db, type TxSql } from '#lib/platform/db.server.ts';
 import { isEnabledLocale, siteDefaultLocale } from '#lib/platform/i18n/siteLocales.ts';
 import type { Visibility } from './access';
 import { isUuid } from './ids';
-import type { NodeType } from './types';
+import type { BodyKind } from './types';
 import type { SessionUser } from '#lib/features/auth/server.ts';
 import { CodedError } from '#lib/platform/codedError.ts';
 
@@ -47,16 +47,37 @@ export function isReservedSlug(slug: string): boolean {
 }
 
 // Identity is (space_id, slug), not the slug alone.
-export async function getNodeBySlug(spaceId: string, slug: string): Promise<{ id: string; type: NodeType } | null> {
-  const [row] = await db<{ id: string; type: NodeType }[]>`
-    select id, type from nodes where space_id = ${spaceId} and slug = ${slug}`;
+export async function getNodeBySlug(spaceId: string, slug: string): Promise<{ id: string; body: BodyKind | null } | null> {
+  const [row] = await db<{ id: string; body: BodyKind | null }[]>`
+    select id, body from nodes where space_id = ${spaceId} and slug = ${slug}`;
   return row ?? null;
 }
 
-// For /share/[id], which has only the node id.
-export async function getNodeType(id: string): Promise<NodeType | null> {
-  const [row] = await db<{ type: NodeType }[]>`select type from nodes where id = ${id}`;
-  return row?.type ?? null;
+// For /share/[id], which has only the node id: its kind of body, null for a
+// node without one, undefined for no node.
+export async function getNodeBody(id: string): Promise<BodyKind | null | undefined> {
+  const [row] = await db<{ body: BodyKind | null }[]>`select body from nodes where id = ${id}`;
+  return row ? row.body : undefined;
+}
+
+/** A node as its own page reads it, whatever its body: what it is called, and what decides who may read it. */
+export interface NodeRow {
+  id: string;
+  body: BodyKind | null;
+  slug: string;
+  space_id: string;
+  title: string;
+  locale: string;
+  visibility: Visibility | null;
+  space_access_level: Visibility;
+  created_by: string | null;
+}
+
+export async function getNode(id: string): Promise<NodeRow | null> {
+  const [row] = await db<NodeRow[]>`
+    select n.id, n.body, n.slug, n.space_id, n.title, n.locale, n.visibility, ns.access_level as space_access_level, n.created_by
+    from nodes n ${db.unsafe(spaceJoin('n'))} where n.id = ${id}`;
+  return row ?? null;
 }
 
 // `sql` may be the write's own transaction. In the default space a slug must
@@ -108,25 +129,21 @@ export async function assertCanPlaceInSpace(
   throw new CodedError('space_membership_required', 'You are not a member of this restricted space');
 }
 
-// The node's type is its class's: a new node states one class, its type class
-// (docs/architecture/semantic-layer.md, "A node's classes"), and
-// node_class_statements holds the two to the same type. The locale defaults to
-// the site's (docs/architecture/languages.md); the caller mirrors the returned
-// one into its table's search_locale.
+// A new node has its kind of body, or none, and no class
+// (docs/architecture/overview.md, "The node model"): the caller writes the
+// body's own row. The locale defaults to the site's
+// (docs/architecture/languages.md); the caller mirrors the returned one into
+// its table's search_locale.
 export async function insertNode(
   sql: TxSql,
-  opts: { classId: string; slug: string; spaceId: string; createdBy: string | null; visibility: Visibility | null; title: string; locale?: string | null }
-): Promise<{ id: string; type: NodeType; locale: string }> {
+  opts: { body: BodyKind | null; slug: string; spaceId: string; createdBy: string | null; visibility: Visibility | null; title: string; locale?: string | null }
+): Promise<{ id: string; body: BodyKind | null; locale: string }> {
   const locale = assertContentLocale(opts.locale ?? siteDefaultLocale());
-  const [cls] = await sql<{ id: string; node_type: NodeType }[]>`
-    select id, node_type from node_classes where id = ${opts.classId} and kind <> 'root'`;
-  if (!cls) throw new CodedError('class_not_found', 'Unknown class');
   const [row] = await sql<{ id: string }[]>`
-    insert into nodes (type, slug, space_id, created_by, visibility, title, locale)
-    values (${cls.node_type}, ${opts.slug}, ${opts.spaceId}, ${opts.createdBy}, ${opts.visibility}, ${opts.title}, ${locale})
+    insert into nodes (body, slug, space_id, created_by, visibility, title, locale)
+    values (${opts.body}, ${opts.slug}, ${opts.spaceId}, ${opts.createdBy}, ${opts.visibility}, ${opts.title}, ${locale})
     returning id`;
-  await sql`insert into node_class_statements (node_id, class_id, node_type) values (${row.id}, ${cls.id}, ${cls.node_type})`;
-  return { id: row.id, type: cls.node_type, locale };
+  return { id: row.id, body: opts.body, locale };
 }
 
 // A node keeps a language disabled later; it just can't be given one.
@@ -266,55 +283,55 @@ export function readableNodes(user: { id: string; role: string } | null, alias: 
   )`;
 }
 
-/** A node a picker offers: what it is, where it sits — its space, by name — and its address's parts. */
+/** A node a picker offers: its kind of body, where it sits — its space, by name — and its address's parts. */
 export interface NodeSearchHit {
   id: string;
-  type: NodeType;
+  body: BodyKind;
   title: string;
   slug: string;
   space_slug: string | null;
   space_name: string | null;
 }
 
-/** A page of a node search: the hits, whether more follow, and the types with a node titled exactly as searched. */
+/** A page of a node search: the hits, whether more follow, and the kinds with a node titled exactly as searched. */
 export interface NodeSearchHits {
   hits: NodeSearchHit[];
   more: boolean;
-  /** The types searched that have a readable node whose title is the term itself, case aside. */
-  exact: NodeType[];
+  /** The kinds searched that have a readable node whose title is the term itself, case aside. */
+  exact: BodyKind[];
 }
 
 /**
- * The readable nodes of `types` whose title contains `q` literally (`%` and `_`
+ * The readable nodes with a body of `bodies` whose title contains `q` literally (`%` and `_`
  * are not wildcards), across spaces: an exact title first, then the most
  * recently changed, ties broken by id so pages never overlap.
  */
 export async function searchNodesForUser(
   user: SessionUser | null,
   q: string,
-  opts: { types: readonly NodeType[]; limit?: number; offset?: number; exclude?: readonly string[] }
+  opts: { bodies: readonly BodyKind[]; limit?: number; offset?: number; exclude?: readonly string[] }
 ): Promise<NodeSearchHits> {
   const term = q.trim();
   const limit = Math.min(Math.max(opts.limit ?? 8, 1), 50);
   const offset = Math.max(opts.offset ?? 0, 0);
-  if (opts.types.length === 0) return { hits: [], more: false, exact: [] };
-  const types = opts.types as NodeType[];
+  if (opts.bodies.length === 0) return { hits: [], more: false, exact: [] };
+  const bodies = opts.bodies as BodyKind[];
   const literal = term.replace(/[\\%_]/g, '\\$&');
   const match = term ? db`n.title ilike ${`%${literal}%`}` : db`true`;
   const kept = opts.exclude?.length ? db`n.id not in ${db(opts.exclude as string[])}` : db`true`;
   const exactFirst = term ? db`(lower(n.title) = lower(${term})) desc,` : db``;
   const rows = await db<NodeSearchHit[]>`
-    select n.id, n.type, n.title, n.slug, ${db.unsafe(spaceSlugColumn())}, ns.name as space_name
+    select n.id, n.body, n.title, n.slug, ${db.unsafe(spaceSlugColumn())}, ns.name as space_name
     from nodes n ${db.unsafe(spaceJoin('n'))}
-    where n.type in ${db(types)} and ${match} and ${kept} and ${readableNodes(user, 'n')}
+    where n.body in ${db(bodies)} and ${match} and ${kept} and ${readableNodes(user, 'n')}
     order by ${exactFirst} n.updated_at desc, n.id
     limit ${limit + 1} offset ${offset}`;
   const exact = term
     ? (
-        await db<{ type: NodeType }[]>`
-          select distinct n.type from nodes n
-          where n.type in ${db(types)} and lower(n.title) = lower(${term}) and ${readableNodes(user, 'n')}`
-      ).map((r) => r.type)
+        await db<{ body: BodyKind }[]>`
+          select distinct n.body from nodes n
+          where n.body in ${db(bodies)} and lower(n.title) = lower(${term}) and ${readableNodes(user, 'n')}`
+      ).map((r) => r.body)
     : [];
   return { hits: rows.slice(0, limit), more: rows.length > limit, exact };
 }

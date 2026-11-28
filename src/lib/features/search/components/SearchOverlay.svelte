@@ -18,11 +18,11 @@
   import { searchOverlayOpen } from '../searchOverlayStore';
   import { searchHref } from '../searchUrl';
   import * as m from '#lib/paraglide/messages.js';
-  import type { NodeType } from '#lib/features/nodes/index.ts';
+  import type { BodyKind } from '#lib/features/nodes/index.ts';
 
-  type Result = { id: string; type: NodeType; title: string; url: string; snippet: string };
+  type Result = { id: string; body: BodyKind; title: string; url: string; snippet: string };
   // Collections come with All; the search page narrows to them.
-  type FilterType = Exclude<NodeType, 'collection'>;
+  type FilterType = Exclude<BodyKind, 'collection'>;
 
   const TYPE_FILTER_OPTS: ['all' | FilterType, () => string][] = [
     ['all', m.search_filter_all],
@@ -68,14 +68,14 @@
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({
           query:
-            'query Search($text:String!,$types:[NodeType!]){search(text:$text,types:$types){id type title url snippet}}',
-          variables: { text: term, types: selectedType === 'all' ? null : [selectedType] }
+            'query Search($text:String!,$bodies:[BodyKind!]){search(text:$text,bodies:$bodies){id body title url snippet}}',
+          variables: { text: term, bodies: selectedType === 'all' ? null : [selectedType] }
         })
       });
       if (myRequestId !== requestId) return; // superseded by a newer request
       if (res.ok) results = (await res.json()).data?.search ?? [];
       // Enter opens the first result; with none, it hands over to the page.
-      selectedValue = results.length ? `${results[0].type}:${results[0].id}` : ALL_RESULTS;
+      selectedValue = results.length ? `${results[0].body}:${results[0].id}` : ALL_RESULTS;
     } catch {
       /* ignore transient search errors */
     } finally {
@@ -123,9 +123,9 @@
     gotoResult(searchPageHref);
   }
 
-  function resultTypeLabel(type: Result['type']) {
-    if (type === 'collection') return m.search_result_type_collection();
-    return type === 'page' ? m.search_result_type_page() : m.search_result_type_document();
+  function resultTypeLabel(body: Result['body']) {
+    if (body === 'collection') return m.search_result_type_collection();
+    return body === 'page' ? m.search_result_type_page() : m.search_result_type_document();
   }
 </script>
 
@@ -169,9 +169,9 @@
           <EmptyState layout="centered" live>{m.search_hint_loading()}</EmptyState>
         {:else if results.length}
           <BitsCommand.List class="results">
-            {#each results as r (r.type + ':' + r.id)}
-              <CommandItem value={r.type + ':' + r.id} onSelect={() => gotoResult(r.url)}>
-                <span class="rtop"><Badge tone={r.type === 'document' ? 'info' : 'accent'}>{resultTypeLabel(r.type)}</Badge><span class="rtitle">{r.title}</span></span>
+            {#each results as r (r.body + ':' + r.id)}
+              <CommandItem value={r.body + ':' + r.id} onSelect={() => gotoResult(r.url)}>
+                <span class="rtop"><Badge tone={r.body === 'document' ? 'info' : 'accent'}>{resultTypeLabel(r.body)}</Badge><span class="rtitle">{r.title}</span></span>
                 {#if r.snippet}
                   <span class="rsnippet"
                     >{#each parseSnippet(r.snippet) as part}{#if part.hl}<mark>{part.text}</mark>{:else}{part.text}{/if}{/each}</span

@@ -4,7 +4,7 @@
 
 // Route adapter, re-exported by src/routes/share/[id]/content/+server.ts.
 import { resolveShareLink } from '#lib/features/nodes/server.ts';
-import { getNodeType } from '#lib/features/nodes/server.ts';
+import { getNodeBody } from '#lib/features/nodes/server.ts';
 import { getDocument, getDocumentBytes, documentBytesResponse, externalContentResponse } from '#lib/features/documents/server.ts';
 import { servePluginDocument } from '#lib/features/pluginHost/server.ts';
 import type { RequestHandler } from '@sveltejs/kit';
@@ -18,7 +18,7 @@ type Params = { id: string };
 export const GET: RequestHandler<Params> = async ({ params, url, locals }) => {
   const resolved = await resolveShareLink(params.id, locals.log);
   if (!resolved) return textError('not_found', { kind: 'document' });
-  if ((await getNodeType(resolved.nodeId)) !== 'document') return textError('not_found', { kind: 'document' });
+  if ((await getNodeBody(resolved.nodeId)) !== 'document') return textError('not_found', { kind: 'document' });
   const doc = await getDocument(resolved.nodeId);
   if (!doc) return textError('not_found', { kind: 'document' });
 

@@ -64,7 +64,7 @@ const folderInput: PluginBlockInput<typeof folderShape> = {
   async build(input, host) {
     await enabled(host);
     const collection = await host.nodes.read(input.collectionId);
-    if (!collection || collection.type !== 'collection') throw new Error(`Nextcloud collection ${input.collectionId} not found`);
+    if (!collection || collection.body !== 'collection') throw new Error(`Nextcloud collection ${input.collectionId} not found`);
     return folderNode(input);
   },
   describe: () =>
@@ -78,7 +78,7 @@ const fileInput: PluginBlockInput<typeof fileShape> = {
   async build(input, host) {
     await enabled(host);
     const document = await host.nodes.read(input.documentId);
-    if (!document || document.type !== 'document') throw new Error(`Nextcloud document ${input.documentId} not found`);
+    if (!document || document.body !== 'document') throw new Error(`Nextcloud document ${input.documentId} not found`);
     return fileNode(input);
   },
   describe: () =>

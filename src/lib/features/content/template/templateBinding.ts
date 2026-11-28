@@ -19,10 +19,11 @@ export interface ResultProperties {
   slug: string;
   createdAt: string;
   updatedAt: string;
-  type: string;
+  // Its kind of body ('page', 'document', 'collection'); '' for a node without one.
+  body: string;
   // Labels, never ids: a template author never sees a UUID. creatorLabel is ''
   // without a creator; classLabel names every class the node has, comma-joined
-  // in the order of their names (a node with no class of its own: its type's).
+  // in the order of their names, '' for a node with none.
   spaceLabel: string;
   creatorLabel: string;
   classLabel: string;
@@ -50,7 +51,7 @@ function bindingMap(item: ResultProperties): Map<string, string> {
   map.set('slug', item.slug);
   map.set('createdAt', item.createdAt);
   map.set('updatedAt', item.updatedAt);
-  map.set('type', item.type);
+  map.set('body', item.body);
   map.set('space', item.spaceLabel);
   map.set('creator', item.creatorLabel);
   map.set('class', item.classLabel);

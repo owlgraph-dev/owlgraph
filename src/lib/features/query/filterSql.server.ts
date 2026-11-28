@@ -22,7 +22,7 @@ import {
   type IntrinsicField,
   type TagConditionInput,
 } from './nodeFilter';
-import type { NodeType } from '#lib/features/nodes/index.ts';
+import type { BodyKind } from '#lib/features/nodes/index.ts';
 import { nodeClassesColumn, toClassRefs, type StoredClassRef } from '#lib/features/semantic/server.ts';
 import type { NodeClassRef } from '#lib/features/semantic/index.ts';
 
@@ -156,7 +156,7 @@ const INTRINSIC_EXPR: Record<Exclude<IntrinsicField, 'classId'>, string> = {
   title: 'n.title',
   createdAt: 'n.created_at',
   updatedAt: 'n.updated_at',
-  type: 'n.type',
+  body: 'n.body',
   spaceId: 'n.space_id',
   createdBy: 'n.created_by',
   externalUrl: '(select d.external_url from documents d where d.id = n.id)',
@@ -181,10 +181,15 @@ function classSubtreeFragment(ids: string[]): postgres.Fragment {
   )`;
 }
 
-// A node's classes are a set (node_class_statements): "is a X" asks whether one
-// of them is X or a class below it, "exactly" whether one is X itself, and
-// "is not" whether none is (docs/architecture/semantic-layer.md, "Querying by class").
+// A node's classes are a set (node_class_statements), which may be empty: "is a
+// X" asks whether one of them is X or a class below it, "exactly" whether one
+// is X itself, "is not" whether none is, and exists whether it has one at all
+// (docs/architecture/semantic-layer.md, "Querying by class").
 function classLeafFragment(cond: IntrinsicConditionInput): postgres.Fragment {
+  if (cond.operator === 'exists' || cond.operator === 'notExists') {
+    const any = db`exists (select 1 from node_class_statements s where s.node_id = n.id)`;
+    return cond.operator === 'notExists' ? db`not ${any}` : any;
+  }
   const ids = cond.operator === 'in' ? cond.values! : [cond.value!];
   const among = cond.classMatch === 'exact' ? db`s.class_id = any(${ids}::uuid[])` : db`s.class_id in ${classSubtreeFragment(ids)}`;
   const has = db`exists (select 1 from node_class_statements s where s.node_id = n.id and ${among})`;
@@ -192,7 +197,8 @@ function classLeafFragment(cond: IntrinsicConditionInput): postgres.Fragment {
 }
 
 // Reads the alias `n` whatever filterFragment's alias: every caller selects
-// `from nodes n`. externalUrl is the one nullable field, so its neq is null-safe.
+// `from nodes n`. body and externalUrl may be null, so neq is null-safe: a node
+// without one is different.
 function intrinsicLeafFragment(cond: IntrinsicConditionInput): postgres.Fragment {
   if (cond.field === 'classId') return classLeafFragment(cond);
   const col = db.unsafe(INTRINSIC_EXPR[cond.field]);
@@ -288,7 +294,7 @@ function orderByFragment(orderBy: ListOrder, datatype: string): postgres.Fragmen
 export type ListOrder = OrderByInput | 'relevance' | null | undefined;
 
 /** Which nodes a list covers: pages only (the GraphQL `nodes` query and
- * query blocks), or every node type (the /search page). */
+ * query blocks), or every node (the /search page). */
 export type NodeScope = 'page' | 'node';
 
 export interface NodeFilterRow {
@@ -300,7 +306,7 @@ export interface NodeFilterRow {
   // reaches a hit type, never pass one to esc() or templateBinding.ts.
   created_at: Date;
   updated_at: Date;
-  type: NodeType;
+  body: BodyKind | null;
   space_id: string;
   created_by: string | null;
   // Every class it has, named in the request's locale, in the order of their names.
@@ -332,7 +338,7 @@ function listFromWhere(
 ): postgres.Fragment {
   const tree = filter ? filterFragment(filter, datatypes, 'n') : db`true`;
   const scope = opts.scope === 'page' ? db`p.id is not null` : db`true`;
-  // Over every node type, a collection is found by a member's title too, for this viewer (memberTitleMatches).
+  // Over every node, a collection is found by a member's title too, for this viewer (memberTitleMatches).
   const text = !opts.text
     ? db`true`
     : opts.scope === 'node'
@@ -373,7 +379,7 @@ async function findNodesByFilterImpl(
   const sortDatatype = orderBy && orderBy !== 'relevance' && orderBy.kind !== 'intrinsic' ? (datatypes.get(orderBy.name) ?? 'text') : 'text';
   const externalUrl = opts.scope === 'node' ? db`d.external_url` : db`null::text as external_url`;
   const rows = await db<(Omit<NodeFilterRow, 'classes'> & { classes: StoredClassRef[]; member_snippet: string })[]>`
-    select n.id, n.slug, ${db.unsafe(spaceSlugColumn())}, n.title, n.created_at, n.updated_at, n.type, n.space_id, n.created_by,
+    select n.id, n.slug, ${db.unsafe(spaceSlugColumn())}, n.title, n.created_at, n.updated_at, n.body, n.space_id, n.created_by,
            ${db.unsafe(nodeClassesColumn())}, n.locale, ${externalUrl}, ${textColumns(user, opts.scope, opts.text)}
     ${listFromWhere(user, filter, datatypes, opts)}
     order by ${orderByFragment(orderBy, sortDatatype)} limit ${opts.first} offset ${opts.offset}`;

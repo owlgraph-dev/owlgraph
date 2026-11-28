@@ -62,7 +62,7 @@ as the content block lists ([blocks/anatomy.md](blocks/anatomy.md)):
 | manifest | `index.ts` (`definePlugin`) | its id and label, the block kinds it adds — each kind's catalogue row (with the family of node it embeds, if it embeds one), its facets and a sample node — its settings fields, the form that connects a node to its source | everything — pure data |
 | renderers | `renderers.ts` (`definePluginRenderers`) | one page renderer per block kind | `renderDoc`: the page, the share link, MCP |
 | islands | `islands.ts` | the components its blocks hydrate on the page | the reader's page |
-| node views | `nodeViews.ts` (`definePluginNodeViews`) | per node type, the body of its nodes' own pages | a node's own page |
+| node views | `nodeViews.ts` (`definePluginNodeViews`) | per kind of body, the body of its nodes' own pages | a node's own page |
 | editor | `editor.ts` (`definePluginEditor`) | per block kind: its Tiptap node, its label, its Insert-menu entry, its block settings sections, how the block settings panel places and surfaces it | the editor |
 | inputs | `inputs.server.ts` (`definePluginInputs`) | per block kind an agent may author: the shape `append_block` checks, the node it becomes | the MCP tools |
 | server | `server.ts` (`definePluginServer`) | its routes, its block-data resolvers, its settings checks, how its source serves and connects nodes | the server, through the integrations feature |

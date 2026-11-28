@@ -98,7 +98,7 @@
   {:else if name === 'file'}
     <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" /><path d="M14 3v5h5" />
   {:else if name === 'file-text'}
-    <!-- A page, as the node types draw it (nodes' NODE_TYPE_GLYPH): a file with lines of text. -->
+    <!-- A page, as the kinds of body draw it (nodes' BODY_GLYPH): a file with lines of text. -->
     <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" /><path d="M14 3v5h5" /><line x1="15" y1="13" x2="9" y2="13" /><line x1="15" y1="17" x2="9" y2="17" />
   {:else if name === 'layers'}
     <!-- A collection: nodes stacked in one set. -->

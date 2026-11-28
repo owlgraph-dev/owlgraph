@@ -11,7 +11,7 @@ const [folderInput, fileInput] = nextcloudInputs;
 const COLLECTION = '6f1c1a52-0c5a-4b8e-9d0f-6b1f0e2a9c11';
 const DOCUMENT = '2b4f0c1e-6d3a-4c59-9e1a-7f0b3c2d1e44';
 
-const node = (id: string, type: PluginNode['type']): PluginNode => ({ id, type, title: 'T', href: '/t', ref: {}, file: null, content: null });
+const node = (id: string, body: PluginNode['body']): PluginNode => ({ id, body, title: 'T', href: '/t', ref: {}, file: null, content: null });
 const host = (readable: PluginNode[], enabled = true) =>
   fakeHost({ origin: null, enabled, nodes: { read: async (id: string) => readable.find((n) => n.id === id) ?? null } });
 

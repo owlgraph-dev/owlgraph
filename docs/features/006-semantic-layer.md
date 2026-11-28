@@ -276,8 +276,5 @@ None blocks the work.
 
 ## Implementation notes
 
-- 006.6 holds but for "or none" while the node types are classes: a node with
-  no class of its own has its node type's class, and the classes it can be
-  given are those under its type. Decision 0026 retires the type classes.
 - 006.9 is proven for the classes a node states. Nothing is inferred yet, so
   no class is marked as inferred.

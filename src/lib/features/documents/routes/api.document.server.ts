@@ -59,7 +59,7 @@ export const PATCH: RequestHandler<Params> = async ({ params, request, locals })
       const stored = await setNodeVisibility(params.id, body.visibility as Visibility | null, { touch: true });
       logEvent(locals.log, 'node.visibility_changed', {
         nodeId: params.id,
-        nodeType: 'document',
+        body: 'document',
         from: doc.visibility as Visibility | null,
         to: stored,
         actorId: locals.user?.id ?? null,
@@ -70,7 +70,7 @@ export const PATCH: RequestHandler<Params> = async ({ params, request, locals })
       const change = await setNodeShares(params.id, body.shares);
       logEvent(locals.log, 'node.shares_changed', {
         nodeId: params.id,
-        nodeType: 'document',
+        body: 'document',
         granteeIds: change.shares,
         addedIds: change.added,
         removedIds: change.removed,
@@ -115,6 +115,6 @@ export const DELETE: RequestHandler<Params> = async ({ params, locals }) => {
   const doc = await writableDocument(locals, params.id);
   if (doc instanceof Response) return doc;
   await deleteNode(doc.id);
-  logEvent(locals.log, 'node.deleted', { nodeId: doc.id, nodeType: 'document', actorId: locals.user?.id ?? null });
+  logEvent(locals.log, 'node.deleted', { nodeId: doc.id, body: 'document', actorId: locals.user?.id ?? null });
   return Response.json({ ok: true });
 };

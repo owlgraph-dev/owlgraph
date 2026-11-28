@@ -221,7 +221,7 @@ not derived from it (`tests/support/databases.ts`):
   on: five users (admin, editorA, editorB, editorC, viewer); a public, an
   internal and a restricted page (owned by editorA, shared with editorB);
   documents and images of each visibility; a page with a query block; a page
-  of references and typed edges; the core classes, paragraph styles and page
+  of references and typed edges; the document fields, paragraph styles and page
   layouts; a session and an API token per role. Its ids, slugs, sessions and
   tokens are new every time.
 - **Clones are copies.** `CREATE DATABASE … TEMPLATE` copies the template's

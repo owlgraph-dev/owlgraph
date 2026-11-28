@@ -51,7 +51,7 @@ export async function traverse(user: SessionUser | null, args: TraverseArgs): Pr
   const nodes = await hydrateContentNodes(page);
   return nodes.map((n) => ({
     id: n.id,
-    type: n.type,
+    body: n.body,
     title: n.title,
     url: n.url,
     slug: n.slug,

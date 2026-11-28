@@ -13,7 +13,7 @@ const node = (attrs: Record<string, unknown> = {}) => ({ type: 'collectionBlock'
 
 const member = (id: string, over: Partial<EmbedMember> = {}): EmbedMember => ({
   id,
-  type: 'page',
+  body: 'page',
   title: `Title ${id}`,
   href: `/${id}`,
   label: null,
@@ -39,8 +39,8 @@ describe('the collection block on the page', () => {
       node(),
       members([
         member('a', { label: { en: 'First read' } }),
-        member('b', { type: 'document', title: 'Report', plugin: 'acme', pluginLabel: 'Acme' }),
-        member('c', { type: 'collection', title: 'More reading' }),
+        member('b', { body: 'document', title: 'Report', plugin: 'acme', pluginLabel: 'Acme' }),
+        member('c', { body: 'collection', title: 'More reading' }),
       ])
     );
     expect(html).toContain('data-block-id="b1"');

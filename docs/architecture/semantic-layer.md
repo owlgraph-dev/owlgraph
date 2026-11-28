@@ -1,11 +1,11 @@
 # The semantic layer: properties, relationships, classes
 
-Content in this system has one "kind" axis: the **class hierarchy**. It
-unifies two notions — the structural node type
-(page or document: which editor, view, routing dispatch and storage a node
-gets) and the semantic class (work package, person, deliverable: what the
-node *is about*) — into a single tree, modelled on the RDFS/OWL vocabulary
-(class, subClassOf, property inheritance).
+What a node **is** and what it **holds** are kept apart. What it holds is its
+**body**, of one kind — a page, a document, a collection — or none
+([overview.md](overview.md#the-node-model)). What it is, its **classes** say:
+work package, person, invoice — places in a hierarchy modelled on the RDFS/OWL
+vocabulary (class, subClassOf, property inheritance). A class says nothing of
+what a node holds, and any class can be given to any node.
 
 The semantic layer is built from three primitives:
 
@@ -32,48 +32,32 @@ caller carries is neither named nor counted, as with
 
 ## The class hierarchy
 
-```
-L0   node                           the fixed abstract root
-L1   page, document, collection     the node types — carry the machinery
-L2+  invoice, work-package, …       domain classes — semantic, single-parent, any depth
-```
-
-Three level bands, with invariants the database enforces (not conventions):
-
-- **L0 is `node`**, the single abstract root. It is never assigned to a
-  node.
-- **L1 are the node types** — `page`, `document` and `collection` (an
-  ordered set of nodes, [Collections](#collections)). They carry the
-  **machinery**: which editor, view, routing dispatch and storage shape
-  (`pages`, `documents` or `collections` table) a node gets. They are core schema, created by migration: not admin-createable,
-  not deletable, key and parent fixed. Their label, description, property
-  group and overview page stay editable, because that is how the document
-  type's metadata group is configured.
-- **L2+ are domain classes** — purely semantic, admin-defined, each with
-  exactly **one parent** (a node type or another domain class), to any
-  depth. Nothing semantic ever sits at L1 and no machinery ever sits at
-  L2+: a domain class's parent must be a type or a domain class.
+The classes are the instance's own, in a single-parent tree: a class has
+one parent or none (`node_classes.parent_id`, a foreign key onto the class
+above it), to any depth, and one with none is at the top. An admin defines
+them; no class is made by a migration, protected, or bound to a kind of
+body.
 
 ### A node's classes
 
-**A node has any number of classes** — each one a statement of its own in
-`node_class_statements` — and **one with no class of its own has its L1
-type's**: a plain page is a node of class `page`. Giving it classes
-replaces that one, and taking its last one away
-brings it back, so "unclassified" just means "exactly its node type, no
-domain class below it". Neither ever deletes a property value or a
-relationship: a class only decides which fields are offered. Everything
-that reads a node's classes reads a set — the node header, a query's
-conditions and results, the API, the agents' tools — and copes with an
-empty one.
+**A node has any number of classes, or none** — each one a statement of its
+own in `node_class_statements` — whatever its kind of body: a page, a
+document, a collection and a node without a body take the same classes.
+Giving a class and taking one away never deletes a property value or a
+relationship: a class only decides which fields are offered. Everything that
+reads a node's classes reads a set — the node header, a query's conditions
+and results, the API, the agents' tools — and copes with an empty one. Where
+a node with no class is named by what it is — its header, a search card, a
+document's page — its kind of body stands in ("Page"), and a node without a
+body is a "Node".
 
 ### Collections
 
 A **collection** is an ordered set of nodes: pages, documents and
 collections someone put in a sequence, or a folder another service holds,
 mirrored through an integration ([plugins.md](plugins.md)). It is a node like
-any other — classes (its L1 type, or domain classes below it), properties,
-tags, an access level and a share list, a place in search, the graph and
+any other — classes, properties, tags, an access level and a share list, a
+place in search, the graph and
 queries — and is changed like every node: by any editor who may read it
 ([authorization.md](authorization.md#two-checks)).
 
@@ -179,62 +163,39 @@ by its label, in the reader's language, its own title below it — and one an
 integration mirrors shows that source's contents as the integration draws
 them, its members beside them as its linked documents.
 
-### Two resolution rules on one hierarchy
+### Fields up the chain
 
-Walking up the tree answers two different questions with different
-aggregation, and it pays to keep them apart:
+A class carries a property group; a node's fields are, for each of its
+classes, the class's group plus every ancestor's group, walked nearest-first
+(own class, parent, …, the class at the top), and then the groups of its
+kind of body. An invoice under report shows the invoice fields and the
+report's; a document shows the `documents:` fields whatever its classes.
+Property identity is the full `group:name`, so two different groups never
+collide; the one genuine collision — the same group reached twice, at two
+levels, through two classes that share an ancestor, or by a class and the
+body — is resolved by taking it once, nearest-first along the classes in
+the order of their names and the body last, so a field is never shown twice
+(single inheritance keeps each chain linear, which is what makes "nearest"
+unambiguous).
 
-- **Machinery → nearest L1 ancestor.** An invoice's editor, view, routing
-  and storage are those of `document`, because that is the node type it
-  descends from. Not inherited per level; resolved at L1.
-- **Properties → full-chain accumulation.** A class carries a property
-  group; a node's fields are, for each of its classes, the class's group
-  plus every ancestor's group, walked nearest-first (own class, parent, …,
-  root). An invoice under `document` shows the invoice fields and the
-  `documents:` fields. Property identity is the full `group:name`, so two
-  different groups never collide; the one genuine collision — the same
-  group reached twice, at two levels or through two classes that share an
-  ancestor — is resolved by taking it once, nearest-first along the classes
-  in the order of their names, so a field is never shown twice (single
-  inheritance keeps each chain linear, which is what makes "nearest"
-  unambiguous).
+### A node's body is not a class
 
-### A node's type and its classes agree
+A node's **kind of body** (`page`, `document`, `collection`, or none) is its
+own, set when it is made and kept on its row (`nodes.body`, null for none),
+so routing and dispatch stay a single indexed lookup
+([routing.md](routing.md)). Nothing in the schema ties a class to a kind: a
+class moves freely in the tree whatever nodes have it, and a node keeps its
+classes whatever its body. A class a node has cannot be deleted, nor one
+another class sits below.
 
-A node's **type** (`page`/`document`/`collection`) is its own, set when it is
-made and kept on its row (`nodes.type`), so routing and dispatch stay a
-single indexed lookup. Every class carries the type it can be given to
-(`node_classes.node_type`, its nearest-L1 slug; null only for the root), and
-the database keeps the two in step:
+### Giving a node its classes
 
-- every statement of a class carries its node's type, held by two composite
-  foreign keys — `node_class_statements (node_id, node_type) → nodes (id,
-  type)` and `(class_id, node_type) → node_classes (id, node_type)`: a node
-  only ever has classes of its own type;
-- `node_classes.parent_node_type = node_type` for every domain class,
-  itself a foreign key onto the parent's `(id, node_type)`: a class's L1 is
-  always its parent's L1, all the way down.
-
-A consequence worth spelling out: because a node's storage row lives in
-`pages`, `documents` *or* `collections`, **a node's type never changes**.
-Giving it a class whose L1 differs from the node's type is refused (a page
-cannot become an invoice-under-document), and moving a class under a
-different node type is refused while any node has it or one of its
-subclasses — both by the database, before any application rule. A class a
-node has cannot be deleted.
-
-### Assignment is bounded by the hierarchy
-
-Where a class sits decides what it applies to: a class under `document` can
-only be assigned to documents. This is why the editor's class picker — a
-multi-select — offers the domain classes under the node's own type and
-nothing else, any number of them, and names the type ("Page") when none is
-chosen. Assignment is an ordinary content write (`page:write` and the node
-check), transported as `classIds` in the node's `PATCH` body, every class
-the node is to have; an empty list means "back to just the node type".
-Admins define
-domain classes (key, label, description, **parent**, property group,
-optional overview page) under `/settings/schema/classes`, gated by
+The editor's class picker — a multi-select — offers every class, any number
+of them, and reads "No class" when none is chosen. Assignment is an ordinary
+content write (`page:write` and the node check), transported as `classIds`
+in the node's `PATCH` body, every class the node is to have; an empty list
+leaves it none. Admins define classes (key, label, description, **parent**,
+property group, optional overview page) under `/settings/schema/classes`, gated by
 `class:manage` — the same schema-vs-content split as property groups and
 relationship types. The four schema catalogues (properties, property groups,
 relationship types, classes) form the "Semantic schema" group of the
@@ -243,21 +204,24 @@ and [design-system/overview.md](design-system/overview.md), "Settings pages"), e
 its own route with its own `:manage` permission — the set a future
 knowledge-manager role would hold. The catalogue is the tree itself: rows come depth-first,
 indented by level, each showing its own group and how many groups it
-inherits from above; the parent picker offers node types and classes only
-(never the root, never the class itself or its subtree). A class with
-subclasses, or one that nodes still carry, cannot be deleted; a class cannot
-be moved under itself or one of its subclasses, nor under a different node
-type while nodes carry it or a subclass of it.
+inherits from above; the parent picker offers none — the top — and every
+class but the class itself and its subtree. A class with subclasses, or one
+that nodes still carry, cannot be deleted; a class cannot be moved under
+itself or one of its subclasses.
 
 ### Class fields
 
 A class may carry one property group (`node_classes.property_group`,
-nullable); a node's **class fields** are the accumulated definitions of every
-group on the chains of its classes, each group once (`getNodeClassFields` in
+nullable), and a kind of body gives its nodes the groups
+`body_property_groups` lists for it, which no setting changes: the document
+kind the `documents:` group. A node's **class fields** are the accumulated
+definitions of every group on the chains of its classes and of its kind of
+body, each group once (`getNodeClassFields` in
 `src/lib/features/semantic/nodeClasses.server.ts`, merged by `mergeChainDefinitions` in
 `src/lib/features/semantic/propertyGroups.ts`). When more than one group contributes, the
-fields are captioned per group, naming the ancestor a group is inherited
-from when that is not one of the node's own classes. The definitions are *presets over the existing property
+fields are captioned per group, naming where a group comes from — an
+ancestor class, or the node's kind of body — when that is not one of the
+node's own classes. The definitions are *presets over the existing property
 mechanisms*, not a third store: the class turns each definition into a slot
 — a field prefilled from the node's page-wide value when one is set, blank
 otherwise (`classPropertySlots` in `src/lib/features/semantic/propertyGroups.ts`) — shown in a
@@ -283,22 +247,22 @@ with no group is a pure type — useful for querying alone.
 ### Querying by class
 
 The class is an **intrinsic query condition** (`classId`, next to
-`type`/`spaceId`/`createdBy` — see
+`body`/`spaceId`/`createdBy` — see
 [dynamic-rendering.md](dynamic-rendering.md)), available wherever a node
 filter is: the query builder's field conditions, the GraphQL `nodes` and
 `traverse` queries, and the MCP tools. It filters on the classes a node
 **states** (`node_class_statements`) only — never on whether a node happens
 to carry a class's properties; that is the whole point of explicit typing —
 and matches a node when **one of its classes** does.
-The builder shows class names (the picker lists every node type and domain
-class as an indented tree, since classes are global vocabulary); the stored
-value is the class id, so a filter in a query block survives a class being
-renamed. The `nodeClasses` GraphQL query (and the MCP `schema` catalogue)
-resolve names to ids for API clients and expose each class's `kind`,
-`parentId` and `nodeType`. In the other direction, every query result carries
-its node's `classes` — each with its id, slug and name, in the order of their
-names — and a query template can bind them through the `class` mapping
-source, their names joined by a comma (see
+The builder shows class names (the picker lists every class as an indented
+tree, since classes are global vocabulary); the stored value is the class
+id, so a filter in a query block survives a class being renamed. The
+`nodeClasses` GraphQL query (and the MCP `schema` catalogue) resolve names
+to ids for API clients and expose each class's `parentId`. In the other
+direction, every query result carries its node's `classes` — each with its
+id, slug and name, in the order of their names — and a query template can
+bind them through the `class` mapping source, their names joined by a comma,
+empty for a node with none (see
 [dynamic-rendering.md](dynamic-rendering.md#authoring-the-query-builder)).
 
 The class condition is **polymorphic by default** (RDFS subclass
@@ -311,12 +275,12 @@ condition's `classMatch` (`IS_A`, the default and therefore never stored, or
 | `EQ` | is a X | one of its classes is X or a subclass of X | one of its classes is precisely X |
 | `NEQ` | is not a X | none of its classes is in X's subtree | none of its classes is X |
 | `IN` | is any of X, Y | one of its classes is in the union of their subtrees | one of its classes is one of them |
+| `EXISTS` | has a class | it has one at all | — |
+| `NOT_EXISTS` | has no class | it has none | — |
 
-Because the node types are classes too, "is a page" with the `page` type's
-id selects every page whatever its subclass, and "is exactly page" the plain
-ones. There is no `EXISTS`/`NOT_EXISTS` on the class condition: every node
-has a class, at least its type's, so "unclassified" is not a state to test
-for — "is exactly page" is that question. Subtree expansion is a
+What a node holds is no class: "every page" is a condition on `body`
+(`EQ page`), and "a page with no class" that condition beside `NOT_EXISTS`.
+Subtree expansion is a
 recursive query over `node_classes` (a tiny, indexed table), exact in every
 process. A class condition composes with property, link and other intrinsic
 conditions like any other leaf, and has no effect on visibility: the
@@ -328,14 +292,13 @@ is not offered (filter-only): a node's classes are a set, so an ordering by
 ### Documents are a consumer, not a special case
 
 Document metadata (author, source, description, abstract) is the
-`documents:` property group, carried by the `document` **node type** itself.
-It reaches the document editor and read view through exactly the class
-mechanism above: a new document, uploaded or linked
-([documents.md](documents.md)), is classified as `document`,
-and an editor may give it document subclasses (say, an invoice and a
-report), each carrying its own metadata group. Nothing in the field-rendering path
-knows about documents. The `page` type carries no group by default; giving
-it one would put those fields on every page.
+`documents:` property group, which the document kind of body gives every
+document. It reaches the document editor and read view through exactly the
+class fields above: a new document, uploaded or linked
+([documents.md](documents.md)), has no class, and an editor may give it
+classes (say, an invoice and a report), each carrying its own metadata group.
+Nothing in the field-rendering path knows about documents. The page and
+collection kinds give no group.
 
 ### Tags coexist
 
@@ -343,9 +306,9 @@ Tags and classes are different things and both stay:
 
 | | Tag | Class |
 |---|---|---|
-| Who defines it | anyone, ad hoc | admins (domain classes); the system (node types) |
-| Cardinality | many per node | exactly one |
-| Implies structure | no | yes (a property group, a node type) |
+| Who defines it | anyone, ad hoc | admins |
+| Cardinality | many per node, or none | many per node, or none |
+| Implies structure | no | yes (a property group, a place in the hierarchy) |
 | Purpose | informal, cross-cutting labels ("interesting", "2024") | explicit typing |
 
 ### Querying by tag
@@ -395,14 +358,14 @@ mappings and marks never depend on a label ([languages.md](languages.md)).
 
 "Class" is the user-facing term. In code the identifiers are `nodeClass` /
 `nodeClassIds` / `node_classes` (never a bare `class`), to stay clear of the
-CSS/JS keyword. The three core classes are `node`, `page` and `document`
-(`CORE_CLASS_SLUGS` in `src/lib/features/semantic/nodeClasses.server.ts`); those keys are
-reserved.
+CSS/JS keyword. A node's kind of body is its `body` in code, in the API and
+in stored filters (`BodyKind`), never its `type`: RDF keeps that word for a
+node's classes. The interface calls it the node's "Kind" ("Art").
 
 ## Related pages
 
 - [architecture/overview.md](overview.md) — the node model this hierarchy classifies.
-- [routing.md](routing.md) — how the cached node type drives dispatch.
+- [routing.md](routing.md) — how the kind of body drives dispatch.
 - [authorization.md](authorization.md) — `class:manage` and why assignment is a plain write.
 - [dynamic-rendering.md](dynamic-rendering.md) — how queries read properties and relationships.
 - [languages.md](languages.md) — schema labels as localized text.

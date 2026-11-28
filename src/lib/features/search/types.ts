@@ -4,18 +4,19 @@
 
 // What the /search page's load hands its components.
 import type { DocumentKind } from './searchCards';
-import type { NodeType } from '#lib/features/nodes/index.ts';
+import type { BodyKind } from '#lib/features/nodes/index.ts';
 
-/** One result as its card shows it, the same shape for every node type. */
+/** One result as its card shows it, the same shape for every node. */
 export interface SearchResultCard {
   id: string;
-  type: NodeType;
+  // Null for a node without a body.
+  body: BodyKind | null;
   title: string;
   url: string;
   /** The content language: `lang` on the title and the excerpt. */
   locale: string;
-  /** Its classes' names in the interface language. None for the plain
-   * document type on a document, whose kind says more than "Document" would. */
+  /** Its classes' names in the interface language. With none, the card names
+   * its kind of body, or for a document the kind of document it is. */
   classNames: string[];
   documentKind: DocumentKind | null;
   /** A link document's host, shown with its kind. */
@@ -38,9 +39,9 @@ export interface SearchSpaceOption {
 }
 
 
-/** A node a picker offers. */
+/** A node a picker offers: one with a body, of a kind the picker asks for. */
 export interface NodeSearchResult {
-  type: NodeType;
+  body: BodyKind;
   id: string;
   title: string;
   /** Its slug within its space (a page link keeps it beside the id). */
@@ -53,9 +54,9 @@ export interface NodeSearchResult {
   pluginLabel: string | null;
 }
 
-/** A page of a node search: the matches, whether more follow, and the types that have a node titled exactly as searched. */
+/** A page of a node search: the matches, whether more follow, and the kinds that have a node titled exactly as searched. */
 export interface NodeSearchPage {
   results: NodeSearchResult[];
   more: boolean;
-  exact: NodeSearchResult['type'][];
+  exact: NodeSearchResult['body'][];
 }

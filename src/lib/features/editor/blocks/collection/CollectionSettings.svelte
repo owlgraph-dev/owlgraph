@@ -86,10 +86,10 @@
   onOpenChange={setPicking}
   title={m.editor_embed_pick_collection()}
   placeholder={m.editor_embed_pick_collection_placeholder()}
-  types={['collection']}
+  bodies={['collection']}
   mark={(node: NodeSearchResult) => embedMark('collection', node, actions, config.nodeId)}
   rowAction={(node: NodeSearchResult) => embedRowAction('collection', node, actions)}
-  create={space ? { types: ['collection'], space } : undefined}
+  create={space ? { bodies: ['collection'], space } : undefined}
   onPick={(node: NodeSearchResult) => pickEmbed('collection', node, target, actions)}
 />
 

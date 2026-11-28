@@ -46,7 +46,7 @@ describe('toListQuery', () => {
       and: [
         { intrinsic: { field: 'CLASS_ID', operator: 'EQ', value: CLASS } },
         { tag: { operator: 'HAS_ANY', values: ['ai'] } },
-        { intrinsic: { field: 'TYPE', operator: 'EQ', value: 'page' } },
+        { intrinsic: { field: 'BODY', operator: 'EQ', value: 'page' } },
         { intrinsic: { field: 'SPACE_ID', operator: 'EQ', value: SPACE } },
       ],
     });

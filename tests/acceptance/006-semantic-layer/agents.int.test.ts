@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { createCollection } from '#lib/features/collections/server.ts';
 import { createLinkDocument } from '#lib/features/documents/server.ts';
 import { createPage } from '#lib/features/pages/server.ts';
-import { listNodeClasses, setNodeClasses, upsertNodeClass } from '#lib/features/semantic/server.ts';
+import { setNodeClasses, upsertNodeClass } from '#lib/features/semantic/server.ts';
 import { connectAs, jsonOf } from '#tests/integration/mcp.ts';
 import { userOf } from '#tests/integration/users.ts';
 
@@ -20,8 +20,7 @@ describe('a node’s classes, through an agent', () => {
     const by = await userOf('admin');
     let made = 0;
     const twoClasses = async (kind: Kind) => {
-      const parentId = (await listNodeClasses()).find((c) => c.kind === 'type' && c.slug === kind)!.id;
-      const one = async (name: string) => (await upsertNodeClass({ slug: `agent-${name}-${kind}-${++made}`, label: { en: `${name} ${kind} ${made}` }, parentId })).id;
+      const one = async (name: string) => (await upsertNodeClass({ slug: `agent-${name}-${kind}-${++made}`, label: { en: `${name} ${kind} ${made}` } })).id;
       return [await one('Ledger'), await one('Minutes')];
     };
     const nodes: Record<Kind, { id: string; tool: string; argument: string; classes: string[] }> = {

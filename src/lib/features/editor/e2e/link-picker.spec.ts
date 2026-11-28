@@ -57,7 +57,7 @@ test.describe('the link picker', () => {
     await expect(page.getByPlaceholder('Search pages & documents…')).toBeHidden();
     const made = async () =>
       (await db<{ id: string; is_default: boolean }[]>`
-        select n.id, ns.is_default from nodes n join spaces ns on ns.id = n.space_id where n.title = ${title} and n.type = 'page'`)[0];
+        select n.id, ns.is_default from nodes n join spaces ns on ns.id = n.space_id where n.title = ${title} and n.body = 'page'`)[0];
     await expect.poll(made).toMatchObject({ is_default: true });
     await expect(page.locator(`.ProseMirror a[data-page-id="${(await made()).id}"]`)).toHaveText(title);
   });

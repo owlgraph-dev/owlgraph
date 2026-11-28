@@ -14,7 +14,7 @@
   import { DeleteRequest } from '../meta/deleteRequest.svelte';
   import type { CollectionEditorProps } from '../meta/nodeMeta';
   import { AccessControlPanel } from '#lib/features/nodes/components.ts';
-  import { NODE_TYPE_LABEL } from '#lib/features/nodes/index.ts';
+  import { bodyLabel } from '#lib/features/nodes/index.ts';
   import { PagePropertiesDialog, ClassFieldsPanel } from '#lib/features/semantic/components.ts';
   import { classPropertySlots } from '#lib/features/semantic/index.ts';
   import { Alert, Badge, Button } from '#lib/design-system/index.ts';
@@ -144,7 +144,7 @@
               {#each members as member (member.id)}
                 <li>
                   <a href={member.url}>{member.title}</a>
-                  <span class="member-kind"><Badge tone={member.type === 'document' ? 'info' : 'accent'}>{NODE_TYPE_LABEL[member.type]()}</Badge></span>
+                  <span class="member-kind"><Badge tone={member.body === 'document' ? 'info' : 'accent'}>{bodyLabel(member.body)}</Badge></span>
                 </li>
               {/each}
             </ol>

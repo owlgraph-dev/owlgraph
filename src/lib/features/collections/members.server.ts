@@ -15,7 +15,7 @@ import type { SessionUser } from '#lib/features/auth/server.ts';
 import { nodePath } from '#lib/features/nodes/index.ts';
 import { LOCALIZED_TEXT_DATATYPE, MEMBERSHIP_PROPERTY_GROUP, MEMBERSHIP_RELATIONSHIP } from '#lib/features/semantic/index.ts';
 import { pluginLabel } from '#lib/plugins/index.ts';
-import type { NodeType } from '#lib/features/nodes/server.ts';
+import type { BodyKind } from '#lib/features/nodes/server.ts';
 import { readableNodes, spaceJoin, spaceSlugColumn } from '#lib/features/nodes/server.ts';
 import { compareMembers, isReorderOf, mergeVisibleOrder, nextPosition, positionOf } from './members';
 import type { CollectionMember } from './types';
@@ -164,7 +164,7 @@ export async function membersOfMany(collectionIds: readonly string[], user: Sess
     {
       collection_id: string;
       id: string;
-      type: NodeType;
+      body: BodyKind | null;
       slug: string;
       space_slug: string | null;
       title: string;
@@ -173,7 +173,7 @@ export async function membersOfMany(collectionIds: readonly string[], user: Sess
       plugin: string | null;
     }[]
   >`
-    select l.source_id as collection_id, n.id, n.type, n.slug, ${db.unsafe(spaceSlugColumn())}, n.title,
+    select l.source_id as collection_id, n.id, n.body, n.slug, ${db.unsafe(spaceSlugColumn())}, n.title,
       (select value from edge_properties where edge_id = l.id and name = ${POSITION_PROPERTY} order by value limit 1) as position,
       (select value from edge_properties where edge_id = l.id and name = ${LABEL_PROPERTY} limit 1) as label,
       coalesce(d.plugin, mc.plugin) as plugin
@@ -186,7 +186,7 @@ export async function membersOfMany(collectionIds: readonly string[], user: Sess
     const labelText = labelOf(r.label);
     read.get(r.collection_id)?.push({
       id: r.id,
-      type: r.type,
+      body: r.body,
       title: r.title,
       url: nodePath(r.space_slug, r.slug),
       position: positionOf(r.position),
@@ -333,9 +333,9 @@ export async function addCuratedMember(collectionId: string, nodeId: string, use
   return inMembershipTransaction(async (sql) => {
     await ensureContainsType(sql);
     await lockCurated(sql, collectionId);
-    const [member] = await sql<{ type: NodeType }[]>`select type from nodes where id = ${nodeId}`;
+    const [member] = await sql<{ body: BodyKind | null }[]>`select body from nodes where id = ${nodeId}`;
     if (!member) throw membershipRefused('member_not_found');
-    if (member.type === 'collection') {
+    if (member.body === 'collection') {
       await sql`select pg_advisory_xact_lock(hashtext('collection-nesting'))`;
       const nesting = await nestingOf(sql, collectionId, nodeId);
       if (nesting !== 'ok') throw membershipRefused(nesting);

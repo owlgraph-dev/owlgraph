@@ -12,9 +12,9 @@
   import { MediaQuery } from 'svelte/reactivity';
   import { Badge, BottomSheet, Button, Tooltip, EmptyState } from '#lib/design-system/index.ts';
   import Icon from '#lib/design-system/Icon.svelte';
-  import { nodePath, type NodeType } from '#lib/features/nodes/index.ts';
+  import { nodePath, type BodyKind } from '#lib/features/nodes/index.ts';
   import * as m from '#lib/paraglide/messages.js';
-  import type { GraphNode, GraphEdge } from '../types';
+  import { bodyOf, type GraphNode, type GraphEdge } from '../types';
   import { computeGroupHulls, type InflatableNode } from '../hull';
   import { VIEW_MODES, type ViewModeId } from '../layout/viewModes';
   import type { LayoutEngine } from '../layout/types';
@@ -67,7 +67,7 @@
   const relationshipTypes = $derived(relationshipTypeItems(edges));
   const filtered = $derived(!isFilterEmpty(filter));
   const activeFilters = $derived(activeFilterCount(filter));
-  const pageCount = $derived(nodes.filter((n) => (n.type ?? 'page') === 'page').length);
+  const pageCount = $derived(nodes.filter((n) => bodyOf(n) === 'page').length);
   const docCount = $derived(nodes.length - pageCount);
 
   // The chrome is fixed for a mounted view, so a snapshot, not a derivation.
@@ -91,6 +91,8 @@
       page: m.graph_view_legend_page(),
       document: m.graph_view_legend_document(),
       collection: m.graph_view_legend_collection(),
+      none: m.graph_view_legend_none(),
+      noClass: m.graph_legend_no_class(),
       other: m.graph_legend_other(),
       classLabel: (id) => classOptions.find((c) => c.id === id)?.label ?? null,
       classKey: (id) => classOptions.find((c) => c.id === id)?.slug ?? null,
@@ -105,7 +107,7 @@
   const W = $derived(fill && measuredW ? measuredW : width);
   const H = $derived(fill && measuredH ? measuredH : height);
 
-  type P = GraphNode & { type: NodeType; x: number; y: number; deg: number };
+  type P = GraphNode & { body: BodyKind | null; x: number; y: number; deg: number };
 
   let sim = $state<P[]>([]);
   let hovered = $state<string | null>(null);
@@ -214,7 +216,7 @@
     const initial = engine.positions();
     sim = layoutNodes.map((n) => {
       const p = initial.get(n.id) ?? { x: W / 2, y: H / 2 };
-      return { ...n, type: n.type ?? 'page', x: p.x, y: p.y, deg: neighbors.get(n.id)?.size ?? 0 };
+      return { ...n, body: bodyOf(n), x: p.x, y: p.y, deg: neighbors.get(n.id)?.size ?? 0 };
     });
     hubs = hubNodeIds(sim);
     if (selectedId && !neighbors.has(selectedId)) selectedId = null; // filtered away
@@ -590,9 +592,9 @@
             onmouseenter={() => (hovered = n.id)}
             onmouseleave={() => (hovered = null)}
           >
-            {#if n.type === 'document'}
+            {#if n.body === 'document'}
               <rect x={-r} y={-r} width={2 * r} height={2 * r} rx="3" />
-            {:else if n.type === 'collection'}
+            {:else if n.body === 'collection'}
               <rect x={-r} y={-r} width={2 * r} height={2 * r} rx="2" transform="rotate(45)" />
             {:else}
               <circle r={r} />
@@ -608,7 +610,7 @@
       <GraphNodeCard
         title={selected.title}
         href={hrefOf(selected)}
-        type={selected.type}
+        body={selected.body}
         className={selectedClassLabel}
         spaceName={selectedSpaceName}
         connections={selected.deg}

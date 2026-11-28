@@ -23,11 +23,11 @@ vi.mock('$app/navigation', async (original) => ({
   },
 }));
 
-const CONCEPT: NodeClassOption = { id: 'c-concept', slug: 'concept', label: 'Concept', description: '', kind: 'domain', parentId: 'c-page', nodeType: 'page', depth: 2 };
-const PAGE_TYPE: NodeClassOption = { id: 'c-page', slug: 'page', label: 'Page', description: '', kind: 'type', parentId: 'c-root', nodeType: 'page', depth: 1 };
+const CONCEPT: NodeClassOption = { id: 'c-concept', slug: 'concept', label: 'Concept', description: '', parentId: 'c-topic', depth: 1 };
+const PAGE_TYPE: NodeClassOption = { id: 'c-topic', slug: 'topic', label: 'Topic', description: '', parentId: null, depth: 0 };
 
 function card(i: number): SearchResultCard {
-  return { id: `n-${i}`, type: 'page', title: `Sheet ${i}`, url: `/sheet-${i}`, locale: 'en', classNames: [], documentKind: null, linkHost: '', excerpt: '', highlighted: false, updatedAt: '2026-10-01T10:00:00.000Z', spaceName: '', tags: ['sheet'] };
+  return { id: `n-${i}`, body: 'page', title: `Sheet ${i}`, url: `/sheet-${i}`, locale: 'en', classNames: [], documentKind: null, linkHost: '', excerpt: '', highlighted: false, updatedAt: '2026-10-01T10:00:00.000Z', spaceName: '', tags: ['sheet'] };
 }
 
 function data(applied: Partial<SearchParams>, total: number, extra: Partial<Data> = {}): Data {
@@ -165,7 +165,7 @@ describe('the search page’s compact filters, on a phone', () => {
     await expect.element(filterButton(1)).toBeVisible();
 
     await filterButton(1).click();
-    await expect.element(sheet().getByRole('radio', { name: 'All types' })).toHaveAttribute('data-state', 'on');
+    await expect.element(sheet().getByRole('radio', { name: 'All kinds' })).toHaveAttribute('data-state', 'on');
   });
 
   it('clears every filter with Reset and keeps the term', async () => {

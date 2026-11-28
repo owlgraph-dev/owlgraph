@@ -77,7 +77,7 @@ test.describe("a space's life", () => {
         await waitForHydration(writer);
         address = new URL(writer.url()).pathname.replace(/\/edit$/, '');
         const slug = address.split('/').at(-1)!;
-        [{ id: pageId }] = await db<{ id: string }[]>`select id from nodes where slug = ${slug} and space_id = ${spaceId} and type = 'page'`;
+        [{ id: pageId }] = await db<{ id: string }[]>`select id from nodes where slug = ${slug} and space_id = ${spaceId} and body = 'page'`;
 
         const canvas = writer.locator('.ProseMirror[contenteditable="true"]');
         await expect(async () => {

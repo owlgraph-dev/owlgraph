@@ -4,8 +4,7 @@
 
 import { afterAll, describe, expect, inject, it } from 'vitest';
 import { JSDOM } from 'jsdom';
-import { db } from '#lib/platform/db.server.ts';
-import { setManualProperties, upsertPropertyDefinition } from '#lib/features/semantic/server.ts';
+import { setManualProperties, setNodeClasses, upsertNodeClass, upsertPropertyDefinition } from '#lib/features/semantic/server.ts';
 import { call, createPage, startApp, type ServedApp } from '#tests/integration/http.ts';
 import type { Role } from '#tests/integration/users.ts';
 
@@ -27,14 +26,14 @@ describe.skipIf(app.skipped)('a query block, served', () => {
     return instances(await res.text());
   };
 
-  it('stamps one instance for an anonymous visitor, bound to the public page’s real status in the marked paragraph and in the HTML block, with its class Page and no placeholder', async () => {
+  it('stamps one instance for an anonymous visitor, bound to the public page’s real status in the marked paragraph and in the HTML block, with no class for a page with none, and no placeholder', async () => {
     const res = await call(served, `/${seed.queryTestSlug}`);
     const html = await res.text();
     const texts = instances(html);
     expect(texts).toHaveLength(1);
     expect(texts[0]).toContain('Status: active');
     expect(texts[0]).not.toContain('placeholder');
-    expect(new JSDOM(html).window.document.querySelector('.query-block-instance .qb-class')?.textContent).toBe('Page');
+    expect(new JSDOM(html).window.document.querySelector('.query-block-instance .qb-class')?.textContent).toBe('');
   });
 
   it('stamps two instances for a signed-in viewer, both active, none secret', async () => {
@@ -56,8 +55,10 @@ describe.skipIf(app.skipped)('a query block, served', () => {
   });
 
   it('on a page whose content language is German renders its dates, yes/no words, {{{class}}} and empty state in German for a reader with an English interface', async () => {
-    // A yes/no value on the public page, beside its seeded status and priority.
+    // A yes/no value on the public page, beside its seeded status and priority, and a class named in both languages.
     await upsertPropertyDefinition({ localName: 'flag', groupSlug: 'core', datatype: 'boolean' });
+    const report = await upsertNodeClass({ slug: 'qb-report', label: { en: 'Report', de: 'Bericht' } });
+    await setNodeClasses(seed.publicId, [report.id]);
     await setManualProperties(seed.publicId, [
       { name: seed.propStatus, value: 'active' },
       { name: seed.propPriority, value: '1' },
@@ -100,8 +101,7 @@ describe.skipIf(app.skipped)('a query block, served', () => {
     expect(document.documentElement.lang).toBe('en'); // the reader's interface
     const [text] = instances(html);
     expect(text).toMatch(/(Januar|Februar|März|April|Mai|Juni|Juli|August|September|Oktober|November|Dezember) \d{4} \/ Ja/);
-    const pageTypeDe = (await db<{ de: string }[]>`select label->>'de' as de from node_classes where slug = 'page'`)[0].de;
-    expect(document.querySelector('.query-block-instance .qb-class')?.textContent).toBe(pageTypeDe);
+    expect(document.querySelector('.query-block-instance .qb-class')?.textContent).toBe('Bericht');
     expect(document.querySelector('.query-block--empty .query-block-state')?.textContent).toBe('Keine Ergebnisse.');
   });
 });

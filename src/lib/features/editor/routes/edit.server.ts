@@ -22,8 +22,7 @@ import { getCollection, membersWithBasis, userCanWriteCollection } from '#lib/fe
 import { describeCollectionSource, enabledPlugins } from '#lib/features/pluginHost/server.ts';
 // Labels arrive resolved for the request's locale (docs/architecture/languages.md).
 import { getManualProperties, listPropertySuggestionOptions, listPropertyGroupOptions } from '#lib/features/semantic/server.ts';
-// nodeClasses is every assignable class: the class picker narrows it to the
-// node's type, the query builder offers all of them.
+// nodeClasses is every class: the class picker and the query builder offer all of them.
 import { listNodeClassOptions, getNodeClassFields } from '#lib/features/semantic/server.ts';
 import type { ClassFields } from '#lib/features/semantic/index.ts';
 import { listUsers } from '#lib/features/auth/server.ts';
@@ -53,7 +52,7 @@ export const load = async ({ params, locals }: ServerLoadEvent<Params>) => {
   const node = await getNodeBySlug(space.id, params.slug);
   if (!node) notFound();
 
-  if (node.type === 'document') {
+  if (node.body === 'document') {
     const doc = await getDocument(node.id);
     if (!doc) notFound();
     if (!(await userCanWriteDocument(locals.user, doc))) notFound();
@@ -89,7 +88,7 @@ export const load = async ({ params, locals }: ServerLoadEvent<Params>) => {
     };
   }
 
-  if (node.type === 'collection') {
+  if (node.body === 'collection') {
     const collection = await getCollection(node.id);
     if (!collection) notFound();
     if (!(await userCanWriteCollection(locals.user, collection))) notFound();
@@ -127,6 +126,8 @@ export const load = async ({ params, locals }: ServerLoadEvent<Params>) => {
     };
   }
 
+  // A node without a body has nothing to edit here yet: no address of its own.
+  if (node.body !== 'page') notFound();
   const page = await getPage(node.id);
   if (!page) notFound();
   if (!(await userCanWritePage(locals.user, page))) notFound();

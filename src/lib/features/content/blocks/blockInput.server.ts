@@ -23,7 +23,7 @@ import { listParagraphStyles } from '../capabilities/typography/paragraphStyles.
 import { minHeightData } from '../capabilities/inputShapes.server';
 import { GRID_TIERS, gridTierAttrs, resolvedGridColumns } from './grid/gridColumns';
 import { DEFAULT_PROPERTY_GROUP } from '#lib/features/semantic/index.ts';
-import type { NodeType } from '#lib/features/nodes/index.ts';
+import type { BodyKind } from '#lib/features/nodes/index.ts';
 
 export type BlockInput = z.infer<typeof blockShape>;
 export type LeafBlockInput = z.infer<typeof leafBlockShape>;
@@ -330,7 +330,7 @@ export interface BlockRefResolvers {
    * A node an embedding block may show, if the writing agent may read it, with
    * the integration that keeps it (null for the core's). Absent: embedding blocks are refused.
    */
-  resolveEmbedTarget?(id: string): Promise<{ id: string; type: NodeType; plugin: string | null } | null>;
+  resolveEmbedTarget?(id: string): Promise<{ id: string; body: BodyKind; plugin: string | null } | null>;
   /** The agent's name of the plugin block that shows a node an integration keeps — what a refusal points to. */
   embedKindOf?(plugin: string, family: 'collection' | 'document'): string | null;
   /** The plugin's host for the writing agent. Absent: a plugin's block is refused. */
@@ -364,7 +364,7 @@ async function parseInline(text: string, refs: BlockRefResolvers) {
           out.push({
             type: 'text',
             text: label || target.title,
-            marks: [{ type: 'pageLink', attrs: { targetPageId: target.id, targetSlug: target.slug } }],
+            marks: [{ type: 'pageLink', attrs: { targetPageId: target.id } }],
           });
         } else {
           out.push({ type: 'text', text: label || `[[${id}]]` });

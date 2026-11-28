@@ -91,7 +91,7 @@ export const INTRINSIC_SOURCE_CATEGORY: Record<string, TransformCategory> = {
   url: 'url',
   createdAt: 'date',
   updatedAt: 'date',
-  type: 'reference',
+  body: 'reference',
   space: 'reference',
   creator: 'reference',
   // Text, not a reference: a class name shows as a chip, where case and truncate help.

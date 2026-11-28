@@ -22,8 +22,6 @@ export interface QuickLinkAttrs {
   targetPageId?: string | null;
   targetDocId?: string | null;
   url?: string;
-  /** The page target's slug, denormalized at write time for the editor's href. */
-  targetSlug?: string;
   label?: string;
   /** The look: link · outlined · button (variants.ts); inferred when absent. */
   variant?: QuickLinkVariant | string | null;
@@ -42,18 +40,17 @@ export interface QuickLinkAttrs {
 
 /** What a picker hands over when a card is placed or retargeted. */
 export type QuickLinkTarget =
-  | { refType: 'page'; targetPageId: string; targetSlug: string; label: string }
+  | { refType: 'page'; targetPageId: string; label: string }
   | { refType: 'document'; targetDocId: string; label: string }
   | { refType: 'url'; url: string; label: string };
 
 /** The other kinds' fields are cleared, so a retarget leaves nothing behind. */
-export function quickLinkTargetAttrs(target: QuickLinkTarget): Pick<QuickLinkAttrs, 'refType' | 'targetPageId' | 'targetDocId' | 'url' | 'targetSlug'> {
+export function quickLinkTargetAttrs(target: QuickLinkTarget): Pick<QuickLinkAttrs, 'refType' | 'targetPageId' | 'targetDocId' | 'url'> {
   return {
     refType: target.refType,
     targetPageId: target.refType === 'page' ? target.targetPageId : null,
     targetDocId: target.refType === 'document' ? target.targetDocId : null,
     url: target.refType === 'url' ? target.url : '',
-    targetSlug: target.refType === 'page' ? target.targetSlug : '',
   };
 }
 
@@ -61,7 +58,7 @@ export function quickLinkTargetAttrs(target: QuickLinkTarget): Pick<QuickLinkAtt
 export function newQuickLink(blockId: string): JsonNode {
   return {
     type: 'quickLink',
-    attrs: { refType: 'page', targetPageId: null, targetDocId: null, url: '', targetSlug: '', label: 'Untitled link', icon: null, iconPosition: 'left', blockId },
+    attrs: { refType: 'page', targetPageId: null, targetDocId: null, url: '', label: 'Untitled link', icon: null, iconPosition: 'left', blockId },
   };
 }
 
@@ -78,7 +75,7 @@ export function refUnderline(attrs: QuickLinkAttrs | undefined): boolean {
 }
 
 export function quickLinkLabel(attrs: QuickLinkAttrs | undefined): string {
-  return attrs?.label || attrs?.targetSlug || attrs?.url || 'link';
+  return attrs?.label || attrs?.url || 'link';
 }
 
 /**
@@ -86,14 +83,14 @@ export function quickLinkLabel(attrs: QuickLinkAttrs | undefined): string {
  * An address opens in a new tab unless it is a site path, which the target
  * policy lets through only as `/…`, never `//host`.
  */
-export function quickLinkTarget(attrs: QuickLinkAttrs | undefined, nodeHref: (id: string, slug: string) => string): { href: string; external: boolean } {
+export function quickLinkTarget(attrs: QuickLinkAttrs | undefined, nodeHref: (id: string) => string): { href: string; external: boolean } {
   const type = attrs?.refType ?? (attrs?.url ? 'url' : attrs?.targetDocId ? 'document' : 'page');
   if (type === 'url') {
     const href = safeTargetHref(attrs?.url);
     return { href, external: !href.startsWith('/') };
   }
-  if (type === 'document') return { href: nodeHref(attrs?.targetDocId ?? '', ''), external: false };
-  return { href: nodeHref(attrs?.targetPageId ?? '', attrs?.targetSlug ?? ''), external: false };
+  if (type === 'document') return { href: nodeHref(attrs?.targetDocId ?? ''), external: false };
+  return { href: nodeHref(attrs?.targetPageId ?? ''), external: false };
 }
 
 /** One edge per node target the card carries; property values only when typed. */
@@ -117,7 +114,7 @@ export const quickLinkFacets: BlockFacets = {
   text: (attrs) => String(asQuickLink(attrs).label ?? '').trim(),
   summary: (attrs) => {
     const a = asQuickLink(attrs);
-    return `→ ${a.label || a.url || a.targetSlug || a.targetPageId || a.targetDocId || ''}`;
+    return `→ ${a.label || a.url || a.targetPageId || a.targetDocId || ''}`;
   },
   edges: (attrs) => quickLinkEdges(asQuickLink(attrs)),
   ground: {

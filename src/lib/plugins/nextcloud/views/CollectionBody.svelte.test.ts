@@ -50,7 +50,7 @@ const source = { pluginId: 'nextcloud', label: 'Nextcloud', readsVia: 'Share', d
 
 const linkedDocument: CollectionMember = {
   id: DOCUMENT.id,
-  type: 'document',
+  body: 'document',
   title: 'Bericht.pdf',
   url: DOCUMENT.href,
   position: 1,

@@ -10,26 +10,35 @@ const labels = {
   page: 'Seite',
   document: 'Dokument',
   collection: 'Sammlung',
+  none: 'Knoten',
+  noClass: 'Keine Klasse',
   other: 'Andere',
   classLabel: (id: string) => ({ c1: 'Artikel', c2: 'Bericht', c3: 'Zettel' })[id] ?? null,
   classKey: (id: string) => ({ c1: 'article', c2: 'report', c3: 'slip' })[id] ?? null,
   spaceLabel: (id: string) => ({ ns1: 'Default', ns2: 'Team' })[id] ?? null,
 };
-const node = (id: string, over: Partial<GraphNode> = {}): GraphNode => ({ id, title: id, type: 'page', classIds: ['c1'], spaceId: 'ns1', ...over });
+const node = (id: string, over: Partial<GraphNode> = {}): GraphNode => ({ id, title: id, body: 'page', classIds: ['c1'], spaceId: 'ns1', ...over });
 
 describe('buildColorScheme', () => {
   it('colors by type with the fixed page/document colors and a two-entry legend', () => {
-    const scheme = buildColorScheme('type', [node('a'), node('d', { type: 'document' })], labels);
+    const scheme = buildColorScheme('type', [node('a'), node('d', { body: 'document' })], labels);
     expect(scheme.colorOf(node('a'))).toBe(PAGE_COLOR);
-    expect(scheme.colorOf(node('d', { type: 'document' }))).toBe(DOCUMENT_COLOR);
+    expect(scheme.colorOf(node('d', { body: 'document' }))).toBe(DOCUMENT_COLOR);
     expect(scheme.legend([]).map((e) => [e.label, e.shape])).toEqual([['Seite', 'circle'], ['Dokument', 'square']]);
   });
 
   it('draws a collection in the neutral colour on a shape of its own, listed while one is on screen', () => {
-    const collection = node('k', { type: 'collection' });
+    const collection = node('k', { body: 'collection' });
     const scheme = buildColorScheme('type', [node('a'), collection], labels);
     expect(scheme.colorOf(collection)).toBe(OTHER_COLOR);
     expect(scheme.legend([collection]).map((e) => [e.label, e.shape])).toEqual([['Seite', 'circle'], ['Dokument', 'square'], ['Sammlung', 'diamond']]);
+  });
+
+  it('draws a node without a body in the neutral colour, a circle, listed while one is on screen', () => {
+    const bare = node('n', { body: null });
+    const scheme = buildColorScheme('type', [node('a'), bare], labels);
+    expect(scheme.colorOf(bare)).toBe(OTHER_COLOR);
+    expect(scheme.legend([bare]).map((e) => [e.label, e.shape])).toEqual([['Seite', 'circle'], ['Dokument', 'square'], ['Knoten', 'circle']]);
   });
 
   it('assigns class colors by slug and lists only present classes in the legend, by label', () => {
@@ -70,9 +79,11 @@ describe('buildColorScheme', () => {
     expect(legend.at(-1)).toMatchObject({ label: 'Andere', color: OTHER_COLOR });
   });
 
-  it('treats a node without the dimension as "other"', () => {
-    const scheme = buildColorScheme('class', [node('a', { classIds: undefined })], labels);
-    expect(scheme.colorOf(node('a', { classIds: undefined }))).toBe(OTHER_COLOR);
-    expect(scheme.legend([node('a', { classIds: undefined })]).map((e) => e.label)).toEqual(['Andere']);
+  it('names a node without a class "no class", in the neutral colour, and one without a space "other"', () => {
+    const scheme = buildColorScheme('class', [node('a', { classIds: [] }), node('b', { classIds: undefined })], labels);
+    expect(scheme.colorOf(node('a', { classIds: [] }))).toBe(OTHER_COLOR);
+    expect(scheme.legend([node('a', { classIds: [] }), node('b', { classIds: undefined })]).map((e) => e.label)).toEqual(['Keine Klasse']);
+    const bySpace = buildColorScheme('space', [node('c', { spaceId: null })], labels);
+    expect(bySpace.legend([node('c', { spaceId: null })]).map((e) => e.label)).toEqual(['Andere']);
   });
 });

@@ -21,7 +21,6 @@ afterAll(async () => {
 
 let n = 0;
 const unique = (base: string) => `${base}-${(++n).toString(36)}${Date.now().toString(36)}`;
-const typeId = async (slug: 'page' | 'document') => (await db<{ id: string }[]>`select id from node_classes where slug = ${slug}`)[0].id;
 const dom = async (res: Response) => {
   expect(res.status, res.url).toBe(200);
   return new JSDOM(await res.text()).window.document;
@@ -46,20 +45,21 @@ describe.skipIf(app.skipped)('a node’s classes, through the page API', () => {
     expect(((await malformed.json()) as { error: { code: string } }).error.code).toBe('invalid_request');
   });
 
-  it('a document class answers 400 class_type_mismatch, and an empty list leaves the page its page type alone', async () => {
-    const slug = unique('http-docclass');
-    const saved = await formAction(served, '/settings/schema/classes?/save', { slug, 'label.en': 'HTTP document class', parentId: await typeId('document'), propertyGroup: '' }, { as: 'admin' });
+  it('gives a page a class made at the top in Settings, and an empty list leaves it none', async () => {
+    const slug = unique('http-topclass');
+    const saved = await formAction(served, '/settings/schema/classes?/save', { slug, 'label.en': 'HTTP class', parentId: '', propertyGroup: '' }, { as: 'admin' });
     expect(saved.type, JSON.stringify(saved.data)).toBe('success');
-    const [docClass] = await db<{ id: string }[]>`select id from node_classes where slug = ${slug}`;
+    const [made] = await db<{ id: string; parent_id: string | null }[]>`select id, parent_id from node_classes where slug = ${slug}`;
+    expect(made.parent_id).toBeNull();
     const { id } = await createPage(served, 'admin', { visibility: 'restricted' });
 
-    const mismatch = await patch(id, [docClass.id]);
-    expect(mismatch.status).toBe(400);
-    expect(((await mismatch.json()) as { error: { code: string } }).error.code).toBe('class_type_mismatch');
+    const given = await patch(id, [made.id]);
+    expect(given.status).toBe(200);
+    expect(((await given.json()) as { classIds: string[] }).classIds).toEqual([made.id]);
 
     const reset = await patch(id, []);
     expect(reset.status).toBe(200);
-    expect(((await reset.json()) as { classIds: string[] }).classIds).toEqual([await typeId('page')]);
+    expect(((await reset.json()) as { classIds: string[] }).classIds).toEqual([]);
   });
 });
 
@@ -109,10 +109,9 @@ describe.skipIf(app.skipped)('a document’s fields', () => {
     });
   }
 
-  it('carry the documents group through the document node type: its class is Document, and its Author value is kept and shown', async () => {
+  it('carry the documents group through the document kind of body: it has no class, its page names its kind, and its Author value is kept and shown', async () => {
     const doc = await document('admin', [{ name: 'documents:author', value: 'Ada Lovelace' }]);
-    const [{ slug }] = await db<{ slug: string }[]>`select c.slug from node_class_statements s join node_classes c on c.id = s.class_id where s.node_id = ${doc.id}`;
-    expect(slug).toBe('document');
+    expect(await db`select class_id from node_class_statements where node_id = ${doc.id}`).toEqual([]);
 
     const editor = await dom(await call(served, `/${doc.slug}/edit`, { as: 'admin', headers: EN }));
     expect(fieldValue(editor, 'Author')).toBe('Ada Lovelace');

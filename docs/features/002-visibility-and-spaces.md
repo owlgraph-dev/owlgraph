@@ -167,8 +167,5 @@ None blocks the work.
 - 002.15 holds for what offers a space. A restricted space holding a node
   someone outside it may read is in the slugs their browser routes by, as it
   is in that node's address; it is offered to them nowhere.
-- 002.20 holds for a page as it is read: at its address, through a share
-  link, by an agent. In the editor a link still carries the slug it was made
-  with, for whoever may edit the page.
 - 002.21 holds for what an answer says, not for how long it takes: only an
   address under a restricted space asks whom the space opens to.

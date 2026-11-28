@@ -23,7 +23,7 @@ export const resolveFolderBlocks: PluginBlockDataResolver = async (blocks, host)
     const config = folderConfig(block.attrs);
     if (!config.collectionId) continue;
     const collection = await host.nodes.read(config.collectionId);
-    if (!collection || collection.type !== 'collection') {
+    if (!collection || collection.body !== 'collection') {
       out[block.blockId] = { view: null };
       continue;
     }

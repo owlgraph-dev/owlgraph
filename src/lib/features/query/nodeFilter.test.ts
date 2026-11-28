@@ -175,10 +175,10 @@ describe('validateIntrinsicCondition()', () => {
     expect(() => validateIntrinsicCondition(intrinsicCond({ field: 'createdAt', operator: 'eq', value: 'not-a-date' }))).toThrow(GraphQLError);
   });
 
-  it('type: allows only eq/neq/in, rejects an unknown node type value', () => {
-    expect(() => validateIntrinsicCondition(intrinsicCond({ field: 'type', operator: 'eq', value: 'page' }))).not.toThrow();
-    expect(() => validateIntrinsicCondition(intrinsicCond({ field: 'type', operator: 'gt', value: 'page' }))).toThrow(GraphQLError);
-    expect(() => validateIntrinsicCondition(intrinsicCond({ field: 'type', operator: 'eq', value: 'spreadsheet' }))).toThrow(GraphQLError);
+  it('body: allows eq/neq/in, rejects an unknown kind of body', () => {
+    expect(() => validateIntrinsicCondition(intrinsicCond({ field: 'body', operator: 'eq', value: 'page' }))).not.toThrow();
+    expect(() => validateIntrinsicCondition(intrinsicCond({ field: 'body', operator: 'gt', value: 'page' }))).toThrow(GraphQLError);
+    expect(() => validateIntrinsicCondition(intrinsicCond({ field: 'body', operator: 'eq', value: 'spreadsheet' }))).toThrow(GraphQLError);
   });
 
   it('spaceId/createdBy: allows only eq/neq/in, requires a UUID-shaped value', () => {
@@ -206,25 +206,30 @@ describe('validateIntrinsicCondition()', () => {
       expect(() => validateIntrinsicCondition(intrinsicCond({ field: 'classId', operator: 'eq', value: 'work-package' }))).toThrow(GraphQLError);
     });
 
-    it('no longer accepts exists/notExists — every node has a class, so there is no unclassified state to test for', () => {
-      expect(() => validateIntrinsicCondition(intrinsicCond({ field: 'classId', operator: 'exists', value: undefined }))).toThrow(GraphQLError);
-      expect(() => validateIntrinsicCondition(intrinsicCond({ field: 'classId', operator: 'notExists', value: undefined }))).toThrow(GraphQLError);
+    it('accepts exists/notExists, with no value and no classMatch: whether a node has a class at all', () => {
+      expect(() => validateIntrinsicCondition(intrinsicCond({ field: 'classId', operator: 'exists', value: undefined }))).not.toThrow();
+      expect(() => validateIntrinsicCondition(intrinsicCond({ field: 'classId', operator: 'notExists', value: undefined }))).not.toThrow();
+      expect(() => validateIntrinsicCondition(intrinsicCond({ field: 'classId', operator: 'exists', value: uuid }))).toThrow(GraphQLError);
+      expect(() => validateIntrinsicCondition(intrinsicCond({ field: 'classId', operator: 'notExists', value: undefined, classMatch: 'exact' }))).toThrow(GraphQLError);
     });
 
-    it('exists/notExists are rejected on every nodes-column field', () => {
-      for (const field of ['slug', 'title', 'type', 'spaceId', 'createdBy', 'createdAt', 'updatedAt', 'classId'] as const) {
+    it('takes exists/notExists only where a node may have nothing: a body, a class, an address', () => {
+      for (const field of ['slug', 'title', 'spaceId', 'createdBy', 'createdAt', 'updatedAt'] as const) {
         expect(() => validateIntrinsicCondition(intrinsicCond({ field, operator: 'exists', value: undefined }))).toThrow(GraphQLError);
+      }
+      for (const field of ['body', 'classId', 'externalUrl'] as const) {
+        expect(() => validateIntrinsicCondition(intrinsicCond({ field, operator: 'notExists', value: undefined }))).not.toThrow();
       }
     });
 
     it('accepts classMatch isA/exact on classId only', () => {
       expect(() => validateIntrinsicCondition(intrinsicCond({ field: 'classId', operator: 'eq', value: uuid, classMatch: 'isA' }))).not.toThrow();
       expect(() => validateIntrinsicCondition(intrinsicCond({ field: 'classId', operator: 'eq', value: uuid, classMatch: 'exact' }))).not.toThrow();
-      expect(() => validateIntrinsicCondition(intrinsicCond({ field: 'type', operator: 'eq', value: 'page', classMatch: 'exact' }))).toThrow(GraphQLError);
+      expect(() => validateIntrinsicCondition(intrinsicCond({ field: 'body', operator: 'eq', value: 'page', classMatch: 'exact' }))).toThrow(GraphQLError);
     });
 
-    it('the wire operator table for the class category is EQ/NEQ/IN', () => {
-      expect(WIRE_INTRINSIC_OPERATORS_BY_CATEGORY.class).toEqual(['EQ', 'NEQ', 'IN']);
+    it('the wire operator table for the class category is EQ/NEQ/IN/EXISTS/NOT_EXISTS', () => {
+      expect(WIRE_INTRINSIC_OPERATORS_BY_CATEGORY.class).toEqual(['EQ', 'NEQ', 'IN', 'EXISTS', 'NOT_EXISTS']);
     });
   });
 
@@ -267,7 +272,7 @@ describe('validateIntrinsicCondition()', () => {
   it('WIRE_INTRINSIC_OPERATORS_BY_CATEGORY mirrors the internal operator table in wire (SCREAMING_CASE) form', () => {
     expect(WIRE_INTRINSIC_OPERATORS_BY_CATEGORY.text).toEqual(['EQ', 'NEQ', 'CONTAINS', 'IN', 'STARTS_WITH']);
     expect(WIRE_INTRINSIC_OPERATORS_BY_CATEGORY.date).toEqual(['EQ', 'NEQ', 'GT', 'GTE', 'LT', 'LTE', 'IN']);
-    expect(WIRE_INTRINSIC_OPERATORS_BY_CATEGORY.type).toEqual(['EQ', 'NEQ', 'IN']);
+    expect(WIRE_INTRINSIC_OPERATORS_BY_CATEGORY.body).toEqual(['EQ', 'NEQ', 'IN', 'EXISTS', 'NOT_EXISTS']);
   });
 });
 

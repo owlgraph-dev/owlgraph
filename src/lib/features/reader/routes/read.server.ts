@@ -5,9 +5,9 @@
 // Route adapter, re-exported by src/routes/[[space=space]]/[slug]/+page.server.ts.
 import { redirect } from '@sveltejs/kit';
 import { notFound } from '#lib/features/auth/routes/requireAction.server.ts';
-import { getNodeBySlug } from '#lib/features/nodes/server.ts';
+import { getNode, getNodeBySlug, userCanReadNode } from '#lib/features/nodes/server.ts';
 import { resolveSpaceParam } from '#lib/features/spaces/server.ts';
-import { effectiveVisibility, nodePath, type NodeAccess } from '#lib/features/nodes/index.ts';
+import { bodyLabel, effectiveVisibility, nodePath, type NodeAccess } from '#lib/features/nodes/index.ts';
 import { getPage, userCanReadPage, userCanWritePage } from '#lib/features/pages/server.ts';
 import { getIncomingEdges, getLocalGraph, relationshipGroups } from '#lib/features/graph/server.ts';
 import { getNodeTags } from '#lib/features/semantic/server.ts';
@@ -60,7 +60,7 @@ export const load = async ({ params, locals, url }: ServerLoadEvent<Params>) => 
   if (!node) notFound();
   const path = nodePath(space.slug, params.slug);
 
-  if (node.type === 'page') {
+  if (node.body === 'page') {
     const page = await getPage(node.id);
     if (!page) notFound();
     if (!(await userCanReadPage(locals.user, page))) unreadable(locals.user, page, path);
@@ -91,7 +91,7 @@ export const load = async ({ params, locals, url }: ServerLoadEvent<Params>) => 
     };
   }
 
-  if (node.type === 'collection') {
+  if (node.body === 'collection') {
     const collection = await getCollection(node.id);
     if (!collection) notFound();
     if (!(await userCanReadCollection(locals.user, collection))) unreadable(locals.user, collection, path);
@@ -110,6 +110,7 @@ export const load = async ({ params, locals, url }: ServerLoadEvent<Params>) => 
       space: space.name,
       title: collection.title,
       locale: collection.locale,
+      kind: bodyLabel('collection'),
       classes: (classFields?.classes ?? []).map((c) => ({ label: c.label, href: c.overviewPath })),
       source: collection.plugin ? { label: source?.label ?? pluginLabel(collection.plugin), readsVia: source?.readsVia ?? null } : null,
       visibility: effectiveVisibility(collection),
@@ -132,17 +133,46 @@ export const load = async ({ params, locals, url }: ServerLoadEvent<Params>) => 
     };
   }
 
-  const doc = await getDocument(node.id);
-  if (!doc) notFound();
-  if (!(await userCanReadDocument(locals.user, doc))) unreadable(locals.user, doc, path);
-  return {
-    kind: 'document' as const,
-    // The badge shows the effective value, never null.
-    doc: { ...doc, visibility: doc.visibility ?? doc.space_access_level },
-    referencedBy: await getIncomingEdges(doc.id, locals.user),
-    canEdit: await userCanWriteDocument(locals.user, doc),
-    tags: await getNodeTags(doc.id),
-    manualProperties: await getManualProperties(doc.id),
-    classFields: await getNodeClassFields(doc.id),
+  if (node.body === 'document') {
+    const doc = await getDocument(node.id);
+    if (!doc) notFound();
+    if (!(await userCanReadDocument(locals.user, doc))) unreadable(locals.user, doc, path);
+    return {
+      kind: 'document' as const,
+      // The badge shows the effective value, never null.
+      doc: { ...doc, visibility: doc.visibility ?? doc.space_access_level },
+      referencedBy: await getIncomingEdges(doc.id, locals.user),
+      canEdit: await userCanWriteDocument(locals.user, doc),
+      tags: await getNodeTags(doc.id),
+      manualProperties: await getManualProperties(doc.id),
+      classFields: await getNodeClassFields(doc.id),
+    };
+  }
+
+  // A node without a body is a node all the same: its header alone
+  // (docs/adr/0026-a-node-has-at-most-one-body-named-by-its-kind.md).
+  const bare = await getNode(node.id);
+  if (!bare) notFound();
+  if (!(await userCanReadNode(locals.user, bare))) unreadable(locals.user, bare, path);
+  const [tags, manualProperties, classFields, relationships] = await Promise.all([
+    getNodeTags(bare.id),
+    getManualProperties(bare.id),
+    getNodeClassFields(bare.id),
+    relationshipGroups(locals.user, bare.id),
+  ]);
+  const header: NodeHeaderView = {
+    space: space.name,
+    title: bare.title,
+    locale: bare.locale,
+    kind: bodyLabel(null),
+    classes: (classFields?.classes ?? []).map((c) => ({ label: c.label, href: c.overviewPath })),
+    source: null,
+    visibility: effectiveVisibility(bare),
+    properties: classProperties(classFields, manualProperties),
+    tags,
+    contains: null,
+    relationships,
+    actions: [],
   };
+  return { kind: 'node' as const, node: { id: bare.id, title: bare.title }, header };
 };

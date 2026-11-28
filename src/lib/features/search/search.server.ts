@@ -5,7 +5,7 @@
 import type { SessionUser } from '#lib/features/auth/server.ts';
 import { timed } from '#lib/platform/logger.server.ts';
 import { db } from '#lib/platform/db.server.ts';
-import { readableNodes, spaceJoin, spaceSlugColumn, type NodeType } from '#lib/features/nodes/server.ts';
+import { readableNodes, spaceJoin, spaceSlugColumn, type BodyKind } from '#lib/features/nodes/server.ts';
 import { DOCUMENT_COLUMNS, DOCUMENT_FROM, type DocumentRow } from '#lib/features/documents/server.ts';
 import { COLLECTION_COLUMNS, COLLECTION_FROM, type CollectionRow } from '#lib/features/collections/server.ts';
 import { collectionHeadline, documentHeadline, ftsMatches, ftsRank, memberTitleHeadline, memberTitleMatches, pageHeadline } from './ftsSql.server';
@@ -15,7 +15,8 @@ import { nodePath } from '#lib/features/nodes/index.ts';
 
 export interface SearchHit {
   id: string;
-  type: NodeType;
+  // Text search finds a node by its body's text, so a hit always has one.
+  body: BodyKind;
   title: string;
   /** Relative URL at which the item can be viewed. */
   url: string;
@@ -25,7 +26,7 @@ export interface SearchHit {
 
 export interface SearchArgs {
   text: string;
-  types?: NodeType[] | null;
+  bodies?: BodyKind[] | null;
   first?: number | null;
   offset?: number | null;
 }
@@ -41,7 +42,7 @@ export async function searchContent(user: SessionUser | null, args: SearchArgs):
 
   const first = clampFirst(args.first);
   const offset = clampOffset(args.offset);
-  const want = (t: NodeType) => !args.types || args.types.length === 0 || args.types.includes(t);
+  const want = (b: BodyKind) => !args.bodies || args.bodies.length === 0 || args.bodies.includes(b);
 
   // Overfetch enough from each source to cover the requested window after merge.
   const fetchN = first + offset;
@@ -49,18 +50,18 @@ export async function searchContent(user: SessionUser | null, args: SearchArgs):
 
   if (want('page')) {
     for (const p of await searchPagesFts(user, text, fetchN)) {
-      scored.push({ hit: { id: p.id, type: 'page', title: p.title, url: nodePath(p.space_slug, p.slug), snippet: p.snippet }, rank: p.rank });
+      scored.push({ hit: { id: p.id, body: 'page', title: p.title, url: nodePath(p.space_slug, p.slug), snippet: p.snippet }, rank: p.rank });
     }
   }
   if (want('document')) {
     for (const d of await searchDocumentsFts(user, text, fetchN)) {
-      scored.push({ hit: { id: d.id, type: 'document', title: d.title, url: nodePath(d.space_slug, d.slug), snippet: d.snippet }, rank: d.rank });
+      scored.push({ hit: { id: d.id, body: 'document', title: d.title, url: nodePath(d.space_slug, d.slug), snippet: d.snippet }, rank: d.rank });
     }
   }
   if (want('collection')) {
     for (const c of await searchCollectionsFts(user, text, fetchN)) {
       const snippet = c.snippet || containsSnippet(c.member_snippet);
-      scored.push({ hit: { id: c.id, type: 'collection', title: c.title, url: nodePath(c.space_slug, c.slug), snippet }, rank: c.rank });
+      scored.push({ hit: { id: c.id, body: 'collection', title: c.title, url: nodePath(c.space_slug, c.slug), snippet }, rank: c.rank });
     }
   }
 

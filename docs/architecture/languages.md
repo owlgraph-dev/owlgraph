@@ -201,13 +201,12 @@ the same badge, without the filter.
 
 ### Seeded schema
 
-The schema the app ships with — the `core` and `documents` groups, the
-`documents:` fields, the core classes `node`, `page`, `document` and
-`collection` — is seeded in every supported language. The migrations seed
-the database (the baseline's seed rows);
+The schema the app ships with — the `core` and `documents` groups and the
+`documents:` fields — is seeded in every supported language. The migrations
+seed the database (the baseline's seed rows);
 `src/lib/features/semantic/schemaSeeds.server.ts` is the runtime twin used
-after a test truncate (`ensureCoreClasses`, the e2e reseed). The two are kept
-in step.
+after a test truncate (the e2e reseed). The two are kept in step. A kind of
+body's name comes from the interface's words, never from the schema.
 
 The seeded paragraph styles and page layouts are named in English and German
 the same way (the baseline's seed rows; the runtime twins are

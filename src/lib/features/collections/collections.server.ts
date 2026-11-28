@@ -23,7 +23,6 @@ import {
   userCanWriteNode,
 } from '#lib/features/nodes/server.ts';
 import { getSpace, getDefaultSpace } from '#lib/features/spaces/server.ts';
-import { getTypeClass } from '#lib/features/semantic/server.ts';
 import { CodedError } from '#lib/platform/codedError.ts';
 
 export interface CollectionRow {
@@ -92,10 +91,9 @@ export async function createCollection(
     if (!space) throw new CodedError('unknown_space', 'Unknown space');
     await assertCanPlaceInSpace(tx, opts.user, space.id, space.access_level);
     if (opts.visibility) assertNotWiderThanSpace(opts.visibility, space.access_level);
-    const collectionClass = await getTypeClass(tx, 'collection');
     const slug = slugify(title);
     const node = await insertNode(tx, {
-      classId: collectionClass.id,
+      body: 'collection',
       slug,
       spaceId: space.id,
       createdBy: opts.createdBy,

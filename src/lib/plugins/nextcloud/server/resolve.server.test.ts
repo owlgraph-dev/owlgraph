@@ -74,7 +74,7 @@ function hostFor(opts: { viewer?: string | null; open?: PluginOpenConnection | n
   return { host, refused };
 }
 
-const collection = (ref: Record<string, unknown>): PluginNode => ({ id: '6f1c1a52-0c5a-4b8e-9d0f-6b1f0e2a9c11', type: 'collection', title: 'Team', href: '/team', ref, file: null, content: null });
+const collection = (ref: Record<string, unknown>): PluginNode => ({ id: '6f1c1a52-0c5a-4b8e-9d0f-6b1f0e2a9c11', body: 'collection', title: 'Team', href: '/team', ref, file: null, content: null });
 const query = { path: '', sort: 'name' as const, dir: 'asc' as const, offset: 0, limit: 50 };
 
 describe("a person's own files", () => {

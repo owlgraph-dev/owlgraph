@@ -4,7 +4,7 @@
 
 // The node picker's rules, apart from its markup so they test as a table.
 import type { NodeSearchResult } from '../types';
-import type { NodeType } from '#lib/features/nodes/index.ts';
+import type { BodyKind } from '#lib/features/nodes/index.ts';
 
 /** What a consumer says about a row — never decided by the picker. */
 export interface NodeMark {
@@ -14,9 +14,9 @@ export interface NodeMark {
   disabled?: boolean;
 }
 
-/** Making a node from the picker: of which types (in this order), and where. */
+/** Making a node from the picker: of which kinds of body (in this order), and where. */
 export interface NodePickerCreate {
-  types: readonly NodeType[];
+  bodies: readonly BodyKind[];
   /** The space new nodes go into, named in their rows; `slug` null for the default space. */
   space: { id: string; name: string; slug: string | null };
 }
@@ -42,28 +42,28 @@ export function pickerSpace(
   return ns ? { id: ns.id, name: ns.name, slug: ns.isDefault ? null : ns.slug } : null;
 }
 
-/** All of the picker's types, or one of them (its scope chips). */
-export type NodePickerScope = 'all' | NodeType;
+/** All of the picker's kinds of body, or one of them (its scope chips). */
+export type NodePickerScope = 'all' | BodyKind;
 
-export function scopeTypes(scope: NodePickerScope, types: readonly NodeType[]): NodeType[] {
-  return scope === 'all' ? [...types] : types.filter((t) => t === scope);
+export function scopeBodies(scope: NodePickerScope, bodies: readonly BodyKind[]): BodyKind[] {
+  return scope === 'all' ? [...bodies] : bodies.filter((t) => t === scope);
 }
 
 /**
- * The types a "New …" row is offered for: never one that already has a node
+ * The kinds a "New …" row is offered for: never one that already has a node
  * titled exactly as typed, which is listed first instead.
  */
-export function createRowTypes(input: {
+export function createRowBodies(input: {
   query: string;
   scope: NodePickerScope;
-  types: readonly NodeType[];
-  create: readonly NodeType[] | null;
-  exact: readonly NodeType[];
+  bodies: readonly BodyKind[];
+  create: readonly BodyKind[] | null;
+  exact: readonly BodyKind[];
   canCreate: boolean;
-}): NodeType[] {
+}): BodyKind[] {
   if (!input.create || !input.canCreate || input.query.trim() === '') return [];
   return input.create.filter(
-    (t, i, all) => all.indexOf(t) === i && input.types.includes(t) && (input.scope === 'all' || input.scope === t) && !input.exact.includes(t)
+    (t, i, all) => all.indexOf(t) === i && input.bodies.includes(t) && (input.scope === 'all' || input.scope === t) && !input.exact.includes(t)
   );
 }
 

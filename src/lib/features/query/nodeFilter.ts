@@ -8,7 +8,7 @@
 // depth and leaf caps below are the only guard and must run before any DB work.
 import { GraphQLError } from 'graphql';
 import { isSupportedLocale } from '#lib/platform/i18n/siteLocales.ts';
-import { NODE_TYPES } from '#lib/features/nodes/index.ts';
+import { BODY_KINDS } from '#lib/features/nodes/index.ts';
 
 export type PropertyOperator =
   | 'eq'
@@ -41,13 +41,15 @@ export interface EdgeConditionInput {
 }
 
 // A field of the node itself, filtered against its column rather than
-// node_properties (filterSql.server.ts). type is the class's nearest node-type
-// slug; externalUrl, a link document's address, is no nodes column and the one
-// field that can be absent; locale is the content's language (docs/architecture/languages.md).
-export type IntrinsicField = 'slug' | 'title' | 'createdAt' | 'updatedAt' | 'type' | 'spaceId' | 'createdBy' | 'classId' | 'externalUrl' | 'locale';
+// node_properties (filterSql.server.ts). body is the node's kind of body, which
+// a node may lack; classId is the set of classes it states, which may be empty;
+// externalUrl, a link document's address, is no nodes column and can be absent
+// too; locale is the content's language (docs/architecture/languages.md).
+export type IntrinsicField = 'slug' | 'title' | 'createdAt' | 'updatedAt' | 'body' | 'spaceId' | 'createdBy' | 'classId' | 'externalUrl' | 'locale';
 
-// On classId only: 'isA' (the default) is the class or any subclass, 'exact'
-// that class alone (docs/architecture/semantic-layer.md, "Querying by class").
+// On a classId comparison only: 'isA' (the default) is the class or any
+// subclass, 'exact' that class alone (docs/architecture/semantic-layer.md,
+// "Querying by class").
 export type ClassMatch = 'isA' | 'exact';
 
 export interface IntrinsicConditionInput {
@@ -77,17 +79,17 @@ export interface NodeFilterInput {
   or?: NodeFilterInput[] | null;
 }
 
-// No exists/notExists on a column field: every column is NOT NULL. externalUrl,
-// nullable, is the exception. An intrinsic startsWith is a VALUE prefix; a
-// property's startsWith is a NAME prefix selecting a whole property group.
-export type IntrinsicFieldCategory = 'text' | 'date' | 'type' | 'space' | 'creator' | 'class' | 'externalUrl' | 'locale';
+// exists/notExists only where a node may have nothing: a body, a class, a link
+// document's address. An intrinsic startsWith is a VALUE prefix; a property's
+// startsWith is a NAME prefix selecting a whole property group.
+export type IntrinsicFieldCategory = 'text' | 'date' | 'body' | 'space' | 'creator' | 'class' | 'externalUrl' | 'locale';
 
 export const INTRINSIC_FIELD_CATEGORY: Record<IntrinsicField, IntrinsicFieldCategory> = {
   slug: 'text',
   title: 'text',
   createdAt: 'date',
   updatedAt: 'date',
-  type: 'type',
+  body: 'body',
   spaceId: 'space',
   createdBy: 'creator',
   classId: 'class',
@@ -98,14 +100,15 @@ export const INTRINSIC_FIELD_CATEGORY: Record<IntrinsicField, IntrinsicFieldCate
 const INTRINSIC_OPERATORS_BY_CATEGORY: Record<IntrinsicFieldCategory, ReadonlySet<PropertyOperator>> = {
   text: new Set(['eq', 'neq', 'contains', 'in', 'startsWith']),
   date: new Set(['eq', 'neq', 'gt', 'gte', 'lt', 'lte', 'in']),
-  type: new Set(['eq', 'neq', 'in']),
+  // exists: has a body of any kind.
+  body: new Set(['eq', 'neq', 'in', 'exists', 'notExists']),
   space: new Set(['eq', 'neq', 'in']),
   creator: new Set(['eq', 'neq', 'in']),
   // The node's stated classes, never class-implied properties; read as "is a X"
-  // (one of them X or a subclass) unless classMatch is 'exact'.
-  class: new Set(['eq', 'neq', 'in']),
+  // (one of them X or a subclass) unless classMatch is 'exact'; exists: has a class.
+  class: new Set(['eq', 'neq', 'in', 'exists', 'notExists']),
   externalUrl: new Set(['exists', 'notExists', 'eq', 'neq', 'contains', 'startsWith']),
-  // A language code (de, en): a closed set, like a node type.
+  // A language code (de, en): a closed set, like a kind of body.
   locale: new Set(['eq', 'neq', 'in']),
 };
 
@@ -118,7 +121,7 @@ function intrinsicOperatorTakesValue(op: PropertyOperator): boolean {
 }
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const NODE_TYPE_VALUES: ReadonlySet<string> = new Set(NODE_TYPES);
+const BODY_KIND_VALUES: ReadonlySet<string> = new Set(BODY_KINDS);
 
 // Like validateLeafCondition, against the static category table: no lookup.
 export function validateIntrinsicCondition(cond: IntrinsicConditionInput): void {
@@ -130,6 +133,9 @@ export function validateIntrinsicCondition(cond: IntrinsicConditionInput): void 
 
   if (cond.classMatch != null && category !== 'class') {
     badInput(`"classMatch" only applies to the intrinsic field "classId", not "${cond.field}"`);
+  }
+  if (cond.classMatch != null && !intrinsicOperatorTakesValue(cond.operator)) {
+    badInput(`"classMatch" only applies to a comparison with a class, not to "${cond.operator}"`);
   }
 
   const hasValue = cond.value != null;
@@ -153,9 +159,9 @@ export function validateIntrinsicCondition(cond: IntrinsicConditionInput): void 
     for (const lit of literals) {
       if (!UUID_RE.test(lit)) badInput(`"${lit}" is not a valid id for "${cond.field}"`);
     }
-  } else if (category === 'type') {
+  } else if (category === 'body') {
     for (const lit of literals) {
-      if (!NODE_TYPE_VALUES.has(lit)) badInput(`"${lit}" is not a valid node type for "${cond.field}"`);
+      if (!BODY_KIND_VALUES.has(lit)) badInput(`"${lit}" is not a kind of body for "${cond.field}"`);
     }
   } else if (category === 'locale') {
     // Any supported language: a node keeps one that was disabled since.
@@ -337,7 +343,7 @@ export interface WireEdgeCondition {
   property?: WirePropertyCondition | null;
 }
 
-export type WireIntrinsicField = 'SLUG' | 'TITLE' | 'CREATED_AT' | 'UPDATED_AT' | 'TYPE' | 'SPACE_ID' | 'CREATED_BY' | 'CLASS_ID' | 'EXTERNAL_URL' | 'LOCALE';
+export type WireIntrinsicField = 'SLUG' | 'TITLE' | 'CREATED_AT' | 'UPDATED_AT' | 'BODY' | 'SPACE_ID' | 'CREATED_BY' | 'CLASS_ID' | 'EXTERNAL_URL' | 'LOCALE';
 export type WireClassMatch = 'IS_A' | 'EXACT';
 
 export interface WireIntrinsicCondition {
@@ -380,7 +386,7 @@ export const INTRINSIC_FIELD_FROM_WIRE: Record<WireIntrinsicField, IntrinsicFiel
   TITLE: 'title',
   CREATED_AT: 'createdAt',
   UPDATED_AT: 'updatedAt',
-  TYPE: 'type',
+  BODY: 'body',
   SPACE_ID: 'spaceId',
   CREATED_BY: 'createdBy',
   CLASS_ID: 'classId',

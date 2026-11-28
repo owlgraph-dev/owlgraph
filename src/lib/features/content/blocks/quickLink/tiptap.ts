@@ -38,7 +38,6 @@ export const QuickLink = Node.create({
       targetPageId: { default: null },
       targetDocId: { default: null },
       url: { default: '' },
-      targetSlug: { default: '' },
       label: { default: '' },
       // Unset, not 'link': an absent variant is inferred from the surface, in
       // the editor exactly as on the page.

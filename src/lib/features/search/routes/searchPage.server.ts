@@ -46,12 +46,11 @@ export const load = async ({ url, locals }: ServerLoadEvent) => {
     const excerpt = highlighted ? item.snippet : description ? clipText(description) : (extra?.lead ?? '');
     return {
       id: item.id,
-      type: item.type,
+      body: item.body,
       title: item.title,
       url: item.url,
       locale: item.locale,
-      // Its kind says more than "Document"; a subclass ("Invoice") still shows.
-      classNames: item.classes.filter((c) => !(item.type === 'document' && c.kind === 'type')).map((c) => c.name),
+      classNames: item.classes.map((c) => c.name),
       documentKind: extra?.documentKind ?? null,
       linkHost: linkHost(item.externalUrl),
       excerpt,

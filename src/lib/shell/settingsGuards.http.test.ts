@@ -85,7 +85,7 @@ const real = {
   property: 'guards:swept',
   relationship: 'guards-rel',
   nodeClass: '',
-  pageClass: '',
+  parentClass: '',
   token: '',
   paragraphStyle: '',
   family: '',
@@ -139,7 +139,7 @@ const FIELDS: Record<string, (action: string, path: string) => Record<string, st
   // A group with no property in it, which deleting would remove.
   '/settings/schema/groups': (action) => ({ slug: action === 'delete' ? real.emptyGroup : real.group, ...label('Changed') }),
   '/settings/schema/relationships': () => ({ slug: real.relationship, ...label('Changed'), propertyNames: real.property }),
-  '/settings/schema/classes': () => ({ id: real.nodeClass, slug: 'guards-class', ...label('Changed'), parentId: real.pageClass }),
+  '/settings/schema/classes': () => ({ id: real.nodeClass, slug: 'guards-class', ...label('Changed'), parentId: real.parentClass }),
   '/settings/branding': (action) => ({
     id: /TypographyToken$/.test(action) ? real.token : real.paragraphStyle,
     tokenId: real.token,
@@ -227,8 +227,9 @@ describe.skipIf(app.skipped)('the settings guards', () => {
     await admin('/settings/schema/groups?/save', { slug: real.emptyGroup, ...label('Guards, empty') });
     await admin('/settings/schema/properties?/save', { localName: 'swept', groupSlug: real.group, ...label('Swept'), datatype: 'text' });
     await admin('/settings/schema/relationships?/save', { slug: real.relationship, ...label('Guards relationship') });
-    real.pageClass = await idOf(db`select id from node_classes where slug = 'page' and kind = 'type'`);
-    await admin('/settings/schema/classes?/save', { slug: 'guards-class', ...label('Guards class'), parentId: real.pageClass });
+    await admin('/settings/schema/classes?/save', { slug: 'guards-parent', ...label('Guards parent'), parentId: '' });
+    real.parentClass = await idOf(db`select id from node_classes where slug = 'guards-parent'`);
+    await admin('/settings/schema/classes?/save', { slug: 'guards-class', ...label('Guards class'), parentId: real.parentClass });
     real.nodeClass = await idOf(db`select id from node_classes where slug = 'guards-class'`);
 
     await admin('/settings/branding?/upload', {}, { file: png() });

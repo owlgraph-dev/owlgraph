@@ -44,7 +44,9 @@ export const OPERATOR_LABELS: Record<WirePropertyOperator, () => string> = {
 export const CLASS_OPERATOR_LABELS: Partial<Record<WirePropertyOperator, () => string>> = {
   EQ: m.editor_class_operator_eq,
   NEQ: m.editor_class_operator_neq,
-  IN: m.editor_class_operator_in
+  IN: m.editor_class_operator_in,
+  EXISTS: m.editor_query_operator_class_exists,
+  NOT_EXISTS: m.editor_query_operator_class_not_exists
 };
 
 export const TAG_OPERATOR_LABELS: Record<WireTagOperator, () => string> = {
@@ -59,7 +61,7 @@ const FIELD_LABELS: Record<WireIntrinsicField, () => string> = {
   TITLE: m.editor_intrinsic_condition_field_title,
   CREATED_AT: m.editor_intrinsic_condition_field_created_at,
   UPDATED_AT: m.editor_intrinsic_condition_field_updated_at,
-  TYPE: m.editor_intrinsic_condition_field_type,
+  BODY: m.editor_intrinsic_condition_field_body,
   CLASS_ID: m.editor_intrinsic_condition_field_class_id,
   SPACE_ID: m.editor_intrinsic_condition_field_space_id,
   CREATED_BY: m.editor_intrinsic_condition_field_created_by,
@@ -68,7 +70,7 @@ const FIELD_LABELS: Record<WireIntrinsicField, () => string> = {
 };
 
 // CLASS_ID is a group of its own.
-const CONDITION_FIELDS: readonly WireIntrinsicField[] = ['TITLE', 'SLUG', 'CREATED_AT', 'UPDATED_AT', 'TYPE', 'SPACE_ID', 'CREATED_BY', 'EXTERNAL_URL', 'LOCALE'];
+const CONDITION_FIELDS: readonly WireIntrinsicField[] = ['TITLE', 'SLUG', 'CREATED_AT', 'UPDATED_AT', 'BODY', 'SPACE_ID', 'CREATED_BY', 'EXTERNAL_URL', 'LOCALE'];
 
 // By camelCase name (WireOrderByInput.name), not the condition tokens.
 const SORT_FIELDS: readonly { name: string; label: () => string }[] = [
@@ -76,7 +78,7 @@ const SORT_FIELDS: readonly { name: string; label: () => string }[] = [
   { name: 'slug', label: m.editor_intrinsic_condition_field_slug },
   { name: 'createdAt', label: m.editor_intrinsic_condition_field_created_at },
   { name: 'updatedAt', label: m.editor_intrinsic_condition_field_updated_at },
-  { name: 'type', label: m.editor_intrinsic_condition_field_type },
+  { name: 'body', label: m.editor_intrinsic_condition_field_body },
   { name: 'spaceId', label: m.editor_intrinsic_condition_field_space_id },
   { name: 'createdBy', label: m.editor_intrinsic_condition_field_created_by },
   { name: 'locale', label: m.editor_intrinsic_condition_field_locale }
@@ -90,7 +92,7 @@ const MAPPING_FIELDS: readonly { name: string; label: () => string }[] = [
   { name: 'slug', label: m.editor_intrinsic_condition_field_slug },
   { name: 'createdAt', label: m.editor_intrinsic_condition_field_created_at },
   { name: 'updatedAt', label: m.editor_intrinsic_condition_field_updated_at },
-  { name: 'type', label: m.editor_intrinsic_condition_field_type },
+  { name: 'body', label: m.editor_intrinsic_condition_field_body },
   { name: 'class', label: m.editor_intrinsic_condition_field_class_id },
   { name: 'space', label: m.editor_intrinsic_condition_field_space_id },
   { name: 'creator', label: m.editor_intrinsic_condition_field_created_by },

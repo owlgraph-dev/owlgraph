@@ -21,13 +21,13 @@ const edgeConditionShape = z.object({
   direction: edgeDirectionEnum,
   property: propertyConditionShape.optional(),
 });
-const intrinsicFieldEnum = z.enum(['slug', 'title', 'createdAt', 'updatedAt', 'type', 'spaceId', 'createdBy', 'classId', 'externalUrl', 'locale']);
+const intrinsicFieldEnum = z.enum(['slug', 'title', 'createdAt', 'updatedAt', 'body', 'spaceId', 'createdBy', 'classId', 'externalUrl', 'locale']);
 const intrinsicConditionShape = z.object({
   field: intrinsicFieldEnum,
   operator: propertyOperatorEnum,
   value: z.string().optional(),
   values: z.array(z.string()).optional(),
-  // classId only: 'isA' (default — the class and its subclasses) or 'exact'.
+  // A classId comparison only: 'isA' (default — the class and its subclasses) or 'exact'.
   classMatch: z.enum(['isA', 'exact']).optional(),
 });
 const tagOperatorEnum = z.enum(['has', 'hasAny', 'hasAll', 'hasNone']);

@@ -12,10 +12,10 @@ import type { GraphEdge, GraphNode } from '../types';
 // property), to a document and to a third page; at a desktop width, where the panel floats.
 
 const NODES: GraphNode[] = [
-  { id: 'n-graph', type: 'page', slug: 'graph-test-page', spaceSlug: null, title: 'Graph Test Page' },
-  { id: 'n-public', type: 'page', slug: 'public-page', spaceSlug: null, title: 'Public Page' },
-  { id: 'n-document', type: 'document', slug: 'public-document', spaceSlug: null, title: 'Public Document' },
-  { id: 'n-internal', type: 'page', slug: 'internal-page', spaceSlug: null, title: 'Internal Page' },
+  { id: 'n-graph', body: 'page', slug: 'graph-test-page', spaceSlug: null, title: 'Graph Test Page' },
+  { id: 'n-public', body: 'page', slug: 'public-page', spaceSlug: null, title: 'Public Page' },
+  { id: 'n-document', body: 'document', slug: 'public-document', spaceSlug: null, title: 'Public Document' },
+  { id: 'n-internal', body: 'page', slug: 'internal-page', spaceSlug: null, title: 'Internal Page' },
 ];
 const MENTIONS: GraphEdge = {
   source: 'n-graph',
@@ -87,7 +87,7 @@ describe('the graph view', () => {
     await drawnOnce('Graph Test Page');
     await screen.getByRole('button', { name: 'Display options', exact: true }).click();
     const panel = screen.getByRole('group', { name: 'Display options' });
-    await panel.getByRole('combobox', { name: 'Type', exact: true }).click();
+    await panel.getByRole('combobox', { name: 'Kind', exact: true }).click();
     await screen.getByRole('option', { name: 'Document', exact: true }).click();
     await userEvent.keyboard('{Escape}');
 

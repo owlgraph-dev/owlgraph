@@ -13,7 +13,7 @@
   import * as m from '#lib/paraglide/messages.js';
   import type { WirePropertyOperator, WireEdgeDirection, WireClassMatch, WireTagOperator, WireIntrinsicField } from '../nodeFilter';
   import { WIRE_TAG_OPERATORS } from '../nodeFilter';
-  import { typeItems as buildTypeItems, classItems as buildClassItems, spaceItems as buildSpaceItems, localeItems as buildLocaleItems } from '../filterOptions';
+  import { bodyItems as buildBodyItems, classItems as buildClassItems, spaceItems as buildSpaceItems, localeItems as buildLocaleItems } from '../filterOptions';
   import type { NodeClassOption, RelationshipTypeOption } from '#lib/features/semantic/index.ts';
   import {
     needsValue,
@@ -125,7 +125,7 @@
   const spaceItems = $derived(buildSpaceItems(spaceOptions));
   const userItems = $derived(userOptions.map((u) => ({ value: u.id, label: u.name || u.email })));
   const classItems = $derived(buildClassItems(classOptions));
-  const typeItems = buildTypeItems();
+  const bodyItems = buildBodyItems();
   const localeItems = buildLocaleItems();
   const classValues = $derived(row.kind === 'intrinsic' ? row.valuesText.split(',').map((v) => v.trim()).filter(Boolean) : []);
 
@@ -175,7 +175,7 @@
         <Input value={row.value} placeholder={m.editor_query_modal_value_placeholder()} oninput={(e: Event) => onChange({ ...row, value: (e.currentTarget as HTMLInputElement).value })} aria-label={m.editor_query_modal_value_placeholder()} />
       {/if}
     {:else if row.kind === 'intrinsic'}
-      {#if row.field === 'CLASS_ID'}
+      {#if row.field === 'CLASS_ID' && intrinsicNeedsValue(row.operator)}
         <div class="cond-class">
           {#if row.operator === 'IN'}
             <MultiSelect items={classItems} value={classValues} onValueChange={(v) => onChange({ ...row, valuesText: v.join(', ') })} placeholder={m.editor_intrinsic_condition_class_values_placeholder()} width="full" />
@@ -195,8 +195,8 @@
         <span></span>
       {:else if row.field === 'CREATED_AT' || row.field === 'UPDATED_AT'}
         <Input type="date" value={row.value} oninput={(e: Event) => onChange({ ...row, value: (e.currentTarget as HTMLInputElement).value })} aria-label={m.editor_query_modal_value_placeholder()} />
-      {:else if row.field === 'TYPE'}
-        <Select items={typeItems} value={row.value} onValueChange={(v) => onChange({ ...row, value: v })} placeholder={m.editor_intrinsic_condition_type_placeholder()} width="full" />
+      {:else if row.field === 'BODY'}
+        <Select items={bodyItems} value={row.value} onValueChange={(v) => onChange({ ...row, value: v })} placeholder={m.editor_intrinsic_condition_type_placeholder()} width="full" />
       {:else if row.field === 'LOCALE'}
         <Select items={localeItems} value={row.value} onValueChange={(v) => onChange({ ...row, value: v })} placeholder={m.editor_intrinsic_condition_locale_placeholder()} width="full" />
       {:else if row.field === 'SPACE_ID'}

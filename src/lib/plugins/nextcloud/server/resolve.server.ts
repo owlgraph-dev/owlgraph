@@ -26,7 +26,7 @@ export interface NodeRoot {
 }
 
 export function rootOfNode(node: PluginNode): NodeRoot {
-  if (node.type === 'collection') {
+  if (node.body === 'collection') {
     const ref = collectionRef(node.ref);
     return { fileid: ref.fileid, hint: ref.hint, sharePath: '' };
   }

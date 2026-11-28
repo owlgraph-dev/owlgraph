@@ -185,14 +185,14 @@
   }}
   title={m.editor_link_picker_title()}
   placeholder={core.links.retargetId ? m.editor_link_picker_placeholder_retarget() : m.editor_link_picker_placeholder()}
-  types={['page', 'document']}
+  bodies={['page', 'document']}
   rowAction={m.editor_link_picker_action()}
   recent={6}
-  create={linkSpace ? { types: ['page'], space: linkSpace } : undefined}
+  create={linkSpace ? { bodies: ['page'], space: linkSpace } : undefined}
   leading={(term) => linkPickerRows(term, { retargeting: !!core.links.retargetId, insertUrlCard: insertUrlCardAndClose, placeSitePage: placeSitePageAndClose })}
   note={core.links.retargetId ? m.editor_link_picker_hint_retarget() : m.editor_link_picker_hint_default()}
   onPick={(node) => {
-    if (node.type !== 'collection') choosePickAndClose({ type: node.type, id: node.id, slug: node.slug, title: node.title });
+    if (node.body !== 'collection') choosePickAndClose({ body: node.body, id: node.id, title: node.title });
   }}
 />
 

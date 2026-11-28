@@ -43,7 +43,7 @@ export function collectionNode(input: CollectionInput): JsonNode {
 /** Refused when the writing agent may not read the collection, or an integration mirrors it. */
 export async function buildCollection(input: CollectionInput, refs: BlockRefResolvers): Promise<JsonNode> {
   const target = refs.resolveEmbedTarget ? await refs.resolveEmbedTarget(input.nodeId) : null;
-  if (!target || target.type !== 'collection') throw new Error(`collection ${input.nodeId} not found`);
+  if (!target || target.body !== 'collection') throw new Error(`collection ${input.nodeId} not found`);
   if (target.plugin) {
     const kind = refs.embedKindOf?.(target.plugin, 'collection');
     throw new Error(`collection ${input.nodeId} is mirrored by an integration (${target.plugin})${kind ? ` — embed it with kind '${kind}'` : ''}`);

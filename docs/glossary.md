@@ -15,7 +15,7 @@ agent reads and writes with exactly that user's permissions
 ### Agent kind
 
 The name an agent writes a block by in the MCP tools (`quickLink`, `grid`,
-`section`). For some kinds it differs from the node type the document stores
+`section`). For some kinds it differs from the block's node type, the name the document stores it under
 ([the block name map](architecture/blocks/overview.md#the-block-name-map)).
 
 ### Auto
@@ -59,6 +59,14 @@ The editor's panel for the selected block: a section of the block's own, then
 one per capability it supports
 ([Where capabilities are edited](architecture/blocks/capabilities.md#where-capabilities-are-edited)).
 
+### Body, kind of body
+
+What a node holds, one at most: a page's blocks, a document's file or link, a
+collection's members. Its **kind** (`page`, `document`, `collection`) is the
+node's `body` in the code and the API, and its "Kind" in the interface. A
+node without a body is a node all the same
+([overview.md](architecture/overview.md#the-node-model)).
+
 ### Breakpoint, tier, viewport
 
 Page content responds to the **canvas** it is drawn in, in three **tiers** —
@@ -99,7 +107,7 @@ tokens instead ([Design system](architecture/design-system/overview.md)).
 
 In the semantic layer, a kind of thing a node is: a place in the class
 hierarchy that decides the fields the node carries. A node has any number of
-classes, all of its node type
+classes, or none, whatever its body
 ([semantic-layer.md](architecture/semantic-layer.md#a-nodes-classes)). Not
 a CSS class.
 
@@ -147,8 +155,9 @@ cell, a callout's body. A flow gives its contents their rhythm
 
 ### Frozen identifier
 
-A name that something outside the code stores or relies on — a node type, an
-agent kind, a block's CSS class — which a rename would break unless a
+A name that something outside the code stores or relies on — a kind of body,
+a block's node type, an agent kind, a block's CSS class — which a rename would
+break unless a
 migration rewrites what holds it
 ([Frozen identifiers](architecture/blocks/anatomy.md#frozen-identifiers)).
 
@@ -221,16 +230,15 @@ lane under an extreme brand colour ([testing.md](guides/testing.md#lanes)).
 
 ### Node
 
-Anything in the graph: a page, a document, a collection, or a node of any
-other class. Its node type is its own, and every class it has is one of that
-type ([semantic-layer.md](architecture/semantic-layer.md)).
+Anything in the graph: what it is, its classes say; what it holds, its body,
+if it has one ([overview.md](architecture/overview.md#the-node-model)).
 
 ### Node type
 
-Two names that look alike. A node's **node type** (page, document,
-collection) is set when it is made and bounds its classes. A block's **node type** is the name its
-page's document stores it under (`quickLink`, `gridCell`)
+A block's **node type** is the name its page's document stores it under
+(`quickLink`, `gridCell`)
 ([the block name map](architecture/blocks/overview.md#the-block-name-map)).
+What a node holds is its kind of body, never its node type.
 
 ### NodeView, node view
 

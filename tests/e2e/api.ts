@@ -115,17 +115,17 @@ export async function deleteSpace(request: APIRequestContext, id: string): Promi
   expect((await formAction(request, '/settings/spaces?/delete', { id })).type, 'delete space').toBe('success');
 }
 
-/** A domain class under `parent` (a node type or another class, by key). Returns its id. */
+/** A class under `parent` (another class, by key), or at the top. Returns its id. */
 export async function createClass(
   request: APIRequestContext,
   cls: { slug: string; label: string; parent?: string; propertyGroup?: string }
 ): Promise<string> {
-  const [parent] = await db<{ id: string }[]>`select id from node_classes where slug = ${cls.parent ?? 'page'}`;
+  const parentId = cls.parent ? await classId(cls.parent) : '';
   const result = await formAction(request, '/settings/schema/classes?/save', {
     slug: cls.slug,
     // Localized text: one input per locale, English required (docs/architecture/languages.md).
     'label.en': cls.label,
-    parentId: parent.id,
+    parentId,
     propertyGroup: cls.propertyGroup ?? '',
   });
   expect(result.type, `create class ${cls.slug}`).toBe('success');

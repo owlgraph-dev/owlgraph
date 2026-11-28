@@ -20,13 +20,13 @@ import {
   type WireOrderByInput
 } from '../nodeFilter';
 import { clampFirst, clampOffset } from '#lib/platform/pagination.ts';
-import { nodePath, type NodeType } from '#lib/features/nodes/index.ts';
+import { nodePath, type BodyKind } from '#lib/features/nodes/index.ts';
 import type { NodeClassRef } from '#lib/features/semantic/index.ts';
 
 export interface ContentNodeHit {
   id: string;
-  // Always 'page' from getNodes; any type from listNodes.
-  type: NodeType;
+  // Always 'page' from getNodes; any kind, or none, from listNodes and traverse.
+  body: BodyKind | null;
   title: string;
   url: string;
   slug: string;
@@ -34,8 +34,7 @@ export interface ContentNodeHit {
   updatedAt: string;
   spaceId: string;
   createdBy: string | null;
-  // Every class it has, in the order of their names; one with no class of its
-  // own has its node type's ("Page").
+  // Every class it has, in the order of their names; none for a node without one.
   classes: NodeClassRef[];
   // A link document's address; null for any other node.
   externalUrl: string | null;
@@ -75,7 +74,7 @@ async function prepareFilter(filter: NodeFilterInput | null, orderBy: OrderByInp
 function toContentNodeHit(n: NodeFilterRow): ContentNodeHit {
   return {
     id: n.id,
-    type: n.type,
+    body: n.body,
     title: n.title,
     url: nodePath(n.space_slug, n.slug),
     slug: n.slug,

@@ -15,7 +15,7 @@ import { servedFileHeaders } from '#lib/platform/servedFile.ts';
 import type { SessionUser } from '#lib/features/auth/server.ts';
 import { nodePath, type Visibility } from '#lib/features/nodes/index.ts';
 import { documentContentPath } from '#lib/features/documents/index.ts';
-import { getNodeType, resolveShareLink } from '#lib/features/nodes/server.ts';
+import { getNodeBody, resolveShareLink } from '#lib/features/nodes/server.ts';
 import { getPage, userCanReadPage, userCanWritePage } from '#lib/features/pages/server.ts';
 import {
   addMember,
@@ -70,7 +70,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 // backslash or whitespace a browser could read as a way off it.
 const APP_PATH = /^\/(?![/\\])[^\s\\]*$/;
 
-type Loaded = { type: 'collection'; row: CollectionRow } | { type: 'document'; row: DocumentRow };
+type Loaded = { body: 'collection'; row: CollectionRow } | { body: 'document'; row: DocumentRow };
 
 const fileOf = (row: { filename: string; mime: string | null; size: number | null }): PluginFile => ({
   filename: row.filename,
@@ -107,26 +107,26 @@ export function createPluginHost(pluginId: string, ctx: HostContext): PluginHost
 
   async function load(id: string): Promise<Loaded | null> {
     if (typeof id !== 'string' || !UUID.test(id)) return null;
-    const type = await getNodeType(id);
-    if (type === 'collection') {
+    const body = await getNodeBody(id);
+    if (body === 'collection') {
       const row = await getCollection(id);
-      return row && row.plugin === pluginId ? { type, row } : null;
+      return row && row.plugin === pluginId ? { body, row } : null;
     }
-    if (type === 'document') {
+    if (body === 'document') {
       const row = await getDocument(id);
-      return row && row.source === 'plugin' && row.plugin === pluginId ? { type, row } : null;
+      return row && row.source === 'plugin' && row.plugin === pluginId ? { body, row } : null;
     }
     return null;
   }
 
   async function readable(node: Loaded): Promise<boolean> {
     if (granted.has(node.row.id)) return true;
-    return node.type === 'collection' ? userCanReadCollection(user, node.row) : userCanReadDocument(user, node.row);
+    return node.body === 'collection' ? userCanReadCollection(user, node.row) : userCanReadDocument(user, node.row);
   }
 
   async function writable(node: Loaded): Promise<boolean> {
     if (!user) return false;
-    return node.type === 'collection' ? userCanWriteCollection(user, node.row) : userCanWriteDocument(user, node.row);
+    return node.body === 'collection' ? userCanWriteCollection(user, node.row) : userCanWriteDocument(user, node.row);
   }
 
   /** `knownRef` when the caller's query already read the record. */
@@ -134,17 +134,17 @@ export function createPluginHost(pluginId: string, ctx: HostContext): PluginHost
     const ref =
       knownRef !== undefined
         ? knownRef
-        : node.type === 'collection'
+        : node.body === 'collection'
           ? await getCollectionSourceRef(node.row.id)
           : await getDocumentSourceRef(node.row.id);
     return {
       id: node.row.id,
-      type: node.type,
+      body: node.body,
       title: node.row.title,
       href: nodePath(node.row.space_slug, node.row.slug),
       ref: ref ?? {},
-      file: node.type === 'document' ? fileOf(node.row) : null,
-      content: node.type === 'document' ? contentOf(node.row.id) : null,
+      file: node.body === 'document' ? fileOf(node.row) : null,
+      content: node.body === 'document' ? contentOf(node.row.id) : null,
     };
   }
 
@@ -183,11 +183,11 @@ export function createPluginHost(pluginId: string, ctx: HostContext): PluginHost
 
     async members(collectionId) {
       const node = await load(collectionId);
-      if (!node || node.type !== 'collection' || !(await readable(node))) return [];
+      if (!node || node.body !== 'collection' || !(await readable(node))) return [];
       const rows = await memberDocumentsOf(collectionId, pluginId, user);
       return rows.map((r) => ({
         id: r.id,
-        type: 'document' as const,
+        body: 'document' as const,
         title: r.title,
         href: nodePath(r.space_slug, r.slug),
         ref: r.source_ref,
@@ -196,13 +196,13 @@ export function createPluginHost(pluginId: string, ctx: HostContext): PluginHost
       }));
     },
 
-    async search(type, q, opts = {}) {
+    async search(body, q, opts = {}) {
       const limit = Math.min(Math.max(opts.limit ?? 20, 1), 50);
       const found: { node: Loaded; ref?: Record<string, unknown> }[] =
-        type === 'collection'
-          ? (await listCollectionsForUser(user, { plugin: pluginId, q, limit })).map((row) => ({ node: { type: 'collection' as const, row } }))
+        body === 'collection'
+          ? (await listCollectionsForUser(user, { plugin: pluginId, q, limit })).map((row) => ({ node: { body: 'collection' as const, row } }))
           : (await listPluginDocumentsForUser(user, { plugin: pluginId, q, limit })).map((row) => ({
-              node: { type: 'document' as const, row },
+              node: { body: 'document' as const, row },
               ref: row.source_ref,
             }));
       const out: PluginNode[] = [];
@@ -249,7 +249,7 @@ export function createPluginHost(pluginId: string, ctx: HostContext): PluginHost
         if ((e as { code?: string }).code === 'space_membership_required') return { ok: false, reason: 'forbidden' };
         throw e;
       }
-      logEvent(ctx.log, 'node.created', { nodeId: id, nodeType: 'collection', spaceId: page.space_id, actorId: user.id });
+      logEvent(ctx.log, 'node.created', { nodeId: id, body: 'collection', spaceId: page.space_id, actorId: user.id });
       await indexSourceSearch('collection', id, ctx.log);
       const node = await load(id);
       return node ? { ok: true, node: await view(node), created: true } : { ok: false, reason: 'not-found' };
@@ -285,7 +285,7 @@ export function createPluginHost(pluginId: string, ctx: HostContext): PluginHost
         if (input.collectionId !== undefined) {
           // A member, holding the collection's credential sealed anew for it.
           const collection = await load(input.collectionId);
-          if (!collection || collection.type !== 'collection' || !(await readable(collection))) return { ok: false, reason: 'not-found' };
+          if (!collection || collection.body !== 'collection' || !(await readable(collection))) return { ok: false, reason: 'not-found' };
           if (!(await writable(collection))) return { ok: false, reason: 'forbidden' };
           spaceId = collection.row.space_id;
           made = await db.begin(async (sql) => {
@@ -319,7 +319,7 @@ export function createPluginHost(pluginId: string, ctx: HostContext): PluginHost
       if (made.created) {
         logEvent(ctx.log, 'node.created', {
           nodeId: made.id,
-          nodeType: 'document',
+          body: 'document',
           spaceId,
           actorId: user.id,
           source: 'plugin',
@@ -335,16 +335,16 @@ export function createPluginHost(pluginId: string, ctx: HostContext): PluginHost
     async rebind(id, input) {
       const node = await load(id);
       if (!node || !(await writable(node))) return false;
-      const written = node.type === 'collection' ? await setCollectionSourceRef(id, input.ref) : await setDocumentSourceRef(id, input.ref, input.file);
-      if (written) await indexSourceSearch(node.type, id, ctx.log);
+      const written = node.body === 'collection' ? await setCollectionSourceRef(id, input.ref) : await setDocumentSourceRef(id, input.ref, input.file);
+      if (written) await indexSourceSearch(node.body, id, ctx.log);
       return written;
     },
 
     async observe(id, ref) {
       const node = await load(id);
       if (!node || !(await readable(node))) return false;
-      const written = node.type === 'collection' ? await setCollectionSourceRef(id, ref) : await setDocumentSourceRef(id, ref);
-      if (written) await indexSourceSearch(node.type, id, ctx.log);
+      const written = node.body === 'collection' ? await setCollectionSourceRef(id, ref) : await setDocumentSourceRef(id, ref);
+      if (written) await indexSourceSearch(node.body, id, ctx.log);
       return written;
     },
   };

@@ -23,7 +23,7 @@ export const POST: RequestHandler = async ({ request, locals }) => {
     const page = await createBlankPage(locals.user!, spaceId, title);
     logEvent(locals.log, 'node.created', {
       nodeId: page.id,
-      nodeType: 'page',
+      body: 'page',
       spaceId: page.space_id ?? null,
       actorId: locals.user?.id ?? null,
     });

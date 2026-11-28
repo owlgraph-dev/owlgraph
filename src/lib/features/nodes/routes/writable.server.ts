@@ -10,7 +10,7 @@
 import { apiForbidden } from '#lib/features/auth/routes/requireAction.server.ts';
 import { getCollection, type CollectionRow } from '#lib/features/collections/server.ts';
 import { getDocument, type DocumentRow } from '#lib/features/documents/server.ts';
-import { isUuid, type NodeType } from '#lib/features/nodes/index.ts';
+import { isUuid, type BodyKind } from '#lib/features/nodes/index.ts';
 import { userCanReadNode, userCanWriteNode, type NodeAccessRow } from '#lib/features/nodes/server.ts';
 import { getPage, type PageRow } from '#lib/features/pages/server.ts';
 import { apiError } from '#lib/platform/apiErrors.ts';
@@ -18,7 +18,7 @@ import { logEvent } from '#lib/platform/logger.server.ts';
 
 async function writable<Row extends NodeAccessRow>(
   locals: App.Locals,
-  kind: NodeType,
+  kind: BodyKind,
   id: string,
   load: (id: string) => Promise<Row | null>
 ): Promise<Row | Response> {

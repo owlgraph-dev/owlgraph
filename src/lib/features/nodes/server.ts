@@ -7,4 +7,4 @@
 export * from './nodes.server';
 export * from './shareLinks.server';
 export * from './access.server';
-export { NODE_TYPES, type NodeType } from './types';
+export { BODY_KINDS, type BodyKind } from './types';

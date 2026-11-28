@@ -18,11 +18,11 @@ describe('a link document', () => {
     await refreshDocumentSearchMeta(created.id);
 
     const search = async (text: string) => {
-      const res = await graphql({ schema, source: 'query($t: String!) { search(text: $t) { id type } }', variableValues: { t: text }, contextValue: { user: editor } });
+      const res = await graphql({ schema, source: 'query($t: String!) { search(text: $t) { id body } }', variableValues: { t: text }, contextValue: { user: editor } });
       expect(res.errors).toBeUndefined();
-      return (res.data as { search: { id: string; type: string }[] }).search;
+      return (res.data as { search: { id: string; body: string }[] }).search;
     };
-    expect(await search('linktag')).toContainEqual({ id: created.id, type: 'document' });
-    expect(await search('Quillfeather')).toContainEqual({ id: created.id, type: 'document' });
+    expect(await search('linktag')).toContainEqual({ id: created.id, body: 'document' });
+    expect(await search('Quillfeather')).toContainEqual({ id: created.id, body: 'document' });
   });
 });

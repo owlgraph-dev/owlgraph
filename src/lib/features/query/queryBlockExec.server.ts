@@ -102,7 +102,7 @@ async function runOne(user: SessionUser | null, attrs: QueryBlockAttrs, pageId: 
           slug: n.slug,
           createdAt: n.createdAt,
           updatedAt: n.updatedAt,
-          type: n.type,
+          body: n.body ?? '',
           spaceLabel: spaceLabels.get(n.spaceId) ?? '',
           creatorLabel: n.createdBy ? (creatorLabels.get(n.createdBy) ?? '') : '',
           classLabel: n.classes.map((c) => c.name).join(', '),

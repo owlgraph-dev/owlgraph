@@ -52,7 +52,7 @@ export const PATCH: RequestHandler<Params> = async ({ params, request, locals })
       const stored = await setNodeVisibility(params.id, body.visibility as Visibility | null, { touch: true });
       logEvent(locals.log, 'node.visibility_changed', {
         nodeId: params.id,
-        nodeType: 'collection',
+        body: 'collection',
         from: collection.visibility as Visibility | null,
         to: stored,
         actorId: locals.user?.id ?? null,
@@ -63,7 +63,7 @@ export const PATCH: RequestHandler<Params> = async ({ params, request, locals })
       const change = await setNodeShares(params.id, body.shares);
       logEvent(locals.log, 'node.shares_changed', {
         nodeId: params.id,
-        nodeType: 'collection',
+        body: 'collection',
         granteeIds: change.shares,
         addedIds: change.added,
         removedIds: change.removed,
@@ -102,6 +102,6 @@ export const DELETE: RequestHandler<Params> = async ({ params, locals }) => {
   const collection = await writableCollection(locals, params.id);
   if (collection instanceof Response) return collection;
   await deleteNode(collection.id);
-  logEvent(locals.log, 'node.deleted', { nodeId: collection.id, nodeType: 'collection', actorId: locals.user?.id ?? null });
+  logEvent(locals.log, 'node.deleted', { nodeId: collection.id, body: 'collection', actorId: locals.user?.id ?? null });
   return Response.json({ ok: true });
 };

@@ -35,28 +35,30 @@ opting a route out of SSR entirely (no route in this app does).
 
 ## The node model
 
-Pages, documents and collections are **specializations of a common `nodes`
-identity**: `nodes` holds what's genuinely shared across content types — id,
-the **type** (`page`/`document`/`collection`), space + slug,
-visibility, the **content language** (`locale`, see [languages.md](languages.md#content-language)),
-`created_by` and timestamps (`src/lib/features/nodes/nodes.server.ts`) — while
-`pages`, `documents` and `collections` hold their type-specific columns
-(`doc`; the document's source — an uploaded file's `bytes`/`mime`/`sha256` or
-a link's `external_url`, see [documents.md](documents.md); a collection's
-`plugin` and `source_ref`, see [semantic-layer.md](semantic-layer.md#collections))
-keyed by the same id (each row shares its primary key with its node row). A
-node has any number of classes (`node_class_statements`, see
-[semantic-layer.md](semantic-layer.md#a-nodes-classes)), each somewhere in one hierarchy
-`node → page | document | collection → domain classes` and all of its own
-type — foreign keys hold the two in step — so routing stays one lookup on the
-type. Every node belongs to exactly one
-**space** (`space_id`, required — see
-[routing.md](routing.md#spaces)); identity is `(space_id, slug)`,
-unique per space rather than globally, and resolvable with a single
-lookup. IDs are plain, unprefixed UUIDs; telling the types apart is always
-done via the sibling `type` field, never via id shape —
-the `/[[space]]/[slug]` route resolves a space + slug to a node and
-dispatches on that field.
+A node is an identity in the graph, and what it holds is its **body**, of
+one kind at most: a page, a document or a collection
+([decision 0026](../adr/0026-a-node-has-at-most-one-body-named-by-its-kind.md)).
+`nodes` holds what every node has — id, its **kind of body** (`body`:
+`page`/`document`/`collection`, or null for a node without one), space +
+slug, visibility, the **content language** (`locale`, see
+[languages.md](languages.md#content-language)), `created_by` and timestamps
+(`src/lib/features/nodes/nodes.server.ts`) — while `pages`, `documents` and
+`collections` hold each kind's own columns (`doc`; the document's source — an
+uploaded file's `bytes`/`mime`/`sha256` or a link's `external_url`, see
+[documents.md](documents.md); a collection's `plugin` and `source_ref`, see
+[semantic-layer.md](semantic-layer.md#collections)) keyed by the same id (each
+row shares its primary key with its node row). A node without a body is a
+node all the same — its identity, classes, properties, tags and
+relationships — and its page is its header alone. What a node is, its
+classes say: any number of them, or none, whatever its body
+(`node_class_statements`, see
+[semantic-layer.md](semantic-layer.md#a-nodes-classes)). Every node belongs to
+exactly one **space** (`space_id`, required — see
+[routing.md](routing.md#spaces)); identity is `(space_id, slug)`, unique per
+space rather than globally, and resolvable with a single lookup. IDs are
+plain, unprefixed UUIDs; telling the kinds apart is always done via the
+`body` field, never via id shape — the `/[[space]]/[slug]` route resolves a
+space + slug to a node and dispatches on that field.
 
 Every reference between content — the `quickLink` block, inline `pageLink`/
 `docLink` marks — resolves to a row in one unified **`edges`** table of
@@ -133,7 +135,7 @@ folder under `src/lib/features/<feature>/`:
 | `content` | the page as a document, in folders named for what they hold: `doc/` (the stored document — `JsonDoc`/`JsonNode`, the attrs every block shares, asset references), `blocks/` (every block kind, one folder each, and the per-audience lists — catalogue, Tiptap extensions, renderers, islands, `BlockInput` → node building), `capabilities/` (the capabilities and the cascade, typography tokens and fonts), `page/` (the page's own settings: widths, ground, columns, sections), `color/` (content schemes, theme colour references, scheme regions, contrast and readiness), `render/` (the public render walker, sanitization, the link policies), `inline/` (the inline marks), `template/` (query templates) |
 | `pages` | the page entity, doc persistence, block operations, locks, versions, the page diff, the page layout presets (the library a page's layout is copied from, its storage, its editing fields) |
 | `documents` | documents and their sources (uploaded files, external links, an integration's files), serving, text extraction |
-| `collections` | the collection node type: an ordered set of nodes, its members joined by `contains` edges that carry their position and label, a curated collection's members API (nesting guarded against loops), its page's body, `get_collection` |
+| `collections` | the collection kind of body: an ordered set of nodes, its members joined by `contains` edges that carry their position and label, a curated collection's members API (nesting guarded against loops), its page's body, `get_collection` |
 | `editor` | the desktop/phone editor shells, `EditorCore`, editor chrome, each block's settings (`blocks/`) and each capability's edit fields (`capabilities/`), the shared `NodeMeta` prop contract |
 | `semantic` | properties (values + schema), tags, node classes, the relationship-type catalogue |
 | `query` | node filters, traversal, the GraphQL schema, query-block execution, the filter → SQL compiler, the query builder UI |
@@ -296,8 +298,9 @@ Route files are thin: they bind URLs to feature adapters (above) and keep no
 logic of their own.
 
 - `[[space]]/[slug]/` — unified content read (page, document or
-  collection, dispatched by node type; space segment optional, absent =
-  default space; a collection's page under the node header, see
+  collection, dispatched by the kind of body, or the node header alone for a
+  node without one; space segment optional, absent = default space; a
+  collection's page under the node header, see
   [semantic-layer.md](semantic-layer.md#a-nodes-page)) and `.../edit` — the
   browser editor. See [routing.md](routing.md).
 - `graph/` — the knowledge-graph view (see [graph-view.md](graph-view.md)).

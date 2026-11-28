@@ -31,7 +31,7 @@ test.describe('finding something', () => {
     const cls = unique('Journey report');
     const admin = await browser.newContext({ storageState: authState('admin') });
     try {
-      await createClass(admin.request, { slug: cls.slug, label: cls.name, parent: 'document' });
+      await createClass(admin.request, { slug: cls.slug, label: cls.name });
       const reportClass = await classId(cls.slug);
       // Two memos are documents outside the class, and two pages say the term
       // most, so they lead an unfiltered list. Every row is the editor's alone.
@@ -71,7 +71,7 @@ test.describe('finding something', () => {
         await dialog.getByRole('option', { name: 'Show all results' }).click();
         await expect(page).toHaveURL(new RegExp(`/search\\?q=${term}&type=document$`));
         await expect(page.getByRole('searchbox', { name: 'Search term' })).toHaveValue(term);
-        await expect(page.getByRole('combobox', { name: 'Type' })).toContainText('Document');
+        await expect(page.getByRole('combobox', { name: 'Kind' })).toContainText('Document');
         await expect(count(page)).toHaveText(`${REPORTS + memos.length} documents for “${term}”`);
         const listed = await titles(page);
         for (const title of pages) expect(listed).not.toContain(title);
@@ -111,7 +111,7 @@ test.describe('finding something', () => {
       });
     } finally {
       // The class goes again once nothing carries it: the reports return to plain documents.
-      await db`update node_class_statements set class_id = (select id from node_classes where slug = 'document') where class_id = (select id from node_classes where slug = ${cls.slug})`;
+      await db`delete from node_class_statements where class_id = (select id from node_classes where slug = ${cls.slug})`;
       await deleteClass(admin.request, cls.slug);
       await admin.close();
     }

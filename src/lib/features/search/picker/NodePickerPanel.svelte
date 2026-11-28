@@ -25,19 +25,19 @@
   import Icon from '#lib/design-system/Icon.svelte';
   import * as m from '#lib/paraglide/messages.js';
   import { canEdit } from '#lib/features/auth/index.ts';
-  import { NODE_TYPE_GLYPH, NODE_TYPE_LABEL, nodePath, type NodeType } from '#lib/features/nodes/index.ts';
+  import { BODY_GLYPH, BODY_LABEL, nodePath, type BodyKind } from '#lib/features/nodes/index.ts';
   import { searchNodes } from '../client';
   import type { NodeSearchResult } from '../types';
   import { createBlankPageViaApi } from '#lib/features/pages/index.ts';
   import { createCuratedCollection } from '#lib/features/collections/index.ts';
   import type { DocumentSource } from '#lib/features/documents/index.ts';
   import { NewDocumentForm } from '#lib/features/documents/create.ts';
-  import { appendPage, createRowTypes, scopeTypes, type NodeMark, type NodePickerCreate, type NodePickerScope, type PickerRow } from './nodePicker';
+  import { appendPage, createRowBodies, scopeBodies, type NodeMark, type NodePickerCreate, type NodePickerScope, type PickerRow } from './nodePicker';
 
   let {
     title,
     placeholder,
-    types,
+    bodies,
     scope: offerScope = true,
     exclude,
     mark,
@@ -55,7 +55,7 @@
     /** The picker's name: the Command's accessible name (and its host's title). */
     title: string;
     placeholder: string;
-    types: readonly NodeType[];
+    bodies: readonly BodyKind[];
     /** Scope chips (All · Pages · …) when it offers more than one type. */
     scope?: boolean;
     /** Never offered — a collection to itself. Left out by the server, so pages stay full. */
@@ -64,7 +64,7 @@
     mark?: (node: NodeSearchResult) => NodeMark | null;
     /** What Enter does on a row: "Add", "Embed as its integration's block". */
     rowAction: string | ((node: NodeSearchResult) => string);
-    /** The types it may make, and the space they go into. */
+    /** The kinds it may make, and the space they go into. */
     create?: NodePickerCreate;
     /** Before a term is typed: this many of the nodes the viewer worked on last. */
     recent?: number;
@@ -84,12 +84,12 @@
     onPick: (node: NodeSearchResult) => void;
   } = $props();
 
-  const scopeLabel: Record<NodeType, () => string> = {
+  const scopeLabel: Record<BodyKind, () => string> = {
     page: m.node_picker_scope_page,
     document: m.node_picker_scope_document,
     collection: m.node_picker_scope_collection,
   };
-  const newLabel: Record<NodeType, (input: { title: string }) => string> = {
+  const newLabel: Record<BodyKind, (input: { title: string }) => string> = {
     page: m.node_picker_new_page,
     document: m.node_picker_new_document,
     collection: m.node_picker_new_collection,
@@ -102,7 +102,7 @@
   let scope = $state<NodePickerScope>('all');
   let results = $state<NodeSearchResult[]>([]);
   let more = $state(false);
-  let exact = $state<NodeType[]>([]);
+  let exact = $state<BodyKind[]>([]);
   /** idle: nothing typed · loading: an answer on its way · recent: the viewer's last nodes (nothing typed) · done: a term's matches · failed */
   let status = $state<'idle' | 'loading' | 'recent' | 'done' | 'failed'>('idle');
   let loadingMore = $state(false);
@@ -110,19 +110,19 @@
   let highlighted = $state('');
 
   let step = $state<'list' | 'document'>('list');
-  let creating = $state<NodeType | null>(null);
+  let creating = $state<BodyKind | null>(null);
   let createFailed = $state(false);
   let docBusy = $state(false);
   let docSource = $state<DocumentSource>('upload');
   let stepEl = $state<HTMLElement | null>(null);
 
-  const scopes = $derived(offerScope && types.length > 1 ? types : []);
+  const scopes = $derived(offerScope && bodies.length > 1 ? bodies : []);
   const term = $derived(query.trim());
   const leadRows = $derived(leading?.(term) ?? []);
   const canCreate = $derived(!!create && canEdit(page.data.user as Parameters<typeof canEdit>[0]));
   // Only once the term's own answer is in: until then an exact title isn't known.
   const createTypes = $derived(
-    status === 'done' ? createRowTypes({ query: term, scope, types, create: create?.types ?? null, exact, canCreate }) : []
+    status === 'done' ? createRowBodies({ query: term, scope, bodies, create: create?.bodies ?? null, exact, canCreate }) : []
   );
   const actionOf = (node: NodeSearchResult) => (typeof rowAction === 'string' ? rowAction : rowAction(node));
   const highlightedAction = $derived.by(() => {
@@ -161,8 +161,8 @@
 
   async function load(mine: number, asked: string, append: boolean) {
     const answer = asked
-      ? await searchNodes(asked, { types: scopeTypes(scope, types), offset: append ? results.length : 0, exclude })
-      : await searchNodes('', { types: scopeTypes(scope, types), limit: recent, exclude, recent: true });
+      ? await searchNodes(asked, { bodies: scopeBodies(scope, bodies), offset: append ? results.length : 0, exclude })
+      : await searchNodes('', { bodies: scopeBodies(scope, bodies), limit: recent, exclude, recent: true });
     if (mine !== seq) return;
     loadingMore = false;
     if (!answer) {
@@ -200,11 +200,11 @@
     onPick(node);
   }
 
-  function made(type: NodeType, id: string, slug: string, spaceSlug: string | null, madeTitle: string): NodeSearchResult {
-    return { type, id, title: madeTitle, slug, href: nodePath(spaceSlug, slug), space: create?.space.name ?? null, plugin: null, pluginLabel: null };
+  function made(body: BodyKind, id: string, slug: string, spaceSlug: string | null, madeTitle: string): NodeSearchResult {
+    return { body, id, title: madeTitle, slug, href: nodePath(spaceSlug, slug), space: create?.space.name ?? null, plugin: null, pluginLabel: null };
   }
 
-  async function make(type: NodeType) {
+  async function make(type: BodyKind) {
     if (!create || creating) return;
     createFailed = false;
     if (type === 'document') {
@@ -301,10 +301,10 @@
           {/each}
           {#each results as node (node.id)}
             {@const state = mark?.(node) ?? null}
-            {@const second = meta === 'address' ? node.href : [types.length > 1 ? NODE_TYPE_LABEL[node.type]() : null, node.space, node.pluginLabel].filter(Boolean).join(' · ')}
+            {@const second = meta === 'address' ? node.href : [bodies.length > 1 ? BODY_LABEL[node.body]() : null, node.space, node.pluginLabel].filter(Boolean).join(' · ')}
             <CommandItem value={node.id} disabled={state?.disabled ?? false} onSelect={() => pick(node)}>
               <span class="np-row">
-                {@render glyph(NODE_TYPE_GLYPH[node.type])}
+                {@render glyph(BODY_GLYPH[node.body])}
                 <span class="np-text">
                   <span class="np-title" class:np-marked={state}>{node.title}</span>
                   {#if second}<span class="np-meta">{second}</span>{/if}

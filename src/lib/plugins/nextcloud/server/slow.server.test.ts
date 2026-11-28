@@ -44,7 +44,7 @@ afterEach(async () => {
   mock.delayMs = 0;
 });
 
-const collection: PluginNode = { id: COLLECTION, type: 'collection', title: 'Langsam', href: '/langsam', ref: { path: '', name: 'Langsam', status: 'ok', count: 2 }, file: null, content: null };
+const collection: PluginNode = { id: COLLECTION, body: 'collection', title: 'Langsam', href: '/langsam', ref: { path: '', name: 'Langsam', status: 'ok', count: 2 }, file: null, content: null };
 
 /** No cache time: every listing asks the server. */
 function host(writer: boolean) {

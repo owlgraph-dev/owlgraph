@@ -24,7 +24,7 @@
   import type { NodeSearchResult } from '#lib/features/search/index.ts';
   import type { LocalizedText } from '#lib/platform/i18n/localizedText.ts';
   import { NodePicker } from '#lib/features/search/picker.ts';
-  import { NODE_TYPE_LABEL, NODE_TYPES } from '#lib/features/nodes/index.ts';
+  import { bodyLabel, BODY_KINDS } from '#lib/features/nodes/index.ts';
   import MemberLabelDialog from './MemberLabelDialog.svelte';
 
   let {
@@ -51,7 +51,7 @@
   // The collection is never offered to itself.
   const itself = $derived(new Set([collectionId]));
   const kindOf = (member: CollectionMember) =>
-    member.pluginLabel ? m.collection_member_kind({ type: NODE_TYPE_LABEL[member.type](), source: member.pluginLabel }) : NODE_TYPE_LABEL[member.type]();
+    member.pluginLabel ? m.collection_member_kind({ type: bodyLabel(member.body), source: member.pluginLabel }) : bodyLabel(member.body);
   const footer = $derived(members.length === 1 ? m.collection_members_count_one({ count: 1 }) : m.collection_members_count_other({ count: members.length }));
 
   function show(result: Extract<MembersResult, { ok: true }>) {
@@ -167,7 +167,7 @@
             <span class="title">{member.title}</span>
             {#if member.label}<span class="label">{m.collection_member_label_shown({ label: member.label })}</span>{/if}
           </div>
-          <span class="kind"><Badge tone={member.type === 'document' ? 'info' : 'accent'}>{kindOf(member)}</Badge></span>
+          <span class="kind"><Badge tone={member.body === 'document' ? 'info' : 'accent'}>{kindOf(member)}</Badge></span>
           <DropdownMenu ariaLabel={m.collection_member_actions({ title: member.title })} triggerProps={{ 'aria-label': m.collection_member_actions({ title: member.title }), title: m.collection_member_actions({ title: member.title }) }}>
             {#snippet trigger()}<TriggerFace variant="ghost" size="sm" icon><Icon name="more" size={16} /></TriggerFace>{/snippet}
             <DropdownMenuItem href={member.url} target="_blank" rel="noopener">{m.collection_member_open()}</DropdownMenuItem>
@@ -189,11 +189,11 @@
   onOpenChange={(v) => (pickerOpen = v)}
   title={m.collection_picker_title()}
   placeholder={m.collection_picker_placeholder()}
-  types={NODE_TYPES}
+  bodies={BODY_KINDS}
   exclude={itself}
   mark={(node) => (memberIds.has(node.id) ? { note: m.collection_picker_already() } : null)}
   rowAction={m.collection_picker_add()}
-  create={space ? { types: ['page', 'collection', 'document'], space } : undefined}
+  create={space ? { bodies: ['page', 'collection', 'document'], space } : undefined}
   onPick={(node) => void add(node)}
 />
 

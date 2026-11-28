@@ -10,7 +10,7 @@ import { apiError } from '#lib/platform/apiErrors.ts';
 import { can } from '../authz.server';
 import { logEvent, logger, type Logger } from '#lib/platform/logger.server.ts';
 import type { SessionUser, Action } from '../types';
-import type { NodeType } from '#lib/features/nodes/index.ts';
+import type { BodyKind } from '#lib/features/nodes/index.ts';
 
 // Call it in a section's `load` AND in every form action: actions run before a
 // parent layout's `load` reruns, so a layout guard never protects a direct POST.
@@ -43,7 +43,7 @@ export function apiForbidden(
   log: Logger,
   opts: {
     action: string;
-    resourceType: NodeType | 'space' | 'route' | 'tool';
+    resourceType: BodyKind | 'space' | 'route' | 'tool';
     resourceId?: string;
     code?: 'forbidden' | 'space_membership_required';
   }

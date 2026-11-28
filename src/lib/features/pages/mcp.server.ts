@@ -82,9 +82,9 @@ export function registerPageTools({ user, log, tool, pageTool }: ToolRegistry): 
     async resolveEmbedTarget(id) {
       if (!isUuid(id)) return null;
       const collection = await getCollection(id);
-      if (collection) return (await userCanReadCollection(user, collection)) ? { id, type: 'collection', plugin: collection.plugin } : null;
+      if (collection) return (await userCanReadCollection(user, collection)) ? { id, body: 'collection', plugin: collection.plugin } : null;
       const document = await getDocument(id);
-      if (document) return (await userCanReadDocument(user, document)) ? { id, type: 'document', plugin: document.plugin } : null;
+      if (document) return (await userCanReadDocument(user, document)) ? { id, body: 'document', plugin: document.plugin } : null;
       return null;
     },
     pluginHost: (pluginId) => createPluginHost(pluginId, { user, locale: getLocale(), log }),

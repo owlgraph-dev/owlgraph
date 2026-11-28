@@ -40,7 +40,7 @@ export const POST: RequestHandler = async ({ request, locals }) => {
     });
     logEvent(locals.log, 'node.created', {
       nodeId: id,
-      nodeType: 'document',
+      body: 'document',
       spaceId: placement ?? null,
       actorId: locals.user?.id ?? null,
       source: 'upload',
@@ -67,7 +67,7 @@ async function createLink(locals: App.Locals, form: FormData | null, spaceId: st
     });
     logEvent(locals.log, 'node.created', {
       nodeId: id,
-      nodeType: 'document',
+      body: 'document',
       spaceId: spaceId ?? null,
       actorId: locals.user?.id ?? null,
       source: 'link',

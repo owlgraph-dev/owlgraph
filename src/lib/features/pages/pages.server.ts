@@ -62,8 +62,7 @@ import {
   type NodeAccessRow,
 } from '#lib/features/nodes/server.ts';
 import { getSpace, getDefaultSpace } from '#lib/features/spaces/server.ts';
-import { getTypeClass } from '#lib/features/semantic/server.ts';
-import { captureVersion, registerVersionedType, type VersionKind } from './versions.server';
+import { captureVersion, registerVersionedBody, type VersionKind } from './versions.server';
 import { applyPicks, type BlockPick } from './pageDiff';
 import {
   ensureBlockIds,
@@ -152,10 +151,8 @@ export async function createPage(
     // An explicit visibility may only narrow the space's; null inherits it live.
     if (opts?.visibility) assertNotWiderThanSpace(opts.visibility, space.access_level);
     const visibility = opts?.visibility ?? null;
-    // Every node carries at least its type class (docs/architecture/semantic-layer.md).
-    const pageClass = await getTypeClass(sql, 'page');
     // No locale: insertNode takes the site default.
-    const node = await insertNode(sql, { classId: pageClass.id, slug: slugify(title), spaceId: space.id, createdBy: user?.id ?? null, visibility, title, locale: opts?.locale });
+    const node = await insertNode(sql, { body: 'page', slug: slugify(title), spaceId: space.id, createdBy: user?.id ?? null, visibility, title, locale: opts?.locale });
     await sql`insert into pages (id, doc, search_title, search_locale) values (${node.id}, ${sql.json(emptyDoc() as unknown as JsonArg)}, ${title}, ${node.locale})`;
     const [page] = await sql<PageRow[]>`select ${sql.unsafe(PAGE_SELECT)} where p.id = ${node.id}`;
     return page;
@@ -286,7 +283,7 @@ export async function saveDoc(
     await persistDocTx(sql, id, doc);
     // The row lock above also serializes version_no allocation.
     await captureVersion(sql, {
-      nodeType: 'page',
+      body: 'page',
       nodeId: id,
       payload: doc,
       kind: opts?.versionKind ?? 'autosave',
@@ -299,7 +296,7 @@ export async function saveDoc(
 
 // Registered at module load: every page write path imports this module, so it
 // is registered before any capture. A restore goes through saveDoc.
-registerVersionedType('page', {
+registerVersionedBody('page', {
   async writePayload(sql, versionId, payload) {
     // A lost draft arrives as its editor sent it, so it passes the same boundary.
     stripPlaceholders(payload as JsonDoc);
@@ -342,7 +339,7 @@ export async function applyPicksToPage(
     const dropped = droppedUnits(unknownAsStored(stored).units, unknownAsStored(merged).units, removed);
     if (dropped.length) return { ok: false as const, reason: 'unknown_dropped' as const, dropped };
     await persistDocTx(sql, id, merged);
-    await captureVersion(sql, { nodeType: 'page', nodeId: id, payload: merged, kind: 'autosave', authorId: opts.authorId });
+    await captureVersion(sql, { body: 'page', nodeId: id, payload: merged, kind: 'autosave', authorId: opts.authorId });
     return { ok: true as const };
   });
 }

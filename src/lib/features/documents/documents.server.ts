@@ -24,7 +24,6 @@ import {
   userCanWriteNode,
 } from '#lib/features/nodes/server.ts';
 import { getSpace, getDefaultSpace } from '#lib/features/spaces/server.ts';
-import { getTypeClass } from '#lib/features/semantic/server.ts';
 import { extractText } from './extract.server';
 import { detectLocale } from './detectLocale';
 import { enabledLocales } from '#lib/platform/i18n/siteLocales.ts';
@@ -237,11 +236,10 @@ async function insertDocumentNode(
   if (!space) throw new CodedError('unknown_space', 'Unknown space');
   await assertCanPlaceInSpace(sql, opts.user, space.id, space.access_level);
   if (opts.visibility) assertNotWiderThanSpace(opts.visibility, space.access_level);
-  // The 'document' type class carries the document metadata group, so its
-  // fields render; editors may pick a subclass afterward.
-  const documentClass = await getTypeClass(sql, 'document');
+  // A document's kind of body gives it the document fields
+  // (docs/architecture/semantic-layer.md); editors may give it classes afterward.
   const node = await insertNode(sql, {
-    classId: documentClass.id,
+    body: 'document',
     slug: opts.slug,
     spaceId: space.id,
     createdBy: opts.createdBy,

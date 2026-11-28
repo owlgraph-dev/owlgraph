@@ -45,7 +45,7 @@ export function documentNode(input: DocumentInput): JsonNode {
 /** Refused when the writing agent may not read the document, or an integration keeps it. */
 export async function buildDocument(input: DocumentInput, refs: BlockRefResolvers): Promise<JsonNode> {
   const target = refs.resolveEmbedTarget ? await refs.resolveEmbedTarget(input.nodeId) : null;
-  if (!target || target.type !== 'document') throw new Error(`document ${input.nodeId} not found`);
+  if (!target || target.body !== 'document') throw new Error(`document ${input.nodeId} not found`);
   if (target.plugin) {
     const kind = refs.embedKindOf?.(target.plugin, 'document');
     throw new Error(`document ${input.nodeId} is kept by an integration (${target.plugin})${kind ? ` — embed it with kind '${kind}'` : ''}`);

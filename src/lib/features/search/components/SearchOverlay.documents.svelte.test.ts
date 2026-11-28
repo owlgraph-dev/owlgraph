@@ -9,11 +9,11 @@ import { HL_START, HL_STOP } from '../searchSnippet';
 import { searchOverlayOpen } from '../searchOverlayStore';
 import SearchOverlay from './SearchOverlay.svelte';
 
-const UPLOAD = { id: 'd-upload', type: 'document', title: 'Field notes', url: '/field-notes', snippet: `the ${HL_START}heron${HL_STOP} survey, page one` };
-const LINK = { id: 'd-link', type: 'document', title: 'Heron census (DOI)', url: '/heron-census', snippet: `Source: ${HL_START}Heron${HL_STOP} Society annual census` };
+const UPLOAD = { id: 'd-upload', body: 'document', title: 'Field notes', url: '/field-notes', snippet: `the ${HL_START}heron${HL_STOP} survey, page one` };
+const LINK = { id: 'd-link', body: 'document', title: 'Heron census (DOI)', url: '/heron-census', snippet: `Source: ${HL_START}Heron${HL_STOP} Society annual census` };
 
 function api() {
-  const asked: { text: string; types: unknown }[] = [];
+  const asked: { text: string; bodies: unknown }[] = [];
   vi.stubGlobal(
     'fetch',
     vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -45,7 +45,7 @@ describe('the search overlay', () => {
     const link = dialog.getByRole('option').filter({ hasText: LINK.title });
     await expect.element(link).toBeVisible();
     await expect.element(upload).toBeVisible();
-    expect(asked.at(-1)).toEqual({ text: 'heron', types: null });
+    expect(asked.at(-1)).toEqual({ text: 'heron', bodies: null });
 
     // Both are documents, each with its snippet, the match marked.
     for (const [row, rest] of [
@@ -59,7 +59,7 @@ describe('the search overlay', () => {
 
     // Narrowed to documents, the link document is still among them.
     await dialog.getByRole('radio', { name: 'Documents' }).click();
-    await vi.waitFor(() => expect(asked.at(-1)).toEqual({ text: 'heron', types: ['document'] }));
+    await vi.waitFor(() => expect(asked.at(-1)).toEqual({ text: 'heron', bodies: ['document'] }));
     await expect.element(dialog.getByRole('option').filter({ hasText: LINK.title })).toBeVisible();
   });
 });

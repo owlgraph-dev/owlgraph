@@ -17,7 +17,7 @@ import { groupClass } from '../catalog';
 import type { BlockWrapper } from '../scaffold/blockWrapper';
 import type { EmbedSource } from '../embeds';
 import { COLLECTION_BLOCK, collectionConfig, type CollectionBlockConfig, type CollectionBlockData } from './model';
-import type { NodeType } from '#lib/features/nodes/index.ts';
+import type { BodyKind } from '#lib/features/nodes/index.ts';
 
 type CapabilityAttrs = { blockId?: string | null; spacing?: SpacingData | null; surface?: SurfaceData | null; typography?: TypographyData | null; placement?: PlacementData | null };
 
@@ -43,7 +43,8 @@ export function collectionBoxOverrides(attrs: Readonly<Record<string, unknown>> 
 export interface CollectionBlockTexts {
   name: string;
   kind: string;
-  types: Record<NodeType, string>;
+  kinds: Record<BodyKind, string>;
+  none: string;
   /** A mirrored member's kind: "{type} · {source}". */
   memberKind: string;
   countOne: string;
@@ -60,7 +61,8 @@ export function collectionBlockTexts(forEditor: boolean): CollectionBlockTexts {
   return {
     name: m.collection_column_name(),
     kind: m.collection_column_kind(),
-    types: { page: m.node_type_page(), document: m.node_type_document(), collection: m.node_type_collection() },
+    kinds: { page: m.node_type_page(), document: m.node_type_document(), collection: m.node_type_collection() },
+    none: m.node_type_none(),
     memberKind: m.collection_member_kind({ type: '{type}', source: '{source}' }),
     countOne: m.collection_members_count_one({ count: '{count}' }),
     countOther: m.collection_members_count_other({ count: '{count}' }),

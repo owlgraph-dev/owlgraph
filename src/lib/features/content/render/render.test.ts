@@ -80,10 +80,11 @@ describe('renderDoc', () => {
     expect(card('')).not.toContain('other-ns/secret');
   });
 
-  it('a quick link without a label shows the slug stored with it when its page is in the slug map', () => {
-    const html = renderDoc(doc([{ type: 'quickLink', attrs: { refType: 'page', targetPageId: 'p1', targetSlug: 'my-page', label: '' } }]), { p1: 'my-page' });
+  it('a quick link without a label shows a neutral word, never a slug an older editor stored with it', () => {
+    const html = renderDoc(doc([{ type: 'quickLink', attrs: { refType: 'page', targetPageId: 'p1', targetSlug: 'stored-slug', label: '' } }]), { p1: 'my-page' });
     expect(html).toContain('href="/my-page"');
-    expect(html).toContain('>my-page<');
+    expect(html).toContain('>link<');
+    expect(html).not.toContain('stored-slug');
   });
 
   it('resolves a custom font family on a heading via opts.typographyRegistry', () => {

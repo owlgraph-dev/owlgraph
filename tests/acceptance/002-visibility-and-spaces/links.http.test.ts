@@ -7,7 +7,9 @@ import { call, createPage, startApp, type CallOptions, type ServedApp } from '#t
 
 // 002.20: what a link on a page shows a reader who may not read its target.
 // One public page links, inline and by quick link, to a page anyone reads, to
-// a page and a document only some may read, and to a page that is gone.
+// a page and a document only some may read, and to a page that is gone. A
+// link names its target by id alone, so neither the page nor its editor holds
+// the address of a target its reader may not read.
 
 const app = await startApp();
 const seed = inject('seed');
@@ -17,7 +19,6 @@ describe.skipIf(app.skipped)('a link on a page, as each reader is sent it', () =
   afterAll(() => served.close());
 
   const GONE = '00000000-0000-4000-8000-00000000dead';
-  const GONE_SLUG = 'a-page-long-gone';
   const VISITOR: CallOptions = {};
   const NOT_SHARED: CallOptions = { as: 'editorC' };
 
@@ -28,9 +29,9 @@ describe.skipIf(app.skipped)('a link on a page, as each reader is sent it', () =
 
   beforeAll(async () => {
     hidden = await createPage(served, 'admin', { title: 'Ledger of the vault', visibility: 'restricted' });
-    const pageLink = (text: string, targetPageId: string, targetSlug: string) => ({ type: 'text', text, marks: [{ type: 'pageLink', attrs: { targetPageId, targetSlug } }] });
+    const pageLink = (text: string, targetPageId: string) => ({ type: 'text', text, marks: [{ type: 'pageLink', attrs: { targetPageId } }] });
     const docLink = (text: string, targetDocId: string) => ({ type: 'text', text, marks: [{ type: 'docLink', attrs: { targetDocId } }] });
-    const card = (blockId: string, label: string, targetPageId: string, targetSlug: string) => ({ type: 'quickLink', attrs: { blockId, refType: 'page', targetPageId, targetSlug, label } });
+    const card = (blockId: string, label: string, targetPageId: string) => ({ type: 'quickLink', attrs: { blockId, refType: 'page', targetPageId, label } });
     const between = { type: 'text', text: ' · ' };
     const doc = {
       type: 'doc',
@@ -39,19 +40,19 @@ describe.skipIf(app.skipped)('a link on a page, as each reader is sent it', () =
           type: 'paragraph',
           attrs: { blockId: 'inline' },
           content: [
-            pageLink('inline to the open page', seed.publicId, seed.publicSlug),
+            pageLink('inline to the open page', seed.publicId),
             between,
-            pageLink('inline to the hidden page', hidden.id, hidden.slug),
+            pageLink('inline to the hidden page', hidden.id),
             between,
             docLink('inline to the hidden document', seed.restrictedDocId),
             between,
-            pageLink('inline to a page gone', GONE, GONE_SLUG),
+            pageLink('inline to a page gone', GONE),
           ],
         },
-        card('card-hidden', 'card to the hidden page', hidden.id, hidden.slug),
-        card('card-gone', 'card to a page gone', GONE, GONE_SLUG),
-        // No label of its own: the slug it was placed with stands in for one.
-        card('card-unlabelled', '', hidden.id, hidden.slug),
+        card('card-hidden', 'card to the hidden page', hidden.id),
+        card('card-gone', 'card to a page gone', GONE),
+        // No label of its own: a neutral word stands in for one.
+        card('card-unlabelled', '', hidden.id),
       ],
     };
     // A new page inherits the default space, which the suite's seed makes public.
@@ -79,8 +80,14 @@ describe.skipIf(app.skipped)('a link on a page, as each reader is sent it', () =
       expect(hrefOf(html, 'card to the hidden page'), who).toBe(hrefOf(html, 'card to a page gone'));
       expect(hrefOf(html, 'card to a page gone'), who).toBe(gone);
 
-      for (const slug of [hidden.slug, seed.restrictedDocSlug, GONE_SLUG]) expect(html, `${slug}, sent to ${who}`).not.toContain(slug);
+      for (const slug of [hidden.slug, seed.restrictedDocSlug]) expect(html, `${slug}, sent to ${who}`).not.toContain(slug);
     }
+
+    // Nor does the page's editor, for an editor who may change the page and not read its targets.
+    const editor = await call(served, `${address}/edit`, NOT_SHARED);
+    expect(editor.status).toBe(200);
+    const editing = await editor.text();
+    for (const slug of [hidden.slug, seed.restrictedDocSlug]) expect(editing, `${slug}, in the editor`).not.toContain(slug);
 
     // Whoever may read the targets is led to them.
     const html = await sent({ as: 'admin' });

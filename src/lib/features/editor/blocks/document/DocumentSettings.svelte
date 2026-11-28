@@ -93,10 +93,10 @@
   onOpenChange={setPicking}
   title={m.editor_embed_pick_document()}
   placeholder={m.editor_embed_pick_document_placeholder()}
-  types={['document']}
+  bodies={['document']}
   mark={(node: NodeSearchResult) => embedMark('document', node, actions, config.nodeId)}
   rowAction={(node: NodeSearchResult) => embedRowAction('document', node, actions)}
-  create={space ? { types: ['document'], space } : undefined}
+  create={space ? { bodies: ['document'], space } : undefined}
   onPick={(node: NodeSearchResult) => pickEmbed('document', node, target, actions)}
 />
 

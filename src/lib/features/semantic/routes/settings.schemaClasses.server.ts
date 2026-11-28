@@ -31,8 +31,7 @@ export const actions = {
         description: localizedTextFromForm(f, 'description', { required: false, what: 'description' }),
         propertyGroup: String(f.get('propertyGroup') ?? ''),
         overviewNodeId: String(f.get('overviewNodeId') ?? ''),
-        // Fixes which nodes the class can be assigned to. Required on create;
-        // a core class ignores it.
+        // Another class, or empty for the top.
         parentId: String(f.get('parentId') ?? ''),
       });
     } catch (e) {

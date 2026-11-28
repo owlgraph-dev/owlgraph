@@ -27,7 +27,7 @@ beforeEach(() => {
   mock.requests.length = 0;
 });
 
-const collection: PluginNode = { id: COLLECTION, type: 'collection', title: 'Viele', href: '/viele', ref: { path: '', name: 'Viele', status: 'ok', count: 61 }, file: null, content: null };
+const collection: PluginNode = { id: COLLECTION, body: 'collection', title: 'Viele', href: '/viele', ref: { path: '', name: 'Viele', status: 'ok', count: 61 }, file: null, content: null };
 
 function host(readable = true) {
   return fakeHost({

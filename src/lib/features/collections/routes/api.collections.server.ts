@@ -22,7 +22,7 @@ export const POST: RequestHandler = async ({ request, locals }) => {
   try {
     const { id, slug } = await createCollection({ title, createdBy: locals.user!.id, user: locals.user, spaceId });
     const created = await getCollection(id);
-    logEvent(locals.log, 'node.created', { nodeId: id, nodeType: 'collection', spaceId: created?.space_id ?? null, actorId: locals.user?.id ?? null });
+    logEvent(locals.log, 'node.created', { nodeId: id, body: 'collection', spaceId: created?.space_id ?? null, actorId: locals.user?.id ?? null });
     return Response.json({ id, slug, spaceSlug: created?.space_slug ?? null }, { status: 201 });
   } catch (e) {
     if (isCodedError(e, 'space_membership_required')) {

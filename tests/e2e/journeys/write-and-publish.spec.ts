@@ -119,7 +119,7 @@ test.describe('writing and publishing a page', () => {
         await expect(editor.locator('.ProseMirror[contenteditable="true"]')).toBeVisible();
         await expect(editor.getByRole('button', { name: 'Untitled', exact: true })).toBeVisible();
         slug =new URL(editor.url()).pathname.replace(/^\//, '').replace(/\/edit$/, '');
-        [{ id: pageId }] = await db<{ id: string }[]>`select id from nodes where slug = ${slug} and type = 'page'`;
+        [{ id: pageId }] = await db<{ id: string }[]>`select id from nodes where slug = ${slug} and body = 'page'`;
       });
 
       await test.step('they write its text: a heading in a paragraph style, a run in a named style', async () => {

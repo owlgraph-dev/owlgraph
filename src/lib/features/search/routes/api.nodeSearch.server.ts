@@ -17,20 +17,20 @@ import { apiError } from '#lib/platform/apiErrors.ts';
 // "The node picker").
 export const GET: RequestHandler = async ({ url, locals }) => {
   const typed = parseNodeSearchParams(url.searchParams);
-  if (!typed) return apiError('invalid_request', { field: 'types' });
+  if (!typed) return apiError('invalid_request', { field: 'bodies' });
   const { hits, more, exact } =
     typed.recent && !typed.q
       ? { hits: await recentNodesForUser(locals.user, typed), more: false, exact: [] }
       : await searchNodesForUser(locals.user, typed.q, typed);
   const [documents, collections] = await Promise.all([
-    documentPlugins(hits.filter((h) => h.type === 'document').map((h) => h.id)),
-    collectionPlugins(hits.filter((h) => h.type === 'collection').map((h) => h.id)),
+    documentPlugins(hits.filter((h) => h.body === 'document').map((h) => h.id)),
+    collectionPlugins(hits.filter((h) => h.body === 'collection').map((h) => h.id)),
   ]);
   return Response.json({
     results: hits.map((h) => {
       const plugin = documents.get(h.id) ?? collections.get(h.id) ?? null;
       return {
-        type: h.type,
+        body: h.body,
         id: h.id,
         title: h.title,
         slug: h.slug,

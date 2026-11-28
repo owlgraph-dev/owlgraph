@@ -26,7 +26,7 @@ export const resolveFileBlocks: PluginBlockDataResolver = async (blocks, host) =
       continue;
     }
     const doc = await host.nodes.read(documentId);
-    const view = doc && doc.type === 'document' ? await documentView(host, doc) : null;
+    const view = doc && doc.body === 'document' ? await documentView(host, doc) : null;
     const access = view ? await ownAccess(host, view) : null;
     out[block.blockId] = { view: view && access ? { ...view, ...access } : view };
   }

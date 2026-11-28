@@ -13,7 +13,7 @@ import type { SessionUser } from '../lib/features/auth/server';
 import { getPage, userCanReadPage, userCanWritePage, type PageRow } from '../lib/features/pages/server';
 import { getDocument, userCanReadDocument, type DocumentRow } from '../lib/features/documents/server';
 import { logEvent, logger, newId, type Logger } from '../lib/platform/logger.server';
-import type { NodeType } from '#lib/features/nodes/index.ts';
+import type { BodyKind } from '#lib/features/nodes/index.ts';
 
 export interface ToolResult {
   content: { type: 'text'; text: string }[];
@@ -104,7 +104,7 @@ export function createToolRegistry(server: McpServer, user: SessionUser, log: Lo
     };
   };
 
-  const deny = (reason: string, resourceType: NodeType | 'tool', action: string, resourceId?: string, message?: string) => {
+  const deny = (reason: string, resourceType: BodyKind | 'tool', action: string, resourceId?: string, message?: string) => {
     logEvent(log, 'authz.denied', { action, resourceType, resourceId, via: 'mcp' });
     return { denied: reason, result: errText(message ?? reason) };
   };

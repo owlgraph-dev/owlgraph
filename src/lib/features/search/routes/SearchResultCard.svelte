@@ -10,6 +10,7 @@
   import { Badge, Card, Chip } from '#lib/design-system/index.ts';
   import { parseSnippet, type DocumentKind, type SearchResultCard } from '#lib/features/search/index.ts';
   import { formatDate } from '#lib/platform/i18n/format.ts';
+  import { bodyLabel } from '#lib/features/nodes/index.ts';
 
   let {
     result,
@@ -33,14 +34,14 @@
 
 <Card as="li" class="sr-card" data-testid="search-result">
   <h2 class="sr-title"><a href={result.url} lang={result.locale}>{result.title}</a></h2>
-  {#if result.documentKind || result.classNames.length > 0}
-    <div class="sr-badges">
-      {#if result.documentKind}
-        <Badge tone="info">{KIND_LABEL[result.documentKind]()}{#if result.linkHost}&nbsp;· {result.linkHost}{/if}</Badge>
-      {/if}
-      {#each result.classNames as name (name)}<Badge>{name}</Badge>{/each}
-    </div>
-  {/if}
+  <div class="sr-badges">
+    {#if result.documentKind}
+      <Badge tone="info">{KIND_LABEL[result.documentKind]()}{#if result.linkHost}&nbsp;· {result.linkHost}{/if}</Badge>
+    {/if}
+    {#each result.classNames as name (name)}<Badge>{name}</Badge>{/each}
+    <!-- What it is, when nothing above says: its kind of body. -->
+    {#if !result.documentKind && result.classNames.length === 0}<Badge>{bodyLabel(result.body)}</Badge>{/if}
+  </div>
   {#if result.excerpt}
     <p class="sr-excerpt" class:sr-excerpt-clamped={clamp} lang={result.locale}>{#each parts as part, i (i)}{#if part.hl}<mark>{part.text}</mark>{:else}{part.text}{/if}{/each}</p>
   {/if}

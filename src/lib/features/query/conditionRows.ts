@@ -32,7 +32,7 @@ export type EdgeRow = {
   propValue: string;
   propValuesText: string;
 };
-// classMatch: CLASS_ID only; absent means IS_A.
+// classMatch: a CLASS_ID comparison only; absent means IS_A.
 export type IntrinsicRow = { kind: 'intrinsic'; id: string; field: WireIntrinsicField; operator: WirePropertyOperator; value: string; valuesText: string; classMatch?: WireClassMatch };
 // Tags are a list (chips), not comma text: a tag may itself contain a comma.
 export type TagRow = { kind: 'tag'; id: string; operator: WireTagOperator; values: string[] };
@@ -136,8 +136,8 @@ function intrinsicConditionFromRow(row: IntrinsicRow): WireIntrinsicCondition {
   const cond: WireIntrinsicCondition = { field: row.field, operator: row.operator };
   if (row.operator === 'IN') cond.values = row.valuesText.split(',').map((v) => v.trim()).filter(Boolean);
   else if (intrinsicNeedsValue(row.operator)) cond.value = row.value;
-  // Only EXACT is stored, so an IS_A row round-trips unchanged.
-  if (row.field === 'CLASS_ID' && row.classMatch === 'EXACT') cond.classMatch = 'EXACT';
+  // Only EXACT is stored, so an IS_A row round-trips unchanged; "has a class" takes none.
+  if (row.field === 'CLASS_ID' && row.classMatch === 'EXACT' && intrinsicNeedsValue(row.operator)) cond.classMatch = 'EXACT';
   return cond;
 }
 
