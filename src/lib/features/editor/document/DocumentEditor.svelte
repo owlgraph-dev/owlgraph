@@ -178,6 +178,7 @@
   {locale}
   {onSetLocale}
   fields={offered}
+  inferredClasses={nodeFields?.inferredClasses ?? []}
   showClassSlots={false}
 />
 

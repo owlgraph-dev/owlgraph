@@ -30,7 +30,7 @@ export function registerQueryTools({ user, tool }: ToolRegistry): void {
         inference: z
           .boolean()
           .optional()
-          .describe('True (the default): a step by a relationship type walks the types below it too, a step by an inverse name walks its type backwards, a condition on a property or class finds those below it, and each result lists the classes it is of by subclass after those it states, marked inferred with `inferredFrom`. False: what is stated alone.'),
+          .describe('True (the default): a step by a relationship type walks the types below it too, a step by an inverse name walks its type backwards, a condition on a property or class finds those below it, a class condition counts the classes a node has by a domain or a range, and each result lists the classes it is of by inference after those it states, marked inferred with `inferredFrom`. False: what is stated alone.'),
       },
     },
     'page:read',

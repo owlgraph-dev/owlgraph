@@ -8,7 +8,7 @@
 // its place in the order. A shape is offered and reported, and never refuses
 // a save. Plain TypeScript, for the browser and the server alike.
 import type { BodyKind } from '#lib/features/nodes/index.ts';
-import type { NodeClassOption } from './nodeClass';
+import type { LabelledGround, NodeClassOption } from './nodeClass';
 
 /** Whose shape: a class's, or a kind of body's. */
 export type ShapeTarget = { classId: string } | { body: BodyKind };
@@ -52,8 +52,8 @@ export interface NodeField {
 /** A node's classes, in the order of their names, and the fields its shapes offer, in order. */
 export interface NodeFields {
   classes: (NodeClassOption & { overviewPath: string | null })[];
-  /** The classes it is of by inference: ancestors of those it states, each with the stated classes it follows from, by name. */
-  inferredClasses: (NodeClassOption & { overviewPath: string | null; from: { id: string; label: string }[] })[];
+  /** The classes it is of by inference — from a domain or a range, or above a class it has — each with what it follows from, by name. */
+  inferredClasses: (NodeClassOption & { overviewPath: string | null; from: LabelledGround[]; fromText: string })[];
   fields: NodeField[];
 }
 

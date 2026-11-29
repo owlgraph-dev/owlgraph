@@ -1,7 +1,7 @@
 ---
-status: in-progress
+status: implemented
 issue:
-adrs: ['0001', '0002', '0020', '0021', '0024', '0026', '0027', '0028']
+adrs: ['0001', '0002', '0020', '0021', '0024', '0026', '0027', '0028', '0031']
 updated: 2026-11-29
 ---
 
@@ -204,6 +204,13 @@ What an instance carries over:
 37. The `page` datatype is gone. A property that was defined with it is a
     text property afterwards and keeps every value.
 
+What a reader waits for:
+
+38. A query whose conditions use inference — a class with its subclasses, a
+    term with those below it, an inverse name, a domain or a range — answers
+    any viewer in under a second, with its count, on a graph of 20,000
+    nodes.
+
 ## Affected components
 
 - [Semantic layer](../architecture/semantic-layer.md): the whole page.
@@ -261,6 +268,14 @@ What an instance carries over:
 - **Inference stays a bounded rewrite of the query.** What a query grows by
   depends on the size of the schema, never on the number of nodes, and the
   bounds a traversal has today still hold.
+- **Reads stay fast, because nothing inferred is stored to fall back on.**
+  Every surface — a list, the search, the graph, a node's page, an agent —
+  runs on queries, and inference is drawn in each of them when it runs.
+  Criterion 38 holds such a query to a budget on a graph of a reference
+  size, so a query that grows slow shows before an instance meets it.
+- [0031. The app's database connections run without JIT compilation](../adr/0031-the-apps-database-connections-run-without-jit.md):
+  a query's time follows the work it does, not its estimated cost
+  (criterion 38).
 - **Names stay fit for an IRI**: a prefix and a name keep to letters,
   digits, hyphens and underscores.
 - **The same in the editor and for the reader.** A node's classes, its
@@ -279,20 +294,12 @@ None blocks the work.
 - 006.2: a stored name that keeps a vocabulary is the name of a value on a
   node or on an edge. A name in a stored filter or template does not hold
   one: such a name keeps working without its vocabulary.
-- 006.9: a query block's rendered results — a card's class label, a
-  template's `class` mapping — name the classes a node states alone. Its
-  header, the API and the agents' tools give its inferred classes too, each
-  marked with what it follows from. No class is inferred from a domain or a
-  range (006.21).
-- 006.14 is proven for the classes a node states and those it is of by
-  subclass. No class is inferred from a domain or a range (006.21), so none
-  offers fields that way.
-- 006.21: a domain or a range declared as an inference is recorded and
-  shown, and orders the pickers as a suggestion does; no class is inferred
-  from it yet.
-- 006.22 is proven for inference by subclass, a term's parent and an inverse
-  name. A query block's rendered results say nothing of an inferred class,
-  naming the stated ones alone (006.9).
+- 006.9: a label that is rendered — a query block's class label and its
+  template's `class` mapping, a search card, the graph's colours — names the
+  classes a node states and those it has by a domain or a range, without
+  marking them, and leaves out a class it is of only by being above another.
+  Its header, the editor, the API and the agents' tools give every class it
+  has, an inferred one marked with what it follows from.
 - 006.24 is proven for property values and relationships. No body states a
   class, so every class statement is direct and rests on no node but the one
   it is about. Search matches a document or a collection by its values as

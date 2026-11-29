@@ -31,6 +31,7 @@
     locale,
     onSetLocale,
     fields = [],
+    inferredClasses = [],
     showClassSlots = true,
     open = $bindable(false),
   }: {
@@ -49,6 +50,8 @@
     onSetLocale?: (locale: string) => Promise<{ ok: boolean; error?: string }>;
     // The fields the node's shapes offer, in order.
     fields?: NodeField[];
+    // The classes it has by inference, shown under the class selector.
+    inferredClasses?: { label: string; fromText: string }[];
     // Off in the document editor, whose canvas shows the fields already.
     showClassSlots?: boolean;
     open?: boolean;
@@ -116,7 +119,7 @@
 
 <Dialog {open} onOpenChange={(o) => (open = o)} size="md" title={m.editor_properties_dialog_title()}>
   {#if onSetNodeClasses}
-    <NodeClassField {nodeClassIds} {nodeClasses} {onSetNodeClasses} />
+    <NodeClassField {nodeClassIds} {nodeClasses} inferred={inferredClasses} {onSetNodeClasses} />
   {/if}
   {#if onSetLocale && locale}
     <NodeLocaleField {locale} {onSetLocale} />

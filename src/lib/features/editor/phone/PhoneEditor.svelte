@@ -146,6 +146,7 @@
       {propSuggestions}
       {vocabularies}
       fields={nodeFields?.fields ?? []}
+      inferredClasses={nodeFields?.inferredClasses ?? []}
       visibility={meta.visibility}
       {spaceAccessLevel}
       {spaceMembers}

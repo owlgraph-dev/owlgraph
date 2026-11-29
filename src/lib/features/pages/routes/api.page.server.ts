@@ -9,7 +9,7 @@ import { writablePage } from '#lib/features/nodes/routes/writable.server.ts';
 import { saveDoc, renamePage, setPageVisibility, setPageSpace, setPageContentScheme, deletePage } from '#lib/features/pages/server.ts';
 import { getHomePageId } from '#lib/features/site/server.ts';
 import { setNodeTags } from '#lib/features/semantic/server.ts';
-import { setManualProperties } from '#lib/features/semantic/server.ts';
+import { getInferredClassIds, setManualProperties } from '#lib/features/semantic/server.ts';
 import { setNodeClasses } from '#lib/features/semantic/server.ts';
 import { setNodeLocale, setNodeShares } from '#lib/features/nodes/server.ts';
 import { getLock } from '#lib/features/pages/server.ts';
@@ -34,7 +34,8 @@ export const PUT: RequestHandler<Params> = async ({ params, request, locals }) =
   try {
     const saved = await saveDoc(params.id, doc, { lockToken, authorId: locals.user?.id ?? null, acknowledgeDropped });
     if (!saved) return apiError('not_found', { kind: 'page' });
-    return Response.json({ ok: true, updated_at: saved.updated_at });
+    // A link in the content may give the page a class by a domain: the editor reloads its fields when that changes.
+    return Response.json({ ok: true, updated_at: saved.updated_at, inferredClassIds: await getInferredClassIds(params.id, locals.user) });
   } catch (e) {
     const err = e as Error & { code?: string };
     if (err.code === 'lock_lost') {
@@ -72,6 +73,8 @@ export const PATCH: RequestHandler<Params> = async ({ params, request, locals })
     }
     if (Array.isArray(body.properties)) {
       out.properties = await setManualProperties(params.id, body.properties);
+    // What the node is of by inference may follow from a value: the editor reloads its fields when that changes.
+      out.inferredClassIds = await getInferredClassIds(params.id, locals.user);
     }
     // Echoes what was stored: 'public' is stored as inherit (setNodeVisibility).
     if (body.visibility === null || typeof body.visibility === 'string') {

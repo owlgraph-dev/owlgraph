@@ -114,10 +114,11 @@ each relation a column of the term
   class of the node the relationship ends at. Each is declared as a
   **suggestion**, the default, or as an **inference**. A suggestion decides
   what a picker offers first and nothing else: no statement is refused for
-  it, and nothing follows from it. Declared as an inference, a domain or a
-  range is marked so in the schema and orders the pickers as a suggestion
-  does; no query infers a class from it. A class that a term names as its
-  domain or range is not deleted.
+  it, and nothing follows from it. Declared as an inference, it gives a
+  class: whatever has the property, or starts the relationship, is of the
+  domain's class, and whatever the relationship ends at is of the range's
+  ([Inference](#inference)); it orders the pickers too. A class that a term
+  names as its domain or range is not deleted.
 
 **What a picker offers first.** The editor's property pickers — the
 properties dialog and the toolbar's — offer first the properties whose
@@ -193,8 +194,9 @@ Giving a class and taking one away never deletes a property value or a
 relationship: a class only decides which fields are offered. Everything that
 reads a node's classes reads a set — the node header, a query's conditions
 and results, the API, the agents' tools — and copes with an empty one. The
-set is the classes it states and, after them, those it is of by subclass,
-marked inferred ([Inference](#inference)). Where
+set is the classes it states and, after them, those it is of by inference —
+by a domain or a range, or as a class above one it has — marked inferred
+([Inference](#inference)). Where
 a node with no class is named by what it is — its header, a search card, a
 document's page — its kind of body stands in ("Page"), and a node without a
 body is a "Node".
@@ -286,8 +288,9 @@ viewer by the read route:
 - where it sits — its space, then its title — and its title, in the
   node's language;
 - what it is, where its source is and who may read it: its classes — those
-  it states, then those it is of by subclass, each in a neutral badge titled
-  with the stated classes it follows from — each a link to the class's
+  it states, then those it is of by inference, each in a neutral badge
+  titled with what it follows from ("Inferred from its property Born") —
+  each a link to the class's
   overview page when it has one, the integration that mirrors
   its source with how it can be read ("Nextcloud · Share") — the integration
   says so ([plugins.md](plugins.md#node-views)) — and its effective
@@ -327,7 +330,10 @@ another class sits below.
 ### Giving a node its classes
 
 The editor's class picker — a multi-select — offers every class, any number
-of them, and reads "No class" when none is chosen. Assignment is an ordinary
+of them, and reads "No class" when none is chosen. Below it, read-only, are
+the classes the node has by inference, each with what it follows from; a
+save after which they differ — a value, or a link in a page's content —
+loads the fields again. Assignment is an ordinary
 content write (`page:write` and the node check), transported as `classIds`
 in the node's `PATCH` body, every class the node is to have; an empty list
 leaves it none. Admins define classes (vocabulary and key, label,
@@ -364,7 +370,8 @@ named it.
 **What a node is offered.** A node is offered the fields of every class it
 has, of each of their ancestors and of its kind of body: each class it
 states, in the order of their names, its own shape before its ancestors',
-nearest first, and then its kind of body's. A field several shapes name is
+nearest first; then each class it has by a domain or a range, the same way;
+and then its kind of body's. A field several shapes name is
 offered once, where it is first met, with the strictest of them — required
 if one requires it, the lowest maximum. An invoice under report shows the
 invoice fields and the report's; a document shows the document fields
@@ -414,10 +421,11 @@ The class is an **intrinsic query condition** (`classId`, next to
 `body`/`spaceId`/`createdBy` — see
 [dynamic-rendering.md](dynamic-rendering.md)), available wherever a node
 filter is: the query builder's field conditions, the GraphQL `nodes` and
-`traverse` queries, and the MCP tools. It filters on the classes a node
-**states** (`node_class_statements`) only — never on whether a node happens
-to carry a class's properties; that is the whole point of explicit typing —
-and matches a node when **one of its classes** does.
+`traverse` queries, and the MCP tools. It matches a node when **one of its
+classes** does: those it states (`node_class_statements`) and, unless the
+query asks for what is stated alone, those it has by a domain or a range
+that infers ([Inference](#inference)). Carrying a shape's properties gives no
+class; a property gives one only where its domain is declared to infer.
 The builder shows class names (the picker lists every class as an indented
 tree, since classes are global vocabulary); the stored value is the class
 id, so a filter in a query block survives a class being renamed. The
@@ -425,11 +433,14 @@ id, so a filter in a query block survives a class being renamed. The
 to ids for API clients and expose each class's `parentId`. In the other
 direction, every query result in the API and the agents' tools carries its
 node's `classes` — each with its id, slug and name, those it states in the
-order of their names, then those it is of by subclass, marked inferred — and
-a query template can bind the classes it states through the `class` mapping
-source, their names joined by a comma, empty for a node with none (see
-[dynamic-rendering.md](dynamic-rendering.md#authoring-the-query-builder)).
-A query block's rendered results name the stated classes alone.
+order of their names, then those it is of by inference, marked inferred with
+what each follows from. A label that is rendered — a query block's class
+label and its template's `class` mapping source, their names joined by a
+comma and empty for a node with none (see
+[dynamic-rendering.md](dynamic-rendering.md#authoring-the-query-builder)), a
+search card, the graph's colours — names the classes a node states and those
+it has by a domain or a range, unmarked, and leaves out a class it is of only
+by being above another.
 
 The class condition is **polymorphic by default** (RDFS subclass
 entailment): "is a X" matches X and every class below it. The opt-out is the
@@ -514,21 +525,22 @@ mechanism, not a primitive of its own.
 ## Inference
 
 What a node is and holds is more than what is stated of it: owlgraph infers
-by **subclass**, by a **term's parent** and by an **inverse name**
+by **subclass**, by a **term's parent**, by an **inverse name** and by a
+**domain or range** declared to infer
 ([decision 0021](../adr/0021-the-semantic-layer-follows-rdfs-and-owl-and-a-class-has-a-shape.md)).
 Inference happens when a query runs
 (`src/lib/features/semantic/inference.server.ts`): each expansion is a
 recursive rewrite of the query over the schema's small tables, and nothing
 inferred is stored. A change to the schema — a class's or a term's parent,
-an inverse name — changes what follows at the next read, with no node
-touched, and removing a statement removes at once whatever followed from it
-alone.
+an inverse name, a domain, a range — changes what follows at the next read,
+with no node touched, and removing a statement removes at once whatever
+followed from it alone.
 
 - **By subclass.** A node of a class is also of each of the class's
   ancestors. A class condition finds the nodes of its subclasses
   ([Querying by class](#querying-by-class)), and a node's classes are those
-  it states and, after them, those it is of by subclass, each marked
-  inferred with the stated classes it follows from.
+  it states and, after them, those it is of by inference, each marked
+  inferred with what it follows from: here, the class below it.
 - **By a term's parent.** A value stated with a property counts as a value
   of each of the property's ancestors, and a relationship stated with a type
   as one of each of the type's ancestors: a condition on `date` finds a
@@ -537,12 +549,17 @@ alone.
   name is the type's edge read from its other end: from the book,
   `authored-by` finds the writer from whom `authored` finds the book. The
   types below that type read backwards under it too.
-
-Domains and ranges are no part of it: no query infers a class from one.
+- **By a domain or a range.** A node that has a value of a property whose
+  domain infers a class — or of a property below it — is of that class; so
+  is a node that starts a relationship whose type's domain infers one, or
+  ends one whose type's range does, a type below it included. A property on
+  an edge gives no class, and neither does a suggestion. The class's
+  ancestors follow by subclass, and its grounds name the property, or the
+  relationship type with the end the node is at.
 
 **It counts wherever a statement does** — in a condition, a traversal step,
 a count, a node's classes and relationships, and a shape: a node is offered
-the fields of the classes it is of by subclass, and a value of a property
+the fields of the classes it is of by inference, and a value of a property
 below a field's property fills that field. Every answer says which is
 which: in the API and the agents' tools a node's classes carry `inferred`
 and `inferredFrom`, and its relationships `inferred`, with each statement
@@ -550,19 +567,32 @@ saying the type it was made with (`statedAs`) and whether it is read
 backwards. On a node's page an inferred class is a neutral badge and an
 inferred relationship is marked "inferred".
 
+**What a query costs.** A condition on a class asks whether a node is among
+one set of the class's nodes — those that state it and those that have it by
+a domain or a range — built once from the matching statements, never a check
+per node; a part whose terms infer nothing is skipped, and each walk over
+the terms runs once per query. The app's connections run without JIT
+compilation ([decision 0031](../adr/0031-the-apps-database-connections-run-without-jit.md)), and spec 006
+holds a query with inference to a budget
+([criterion 38](../features/006-semantic-layer.md#acceptance-criteria)).
+
 **Stated alone.** The GraphQL `nodes` and `traverse` queries and the MCP
 `traverse` and `get_relationships` tools take `inference: false` (default
 `true`): a condition or a step then finds what is stated with the very term
-it names, a class condition only the nodes that state the class, a node's
-classes are those it states, and an inverse name finds nothing — reading an
-edge backwards is itself an inference. A name is checked all the same: one
+it names, a class condition only the nodes that state the class itself, a
+node's classes are those it states, and an inverse name finds nothing —
+reading an edge backwards is itself an inference. A name is checked all the same: one
 that names no term is refused either way.
 
 **For the viewer.** Inference reads only what the viewer may read. A
 relationship inferred from a stated one rests on the nodes that statement
-rests on ([authorization.md](authorization.md#what-a-statement-rests-on)),
-and a class inferred by subclass on the node's own classes, which whoever
-may read the node may read.
+rests on ([authorization.md](authorization.md#what-a-statement-rests-on)); a
+class from a domain or a range rests on the value or the relationship it
+follows from — the node at the relationship's other end and the body that
+stated it — and a class above another on what that one rests on. A node that
+is of a class only by the range of a relationship from a node the viewer may
+not read is not of that class for them in any answer: not shown, not
+matched, not counted, its fields not offered.
 
 ## Labels
 

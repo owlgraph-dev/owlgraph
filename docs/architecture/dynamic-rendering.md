@@ -243,8 +243,9 @@ and only they take `EXISTS` / `NOT_EXISTS`, which take no value: `body` (a
 node without a body), `classId` (a node with no class) and `externalUrl`
 (null on a page and on an uploaded document — "is a link document" — which
 also takes `EQ`, `NEQ`, `CONTAINS` and `STARTS_WITH`); `NEQ` counts a node
-without one as different. The class condition selects nodes by the classes
-they state (any number, or none), matching when one of them matches,
+without one as different. The class condition selects nodes by their
+classes (any number, or none) — those they state and those they have by a
+domain or a range, for the viewer — matching when one of them matches,
 polymorphically by default — a class and its subclasses — with
 `classMatch: EXACT` as the opt-out; a node's classes are a set, so no list is
 sorted by `classId`. The
@@ -255,8 +256,8 @@ edge condition the relationships of the types below its type; an edge
 condition may name a type's inverse name instead, which reads the type's
 edges from their other end. The `nodes` and `traverse` queries take
 `inference: false` for what is stated alone: then each condition finds the
-very term it names, a class condition is exact, and an inverse name matches
-nothing ([semantic-layer.md](semantic-layer.md#inference)). The tag condition
+very term it names, a class condition counts the stated classes alone,
+exactly, and an inverse name matches nothing ([semantic-layer.md](semantic-layer.md#inference)). The tag condition
 is a set predicate over a node's tags (many per node, uncontrolled
 vocabulary): `HAS` one tag (`value`), or `HAS_ANY` / `HAS_ALL` / `HAS_NONE`
 of a list (`values`); tags are matched case-insensitively, the same way the

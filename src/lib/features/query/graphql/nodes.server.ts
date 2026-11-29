@@ -101,7 +101,7 @@ export async function getNodes(user: SessionUser | null, args: NodesArgs): Promi
   const offset = clampOffset(args.offset);
   const rows = await findPagesByFilter(user, args.filter, datatypes, { first, offset, orderBy: args.orderBy, inference });
   const hits = rows.map(toContentNodeHit);
-  return inference ? withInferredClasses(hits) : hits;
+  return inference ? withInferredClasses(hits, user) : hits;
 }
 
 export interface ListNodesArgs {

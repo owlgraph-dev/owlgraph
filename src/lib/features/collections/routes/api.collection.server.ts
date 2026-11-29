@@ -7,7 +7,7 @@ import { logEvent } from '#lib/platform/logger.server.ts';
 import { apiForbidden } from '#lib/features/auth/routes/requireAction.server.ts';
 import { writableCollection } from '#lib/features/nodes/routes/writable.server.ts';
 import { collectionEmbed, renameCollection, refreshCollectionSearchMeta } from '#lib/features/collections/server.ts';
-import { setNodeTags, setManualProperties, setNodeClasses } from '#lib/features/semantic/server.ts';
+import { getInferredClassIds, setNodeTags, setManualProperties, setNodeClasses } from '#lib/features/semantic/server.ts';
 import { deleteNode, setNodeLocale, setNodeShares, setNodeSpace, setNodeVisibility } from '#lib/features/nodes/server.ts';
 import { isUuid, type Visibility } from '#lib/features/nodes/index.ts';
 import type { RequestHandler } from '@sveltejs/kit';
@@ -46,7 +46,11 @@ export const PATCH: RequestHandler<Params> = async ({ params, request, locals })
       out.slug = renamed.slug;
     }
     if (Array.isArray(body.tags)) out.tags = await setNodeTags(params.id, body.tags);
-    if (Array.isArray(body.properties)) out.properties = await setManualProperties(params.id, body.properties);
+    if (Array.isArray(body.properties)) {
+      out.properties = await setManualProperties(params.id, body.properties);
+    // What the node is of by inference may follow from a value: the editor reloads its fields when that changes.
+      out.inferredClassIds = await getInferredClassIds(params.id, locals.user);
+    }
     if (body.visibility === null || typeof body.visibility === 'string') {
       if (body.visibility !== null && !VISIBILITIES.includes(body.visibility)) return apiError('invalid_visibility');
       const stored = await setNodeVisibility(params.id, body.visibility as Visibility | null, { touch: true });

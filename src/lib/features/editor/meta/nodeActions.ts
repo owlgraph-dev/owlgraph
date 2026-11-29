@@ -20,6 +20,8 @@ export function nodeActions(
     spaces: () => readonly { id: string; slug: string | null; isDefault: boolean }[];
     goto: (href: string, opts?: { replace?: boolean; reset?: boolean }) => Promise<void>;
     refreshAll: () => Promise<void>;
+    /** After a write that may change what the node is of by inference: the classes it is of now. */
+    followInferredClasses?: (ids: string[] | undefined) => Promise<void>;
   }
 ): NodeMetaActions {
   const { goto, refreshAll } = opts;
@@ -37,7 +39,12 @@ export function nodeActions(
       return res;
     },
     onSetTags: (tags) => client.setTags(tags),
-    onSetManualProperties: (properties) => client.setManualProperties(properties),
+    // A value may give the node a class by a domain, whose fields then show.
+    async onSetManualProperties(properties) {
+      const res = await client.setManualProperties(properties);
+      if (res.ok) await opts.followInferredClasses?.(res.inferredClassIds);
+      return res;
+    },
     // The class decides which fields render, from the server's definitions,
     // so the data is reloaded; the editor reads `doc` only at mount.
     async onSetNodeClasses(classIds) {

@@ -5,7 +5,9 @@
 -->
 <script lang="ts">
   // A node's classes, any number of them or none. Every class is offered,
-  // whatever the node holds (docs/architecture/semantic-layer.md).
+  // whatever the node holds (docs/architecture/semantic-layer.md). Below the
+  // picker, read-only, the classes it has by inference and what each follows
+  // from: why fields of a class nobody picked are offered.
   import { untrack } from 'svelte';
   import * as m from '#lib/paraglide/messages.js';
   import { FormField, MultiSelect } from '#lib/design-system/index.ts';
@@ -14,12 +16,15 @@
   let {
     nodeClassIds = [],
     nodeClasses = [],
+    inferred = [],
     onSetNodeClasses,
   }: {
-    // Every class the node has.
+    // Every class the node states.
     nodeClassIds?: string[];
     // Every class there is, in tree order.
     nodeClasses?: NodeClassOption[];
+    // The classes it has by inference, by name, with what each follows from, worded.
+    inferred?: { label: string; fromText: string }[];
     onSetNodeClasses?: (ids: string[]) => Promise<{ ok: boolean; error?: string } | undefined>;
   } = $props();
 
@@ -63,8 +68,14 @@
       />
     {/if}
   </FormField>
+  {#if inferred.length > 0}
+    <p class="inferred">
+      {m.editor_class_inferred({ classes: inferred.map((c) => m.editor_class_inferred_item({ name: c.label, grounds: c.fromText })).join(', ') })}
+    </p>
+  {/if}
 </div>
 
 <style>
   .class-field { margin: 0 0 0.9rem; }
+  .inferred { margin: var(--ds-space-xs) 0 0; font-size: var(--ds-text-xs); color: var(--ds-color-muted); }
 </style>

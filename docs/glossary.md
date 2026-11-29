@@ -134,7 +134,8 @@ content: the tree of blocks the editor edits and the renderer draws.
 The class of the node that has a property or starts a relationship (its
 domain), and of the node a relationship ends at (its range). Each is declared
 as a suggestion, which orders what a picker offers and nothing else, or as an
-inference ([semantic-layer.md](architecture/semantic-layer.md#a-terms-relations)).
+inference, which gives the node that class
+([semantic-layer.md](architecture/semantic-layer.md#a-terms-relations)).
 
 ### Edge
 
@@ -219,8 +220,9 @@ Otherwise a host is a machine, or another service's address.
 
 What follows from the statements by the schema, drawn when a query runs and
 never stored: a node of a class is of its ancestors, a statement made with a
-term holds for the term's ancestors, and a relationship reads from its other
-end under its inverse name. An inferred class or relationship counts
+term holds for the term's ancestors, a relationship reads from its other end
+under its inverse name, and a domain or a range declared to infer gives a
+class. It rests on what the viewer may read. An inferred class or relationship counts
 wherever a stated one does and is marked as inferred
 ([semantic-layer.md](architecture/semantic-layer.md#inference)).
 

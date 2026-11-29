@@ -46,7 +46,8 @@ and `src/mcp/server.ts` composes them; the full set is the one
 | site | `list_paragraph_styles`, `list_custom_styles`, `list_brand_colors`, `list_page_layout_presets` |
 
 What the tools return of a node's classes and relationships includes what
-is inferred, each saying whether it is stated or inferred; `traverse` and
+is inferred for the caller, each saying whether it is stated or inferred
+and, for a class, what it follows from; `traverse` and
 `get_relationships` take `inference: false` for what is stated alone, and
 both take a relationship type's inverse name to read its edges from their
 other end ([semantic-layer.md](semantic-layer.md#inference)). The `schema`

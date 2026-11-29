@@ -7,7 +7,7 @@
 // (docs/architecture/search.md).
 import { redirect, type ServerLoadEvent } from '@sveltejs/kit';
 import { listNodes } from '#lib/features/query/server.ts';
-import { getPropertyByLocalName, getTagsForNodes, listClassIdsInUse, listNodeClassOptions, listTagsForUser } from '#lib/features/semantic/server.ts';
+import { getPropertyByLocalName, getTagsForNodes, listClassIdsInUse, listNodeClassOptions, listTagsForUser, withInferredClasses } from '#lib/features/semantic/server.ts';
 import { getDefaultSpace, resolveSpaceLabels } from '#lib/features/spaces/server.ts';
 import { resolveSearchParams, searchCardExtras } from '#lib/features/search/server.ts';
 import { SEARCH_PAGE_SIZE, clipText, linkHost, parseSearchParams, searchHref, type SearchResultCard } from '#lib/features/search/index.ts';
@@ -18,7 +18,7 @@ const DESCRIPTION_NAMES = ['description', 'abstract', 'summary'];
 export const load = async ({ url, locals }: ServerLoadEvent) => {
   const resolved = await resolveSearchParams(locals.user, parseSearchParams(url.searchParams));
   const { applied } = resolved;
-  const [{ items, total }, classOptions, classesInUse, tagOptions] = await Promise.all([
+  const [{ items: found, total }, classOptions, classesInUse, tagOptions] = await Promise.all([
     listNodes(locals.user, resolved.query),
     listNodeClassOptions(),
     listClassIdsInUse(locals.user),
@@ -29,6 +29,8 @@ export const load = async ({ url, locals }: ServerLoadEvent) => {
   const pageCount = Math.max(1, Math.ceil(total / SEARCH_PAGE_SIZE));
   if (applied.page > pageCount) redirect(303, searchHref({ ...applied, page: pageCount }));
 
+  // A card names the classes a node states and those it has by a domain or a range, for the viewer.
+  const items = await withInferredClasses(found, locals.user, { ancestors: false });
   const ids = items.map((i) => i.id);
   const [tags, descriptions, extras, spaceNames, defaultSpace] = await Promise.all([
     getTagsForNodes(ids),

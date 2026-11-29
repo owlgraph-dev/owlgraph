@@ -188,7 +188,10 @@ schema — on a database begun on Postgres 14 or earlier as well, whose
 
 Each process (the app, the agents' server, a script) holds one pool of
 connections, 10 unless `DB_POOL_MAX` names another size; the integration
-tests run with small ones ([testing.md](testing.md#integration-tests)).
+tests run with small ones ([testing.md](testing.md#integration-tests)). Its
+connections run with Postgres's JIT compilation off
+([decision 0031](../adr/0031-the-apps-database-connections-run-without-jit.md));
+the server's own setting is left as it is.
 
 Stopping the app (`docker compose stop`, `down` or `restart`) sends it
 SIGTERM. It takes no new requests, lets the ones in flight finish, then ends

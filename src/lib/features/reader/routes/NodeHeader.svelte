@@ -42,14 +42,14 @@
   <ul class="chips">
     <!-- The classes it states, then those it is of by inference, marked with what they follow from. -->
     {#each view.classes as cls}
-      {@const title = cls.inferredFrom ? m.node_class_inferred({ classes: cls.inferredFrom }) : m.node_class()}
+      {@const title = cls.inferredFrom ? m.node_class_inferred({ grounds: cls.inferredFrom }) : m.node_class()}
       <li {title} class:inferred={!!cls.inferredFrom}>
         {#if cls.href}
           <a class="chip-link" href={cls.href}><Badge tone={cls.inferredFrom ? 'neutral' : 'accent'}>{cls.label}</Badge></a>
         {:else}
           <Badge tone={cls.inferredFrom ? 'neutral' : 'accent'}>{cls.label}</Badge>
         {/if}
-        {#if cls.inferredFrom}<span class="sr-only">{m.node_class_inferred({ classes: cls.inferredFrom })}</span>{/if}
+        {#if cls.inferredFrom}<span class="sr-only">{m.node_class_inferred({ grounds: cls.inferredFrom })}</span>{/if}
       </li>
     {/each}
     <!-- What it is, when no class says: its kind of body. -->

@@ -350,8 +350,12 @@ no edge of it and no count takes it. Admins read every statement.
 What is inferred from a statement holds for a viewer only if they may read
 that statement ([semantic-layer.md](semantic-layer.md#inference)): a
 relationship read under a parent type or an inverse name rests on the nodes
-the stated relationship rests on, and a class inferred by subclass on the
-node's own classes. The order a picker offers terms in is drawn from the
+the stated relationship rests on, a class from a domain or a range on the
+value or relationship it follows from — the node at the relationship's
+other end and the body that stated it included — and a class above another
+on what that one rests on. What a viewer may not read changes nothing they
+observe: a node's classes, the fields it is offered, a query's results and
+counts, a traversal, a report, the class picker, the graph. The order a picker offers terms in is drawn from the
 classes of the nodes the asker may read, so a node they may not read has no
 class for them.
 

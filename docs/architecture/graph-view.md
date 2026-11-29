@@ -158,7 +158,9 @@ come from a fixed, validated eight-colour order (adjacent pairs clear the
 colour-vision-deficiency gates on the app's light surface); they are
 assigned over the whole loaded graph, so a filter never repaints the
 survivors, and categories beyond the palette fold into one neutral *Other*.
-A node's classes are one category: a node with several takes the colour,
+A node's classes — those it states and those it has by a domain or a
+range, for the viewer (the class filter reads the same) — are one category:
+a node with several takes the colour,
 and the legend entry ("Invoice + Report"), of that combination, its classes
 in any order; a node with none is *No class*, in the neutral colour. A class takes its slot by its slug, not its label — a
 combination by its classes' slugs: labels follow the viewer's language

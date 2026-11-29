@@ -10,6 +10,7 @@ import { resolveUserLabels } from '#lib/features/auth/server.ts';
 import { getNodes, type ContentNodeHit } from './graphql/nodes.server';
 import { attrsOf, type QueryBlockResult, type QueryBlockResultItem, type JsonNode } from '#lib/features/content/index.ts';
 import { getNodeProperties } from '#lib/features/semantic/server.ts';
+import { labelledClasses } from '#lib/features/semantic/index.ts';
 import { fromWireFilter, fromWireOrderBy, type WireNodeFilter, type WireOrderByInput } from './nodeFilter';
 import { fromWireTraversalQuery, type WireTraversalQuery } from './traversal';
 import { traverse } from './graphql/traverse.server';
@@ -105,8 +106,8 @@ async function runOne(user: SessionUser | null, attrs: QueryBlockAttrs, pageId: 
           body: n.body ?? '',
           spaceLabel: spaceLabels.get(n.spaceId) ?? '',
           creatorLabel: n.createdBy ? (creatorLabels.get(n.createdBy) ?? '') : '',
-          // The classes it states: a rendered label shows no inferred class.
-          classLabel: n.classes.filter((c) => !c.inferredFrom).map((c) => c.name).join(', '),
+          // Stated and from a domain or a range: a rendered label names no class only above another.
+          classLabel: labelledClasses(n.classes).map((c) => c.name).join(', '),
           externalUrl: n.externalUrl ?? '',
           locale: n.locale,
           properties

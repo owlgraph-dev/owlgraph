@@ -56,9 +56,20 @@
   // the node has, or one above it (docs/features/006-semantic-layer.md,
   // criterion 12). Reordered as its classes change; nothing is left out.
   const propSuggestions = $derived.by(() => {
-    const classes = withAncestorClasses(data.nodeClasses, data.nodeClassIds);
+    const inferred = (data.nodeFields?.inferredClasses ?? []).map((c) => c.id);
+    const classes = withAncestorClasses(data.nodeClasses, [...data.nodeClassIds, ...inferred]);
     return suggestedFirst(data.propSuggestions, (s) => fitsDomainAndRange(s, classes));
   });
+
+  // A value or a link may give the node a class by a domain (or take one
+  // away): when a save says the classes it is of by inference changed, the
+  // route data — its fields among them — is loaded again. Only then: most
+  // saves change nothing of it.
+  async function followInferredClasses(ids: string[] | undefined) {
+    if (!ids) return;
+    const shown = (data.nodeFields?.inferredClasses ?? []).map((c) => c.id).sort();
+    if (ids.length !== shown.length || ids.some((id, i) => id !== shown[i])) await refreshAll();
+  }
 
   // Set before the editor mounts, and again when a navigation brings new data.
   setPageLayoutPresets(untrack(() => (data.kind === 'page' ? data.pageLayoutPresets : [])));
@@ -77,7 +88,11 @@
       release: releasePageLock,
       beaconRelease: beaconReleasePageLock,
       status: getPageLockStatus,
-      save: savePageDoc,
+      save: async (...args: Parameters<typeof savePageDoc>) => {
+        const res = await savePageDoc(...args);
+        if (res.ok) await followInferredClasses(res.inferredClassIds);
+        return res;
+      },
       editTabs,
     },
     storage: () => sessionStorage,
@@ -112,7 +127,7 @@
     lock.leave();
   });
 
-  const routing = { spaces: () => data.spaces, goto, refreshAll };
+  const routing = { spaces: () => data.spaces, goto, refreshAll, followInferredClasses };
   const pageActions = $derived(page ? nodeActions(nodeMetaClient('pages', page.id), page, { deleteFallback: m.editor_delete_page_failed(), beforeDelete: lock.release, ...routing }) : null);
 
   // The canvas and the dialog read the scheme from the route data.
