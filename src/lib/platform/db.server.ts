@@ -18,9 +18,13 @@ const poolMax = Number.parseInt(process.env.DB_POOL_MAX ?? '', 10);
 // Drops one benign notice: a stop-word-only search, which search-as-you-type
 // fires per keystroke. Only a notice's structural fields are logged: its detail
 // can quote row values (docs/architecture/logging.md, "Never logged"). postgres.js's `debug`
-// stays off: it sees the bound parameters.
+// stays off: it sees the bound parameters. JIT is off for these connections
+// (docs/adr/0031-the-apps-database-connections-run-without-jit.md): every
+// query here is short, and compiling one whose estimated cost is high takes
+// far longer than running it.
 export const db = postgres(url, {
   max: poolMax > 0 ? poolMax : 10,
+  connection: { jit: 'off' },
   onnotice: (notice) => {
     if (notice.routine === 'cleanup_tsquery_stopwords') return;
     logEvent(logger, 'db.notice', { routine: notice.routine, severity: notice.severity, code: notice.code });

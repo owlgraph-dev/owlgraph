@@ -8,7 +8,7 @@ import { apiForbidden } from '#lib/features/auth/routes/requireAction.server.ts'
 import { writableDocument } from '#lib/features/nodes/routes/writable.server.ts';
 import { documentEmbed, renameDocument, refreshDocumentSearchMeta, clearDocumentLocaleSuggestion } from '#lib/features/documents/server.ts';
 import { setNodeTags } from '#lib/features/semantic/server.ts';
-import { setManualProperties } from '#lib/features/semantic/server.ts';
+import { getInferredClassIds, setManualProperties } from '#lib/features/semantic/server.ts';
 import { setNodeClasses } from '#lib/features/semantic/server.ts';
 import { deleteNode, setNodeLocale, setNodeShares, setNodeSpace, setNodeVisibility } from '#lib/features/nodes/server.ts';
 import { isUuid, type Visibility } from '#lib/features/nodes/index.ts';
@@ -52,6 +52,8 @@ export const PATCH: RequestHandler<Params> = async ({ params, request, locals })
     }
     if (Array.isArray(body.properties)) {
       out.properties = await setManualProperties(params.id, body.properties);
+    // What the node is of by inference may follow from a value: the editor reloads its fields when that changes.
+      out.inferredClassIds = await getInferredClassIds(params.id, locals.user);
     }
     // A level, or null to inherit again.
     if (body.visibility === null || typeof body.visibility === 'string') {

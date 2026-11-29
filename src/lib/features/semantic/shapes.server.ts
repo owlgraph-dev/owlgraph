@@ -16,7 +16,9 @@ import { BODY_KINDS, bodyLabel, isUuid, nodePath, type BodyKind } from '#lib/fea
 import { getNode, readableNodes, readableOrigin, spaceJoin, spaceSlugColumn, userCanReadNode, userCanWriteNode } from '#lib/features/nodes/server.ts';
 import { MEMBERSHIP_RELATIONSHIP } from './membership';
 import { getNodeProperties } from './properties.server';
-import { propertiesBelow, relationshipTypesBelow } from './inference.server';
+import { domainRangeClasses, propertiesBelow, relationshipTypesBelow } from './inference.server';
+import { sameGround, type ClassGround } from './nodeClass';
+import { groundsText } from './classGrounds';
 import { toNodeClassOption, type NodeClassRow } from './nodeClasses.server';
 import { fieldShortfalls, type FieldKind, type FieldShortfall, type NodeField, type NodeFields, type NodeFieldSource, type ShapeFieldInput, type ShapeTarget } from './shapes';
 
@@ -145,10 +147,15 @@ type ChainRow = NodeClassRow & { start_id: string; distance: number; overview_sl
 export async function getNodeFields(nodeId: string, user: SessionUser | null): Promise<NodeFields | null> {
   const [node] = await db<{ body: BodyKind | null }[]>`select body from nodes where id = ${isUuid(nodeId) ? nodeId : null}`;
   if (!node) return null;
+  // The classes it states and those it has by a domain or a range for the
+  // reader (criteria 21 and 25); the chain runs from each of them to the top.
+  const stated = new Set((await db<{ class_id: string }[]>`select distinct class_id from node_class_statements where node_id = ${nodeId}`).map((r) => r.class_id));
+  const byDomainRange = (await domainRangeClasses(user, [nodeId])).get(nodeId) ?? new Map<string, ClassGround[]>();
   const chain = await db<ChainRow[]>`
     with recursive up as (
       select s.class_id as start_id, c.id, c.parent_id, 0 as distance
-      from (select distinct class_id from node_class_statements where node_id = ${nodeId}) s join node_classes c on c.id = s.class_id
+      from (select class_id from node_class_statements where node_id = ${nodeId} union select unnest(${[...byDomainRange.keys()]}::uuid[])) s
+      join node_classes c on c.id = s.class_id
       union all
       select up.start_id, c.id, c.parent_id, up.distance + 1 from node_classes c join up on c.id = up.parent_id
     )
@@ -160,26 +167,39 @@ export async function getNodeFields(nodeId: string, user: SessionUser | null): P
     left join spaces ons on ons.id = o.space_id
     order by up.distance`;
   const label = labelCache();
-  const classes = chain
-    .filter((c) => c.distance === 0)
-    .map((c) => ({
-      // A chain runs own class -> top, so its length - 1 is the depth.
-      ...toNodeClassOption(c, chain.filter((r) => r.start_id === c.id).length - 1),
-      overviewPath: c.overview_slug ? nodePath(c.overview_space_slug, c.overview_slug) : null,
-    }))
-    .sort((a, b) => compareLabels(a.label, b.label) || a.slug.localeCompare(b.slug));
+  const byName = (a: { label: string; slug: string }, b: { label: string; slug: string }) => compareLabels(a.label, b.label) || a.slug.localeCompare(b.slug);
+  const option = (c: ChainRow, depth: number) => ({
+    ...toNodeClassOption(c, depth),
+    overviewPath: c.overview_slug ? nodePath(c.overview_space_slug, c.overview_slug) : null,
+  });
+  const starts = chain.filter((c) => c.distance === 0);
+  // A chain runs own class -> top, so its length - 1 is the depth.
+  const classes = starts.filter((c) => stated.has(c.id)).map((c) => option(c, chain.filter((r) => r.start_id === c.id).length - 1)).sort(byName);
+  const domainRangeStarts = starts.filter((c) => !stated.has(c.id)).map((c) => option(c, 0)).sort(byName);
 
-  // Inference by subclass: every ancestor of a stated class it does not state.
-  const inferredClasses = [...new Map(chain.filter((c) => c.distance > 0 && !classes.some((own) => own.id === c.id)).map((c) => [c.id, c])).values()]
-    .map((c) => ({
-      ...toNodeClassOption(c, 0),
-      overviewPath: c.overview_slug ? nodePath(c.overview_space_slug, c.overview_slug) : null,
-      from: classes.filter((own) => chain.some((r) => r.start_id === own.id && r.id === c.id)).map((own) => ({ id: own.id, label: own.label })),
-    }))
-    .sort((a, b) => compareLabels(a.label, b.label) || a.slug.localeCompare(b.slug));
+  // Inferred: a class from a domain or a range, and every class above one it
+  // has, each with what it follows from, named in the reader's language.
+  const grounds = new Map<string, ClassGround[]>();
+  const addGround = (classId: string, ground: ClassGround) => {
+    if (stated.has(classId)) return;
+    const list = grounds.get(classId) ?? [];
+    if (!list.some((g) => sameGround(g, ground))) list.push(ground);
+    grounds.set(classId, list);
+  };
+  for (const [classId, list] of byDomainRange) for (const g of list) addGround(classId, g);
+  for (const r of chain) if (r.distance > 0) addGround(r.id, { kind: 'class', classId: r.start_id });
+  const groundLabel = await groundLabeller([...grounds.values()].flat(), new Map(starts.map((c) => [c.id, label(c.slug, c.label)])));
+  const inferredClasses = [...new Map(chain.filter((c) => grounds.has(c.id)).map((c) => [c.id, c])).values()]
+    .map((c) => {
+      const from = grounds.get(c.id)!.map((g) => ({ ...g, label: groundLabel(g) }));
+      return { ...option(c, 0), from, fromText: groundsText(from) };
+    })
+    .sort(byName);
 
+  // The stated classes' shapes, then those of the classes from a domain or a
+  // range, each class's own before its ancestors', then its kind of body's.
   const sources: (NodeFieldSource & { body: BodyKind | null })[] = [];
-  for (const cls of classes) {
+  for (const cls of [...classes, ...domainRangeStarts]) {
     for (const c of chain.filter((r) => r.start_id === cls.id)) {
       if (!sources.some((s) => s.classId === c.id)) sources.push({ classId: c.id, body: null, label: label(c.slug, c.label) });
     }
@@ -215,7 +235,7 @@ export async function getNodeFields(nodeId: string, user: SessionUser | null): P
       });
     }
   }
-  if (classes.length === 0 && fields.length === 0) return null;
+  if (classes.length === 0 && inferredClasses.length === 0 && fields.length === 0) return null;
   // Inference by a term's parent: a field counts what is stated with a term below it.
   const [propertyNames, typeNames] = await Promise.all([
     propertiesBelow(fields.filter((f) => f.kind === 'property').map((f) => f.name)),
@@ -224,6 +244,21 @@ export async function getNodeFields(nodeId: string, user: SessionUser | null): P
   for (const f of fields) f.names = (f.kind === 'property' ? propertyNames : typeNames).get(f.name) ?? [f.name];
   await fillValues(nodeId, user, fields);
   return { classes, inferredClasses, fields };
+}
+
+/** Names each ground: a class by the label given for it, a property or a relationship type by its own label. */
+async function groundLabeller(grounds: readonly ClassGround[], classLabels: ReadonlyMap<string, string>): Promise<(g: ClassGround) => string> {
+  const properties = [...new Set(grounds.flatMap((g) => (g.kind === 'property' ? [g.name] : [])))];
+  const types = [...new Set(grounds.flatMap((g) => (g.kind === 'relationship' ? [g.type] : [])))];
+  const [propertyRows, typeRows] = await Promise.all([
+    properties.length ? db<{ name: string; label: LocalizedText }[]>`select name, label from property_definitions where name = any(${properties}::text[])` : [],
+    types.length ? db<{ slug: string; label: LocalizedText }[]>`select slug, label from relationship_types where slug = any(${types}::text[])` : [],
+  ]);
+  const label = labelCache();
+  const propertyLabels = new Map(propertyRows.map((r) => [r.name, label(r.name, r.label)]));
+  const typeLabels = new Map(typeRows.map((r) => [r.slug, label(r.slug, r.label)]));
+  return (g) =>
+    g.kind === 'class' ? (classLabels.get(g.classId) ?? g.classId) : g.kind === 'property' ? (propertyLabels.get(g.name) ?? g.name) : (typeLabels.get(g.type) ?? g.type);
 }
 
 // A relationship field's readable nodes, from the node; a property field's

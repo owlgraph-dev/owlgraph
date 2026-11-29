@@ -30,7 +30,15 @@ import {
   type TagConditionInput,
 } from './nodeFilter';
 import type { BodyKind } from '#lib/features/nodes/index.ts';
-import { nodeClassesColumn, propertyNameMatches, relationshipNameMatches, toClassRefs, type StoredClassRef } from '#lib/features/semantic/server.ts';
+import {
+  inferredClassMembers,
+  nodeClassesColumn,
+  propertyNameMatches,
+  relationshipNameMatches,
+  toClassRefs,
+  type ClassPredicate,
+  type StoredClassRef,
+} from '#lib/features/semantic/server.ts';
 import type { NodeClassRef } from '#lib/features/semantic/index.ts';
 
 function castLiteral(v: string, datatype: string): string | number | Date {
@@ -199,16 +207,31 @@ function classSubtreeFragment(ids: string[]): postgres.Fragment {
 // condition without inference — whether one is X itself, "is not" whether none
 // is, and exists whether it has one at all (docs/architecture/semantic-layer.md,
 // "Querying by class").
+// A node has a class it states and, with inference, one it gets from a domain
+// or a range, for the viewer (docs/features/006-semantic-layer.md, criteria
+// 21, 22 and 25); every operator counts both, so "is not a" and "has no
+// class" leave out a node inferred to have one. IS_A reaches the classes
+// below the one asked for; EXACT and inference off do not. With inference
+// the condition asks whether the node is among one set of the class's
+// nodes, built once from the matching statements: a check per node would
+// have the planner charge every node for every way a class can follow.
 function classLeafFragment(cond: IntrinsicConditionInput, viewer: Viewer, inference: boolean): postgres.Fragment {
-  const readable = readableOrigin(viewer, 's');
+  const has = (classIn: ClassPredicate) =>
+    inference
+      ? db`n.id in (
+          select s.node_id from node_class_statements s where ${classIn(db`s.class_id`)} and ${readableOrigin(viewer, 's')}
+          union all
+          ${inferredClassMembers(viewer, classIn)})`
+      : db`exists (select 1 from node_class_statements s where s.node_id = n.id and ${classIn(db`s.class_id`)} and ${readableOrigin(viewer, 's')})`;
   if (cond.operator === 'exists' || cond.operator === 'notExists') {
-    const any = db`exists (select 1 from node_class_statements s where s.node_id = n.id and ${readable})`;
+    const any = has(() => db`true`);
     return cond.operator === 'notExists' ? db`not ${any}` : any;
   }
   const ids = cond.operator === 'in' ? cond.values! : [cond.value!];
-  const among = cond.classMatch === 'exact' || !inference ? db`s.class_id = any(${ids}::uuid[])` : db`s.class_id in ${classSubtreeFragment(ids)}`;
-  const has = db`exists (select 1 from node_class_statements s where s.node_id = n.id and ${among} and ${readable})`;
-  return cond.operator === 'neq' ? db`not ${has}` : has;
+  const classIn: ClassPredicate =
+    cond.classMatch === 'exact' || !inference ? (column) => db`${column} = any(${ids}::uuid[])` : (column) => db`${column} in ${classSubtreeFragment(ids)}`;
+  const matches = has(classIn);
+  return cond.operator === 'neq' ? db`not ${matches}` : matches;
 }
 
 // Reads the alias `n` whatever filterFragment's alias: every caller selects

@@ -40,7 +40,7 @@ function classProperties(nodeFields: NodeFields | null, values: readonly { name:
 function headerClasses(nodeFields: NodeFields | null): NodeHeaderView['classes'] {
   return [
     ...(nodeFields?.classes ?? []).map((c) => ({ label: c.label, href: c.overviewPath })),
-    ...(nodeFields?.inferredClasses ?? []).map((c) => ({ label: c.label, href: c.overviewPath, inferredFrom: c.from.map((f) => f.label).join(', ') })),
+    ...(nodeFields?.inferredClasses ?? []).map((c) => ({ label: c.label, href: c.overviewPath, inferredFrom: c.fromText })),
   ];
 }
 

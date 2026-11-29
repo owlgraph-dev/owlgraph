@@ -16,7 +16,7 @@ import { readableNodes, readableOrigin, spaceJoin, spaceSlugColumn } from '#lib/
 import { applyEdgeProperties, getEdgeProperties } from './edges.server';
 import { blockEdges, isUnknownType, type BlockEdge, type JsonNode } from '#lib/features/content/index.ts';
 import type { BodyKind } from '#lib/features/nodes/index.ts';
-import { nodeClassIdsColumn } from '#lib/features/semantic/server.ts';
+import { domainRangeClasses, nodeClassIdsColumn } from '#lib/features/semantic/server.ts';
 
 // A block's declared link, or an inline pageLink/docLink mark (always untyped).
 export type EdgeDraft = BlockEdge;
@@ -145,6 +145,18 @@ function collapseEdges<T extends { edge_id: string; relationship_type: string | 
   return [...groups.values()];
 }
 
+// A node's classes as the graph colours and filters by them: those it states
+// and those it has by a domain or a range for the viewer
+// (docs/features/006-semantic-layer.md, criteria 21 and 25). The class filter
+// reaches the classes above them itself.
+async function withDomainRangeClassIds<T extends { id: string; classIds: string[] }>(nodes: T[], user: SessionUser | null): Promise<T[]> {
+  const byDomainRange = await domainRangeClasses(user, nodes.map((n) => n.id));
+  return nodes.map((n) => {
+    const inferred = byDomainRange.get(n.id);
+    return inferred ? { ...n, classIds: [...new Set([...n.classIds, ...inferred.keys()])].sort() } : n;
+  });
+}
+
 // Only the nodes the viewer may read, and the edges between them.
 export async function getGraph(user: SessionUser | null = null) {
   const nodeRows = await db<{ id: string; body: BodyKind | null; slug: string; space_slug: string | null; title: string; class_ids: string[]; space_id: string }[]>`
@@ -166,7 +178,10 @@ export async function getGraph(user: SessionUser | null = null) {
   const label = labelCache();
 
   return {
-    nodes: nodeRows.map((n) => ({ id: n.id, body: n.body, slug: n.slug, spaceSlug: n.space_slug, title: n.title, classIds: n.class_ids, spaceId: n.space_id })),
+    nodes: await withDomainRangeClassIds(
+      nodeRows.map((n) => ({ id: n.id, body: n.body, slug: n.slug, spaceSlug: n.space_slug, title: n.title, classIds: n.class_ids, spaceId: n.space_id })),
+      user
+    ),
     edges: collapseEdges(edgeRows, (e) => `${e.source} ${e.target} ${e.relationship_type ?? ''}`, propsByEdgeId).map(({ row: e, properties }) => ({
       source: e.source,
       target: e.target,
@@ -224,10 +239,13 @@ export async function getLocalGraph(pageId: string, user: SessionUser | null = n
     neighborNodes.set(r.neighbor_id, { id: r.neighbor_id, body: r.body, slug: r.slug, spaceSlug: r.space_slug, title: r.title, classIds: r.class_ids, spaceId: r.space_id });
   }
 
-  const nodes = [
-    { id: center.id, body: center.body, slug: center.slug, spaceSlug: center.space_slug, title: center.title, classIds: center.class_ids, spaceId: center.space_id },
-    ...neighborNodes.values(),
-  ];
+  const nodes = await withDomainRangeClassIds(
+    [
+      { id: center.id, body: center.body, slug: center.slug, spaceSlug: center.space_slug, title: center.title, classIds: center.class_ids, spaceId: center.space_id },
+      ...neighborNodes.values(),
+    ],
+    user
+  );
   // Every edge points centre -> neighbour, incoming ones too: the local graph shows no direction.
   const edges = collapseEdges(rows, (r) => `${r.source_id} ${r.neighbor_id} ${r.relationship_type ?? ''}`, propsByEdgeId).map(({ row: r, properties }) => ({
     source: center.id,

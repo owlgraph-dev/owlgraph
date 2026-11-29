@@ -69,7 +69,7 @@
         {/each}
         <!-- Those it is of by inference, marked with what they follow from. -->
         {#each nodeFields.inferredClasses as cls (cls.id)}
-          {@const title = m.node_class_inferred({ classes: cls.from.join(', ') })}
+          {@const title = m.node_class_inferred({ grounds: cls.fromText })}
           {#if cls.overviewPath}
             <a class="class-badge inferred" href={cls.overviewPath} {title}>{cls.label}<span class="sr-only"> — {title}</span></a>
           {:else}

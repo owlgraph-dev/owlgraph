@@ -11,7 +11,7 @@ import { NodeProperty, StatementOriginType, registerSemanticQueryFields, LocaleT
 import { registerSearchQueryFields } from '#lib/features/search/graphql.server.ts';
 import { registerPageNodeFields } from '#lib/features/pages/graphql.server.ts';
 import { getNodes, type ContentNodeHit } from './nodes.server';
-import type { NodeClassRef } from '#lib/features/semantic/index.ts';
+import type { ClassGround, NodeClassRef } from '#lib/features/semantic/index.ts';
 import { traverse } from './traverse.server';
 import type { NodeFilterInput, PropertyOperator, OrderByInput, OrderByKind, OrderDirection, EdgeDirection, IntrinsicField, ClassMatch, TagOperator } from '../nodeFilter';
 import type { TraversalQueryInput } from '../traversal';
@@ -191,6 +191,28 @@ const OrderByInputType = builder.inputType('OrderBy', {
   })
 });
 
+const ClassGroundKindType = builder.enumType('ClassGroundKind', {
+  description: 'What an inferred class follows from: a CLASS the node has below it, a PROPERTY value whose domain infers it, or a RELATIONSHIP whose domain (the node starts it) or range (the node ends it) infers it.',
+  values: { CLASS: { value: 'class' }, PROPERTY: { value: 'property' }, RELATIONSHIP: { value: 'relationship' } } as const,
+});
+
+const RelationshipEndType = builder.enumType('RelationshipEnd', {
+  description: 'Which end of a relationship a node is at: SOURCE, where it starts, or TARGET, where it ends.',
+  values: { SOURCE: { value: 'source' }, TARGET: { value: 'target' } } as const,
+});
+
+const ClassGroundType = builder.objectRef<ClassGround>('ClassGround').implement({
+  description:
+    "One thing an inferred class follows from. Each rests only on statements you may read: a class from a relationship whose other end you may not read, or from a value stated by a node you may not read, is not the node's for you.",
+  fields: (t) => ({
+    kind: t.field({ type: ClassGroundKindType, resolve: (g) => g.kind }),
+    classId: t.id({ nullable: true, description: 'CLASS: the class below it that the node has.', resolve: (g) => (g.kind === 'class' ? g.classId : null) }),
+    property: t.string({ nullable: true, description: 'PROPERTY: the property the value is stated with.', resolve: (g) => (g.kind === 'property' ? g.name : null) }),
+    relationshipType: t.string({ nullable: true, description: 'RELATIONSHIP: the type the relationship is stated with.', resolve: (g) => (g.kind === 'relationship' ? g.type : null) }),
+    end: t.field({ type: RelationshipEndType, nullable: true, description: 'RELATIONSHIP: the end the node is at.', resolve: (g) => (g.kind === 'relationship' ? g.end : null) }),
+  }),
+});
+
 const NodeClassOfNode = builder.objectRef<NodeClassRef>('NodeClassOfNode').implement({
   description: "A class a node has. Its whole definition — label in every language, description, parent, overview page — is in nodeClasses under the same id.",
   fields: (t) => ({
@@ -200,8 +222,15 @@ const NodeClassOfNode = builder.objectRef<NodeClassRef>('NodeClassOfNode').imple
       description: "The class's label, resolved for the request's interface language (the viewer's chosen language, else Accept-Language among the enabled languages, else the site default language), else its slug.",
     }),
     origins: t.field({ type: [StatementOriginType], description: 'Where the node\'s statement of this class comes from; empty for an inferred class.', resolve: (c) => c.origins }),
-    inferred: t.boolean({ description: 'True when the node does not state it but is of it by inference: a class above one it states.', resolve: (c) => !!c.inferredFrom }),
-    inferredFrom: t.idList({ description: 'For an inferred class, the ids of the stated classes it follows from; empty for a stated one.', resolve: (c) => c.inferredFrom ?? [] }),
+    inferred: t.boolean({
+      description: "True when the node does not state it but is of it by inference: by a domain or a range that infers it, or as a class above one it has.",
+      resolve: (c) => !!c.inferredFrom,
+    }),
+    inferredFrom: t.field({
+      type: [ClassGroundType],
+      description: 'For an inferred class, what it follows from; empty for a stated one.',
+      resolve: (c) => c.inferredFrom ?? [],
+    }),
   }),
 });
 

@@ -4,8 +4,9 @@
 
 // Inference when a query runs (docs/architecture/semantic-layer.md,
 // "Inference"): a statement made with a term also holds for each of the
-// term's ancestors, and a relationship reads from its other end under its
-// type's inverse. Nothing inferred is stored. Each helper rewrites a condition
+// term's ancestors, a relationship reads from its other end under its type's
+// inverse, and a domain or a range declared as an inference gives a class.
+// Nothing inferred is stored. Each helper rewrites a condition
 // with the schema's terms — a walk over two small tables, bounded by the
 // schema's size, never by the number of nodes — and every read built on them
 // stays the viewer's: what follows from a statement they may not read is
@@ -13,6 +14,11 @@
 // itself alone. `union`, not `union all`, ends every walk, a cycle included.
 import type postgres from 'postgres';
 import { db } from '#lib/platform/db.server.ts';
+import { isUuid } from '#lib/features/nodes/index.ts';
+import { readableNodes, readableOrigin } from '#lib/features/nodes/server.ts';
+import type { ClassGround } from './nodeClass';
+
+type Viewer = { id: string; role: string } | null;
 
 /** Which end of a relationship the asking node is at. */
 export type RelationshipDirection = 'outgoing' | 'incoming' | 'either';
@@ -133,4 +139,127 @@ export async function existingRelationshipNames(names: readonly string[]): Promi
     union
     select inverse_name from relationship_types where inverse_name = any(${[...names]}::text[])`;
   return new Set(rows.map((r) => r.name));
+}
+
+// ---------------------------------------------------------------------------
+// Classes from domains and ranges (docs/features/006-semantic-layer.md,
+// criteria 21 and 25). A node is of a class when it has a value of a property
+// whose domain infers the class, or of a property below one; when it starts a
+// relationship whose type's domain infers it, or ends one whose type's range
+// does, a type below one included. A statement counts only if the viewer may
+// read every node it rests on: the node itself (the caller's check), the node
+// at a relationship's other end and the body that stated it. A suggestion
+// infers nothing, and neither does a property on an edge.
+
+/** Which classes a condition asks for, as a predicate on a class id column. */
+export type ClassPredicate = (column: postgres.Fragment) => postgres.Fragment;
+
+/** The property names whose domain, or an ancestor's, infers a class `classIn` admits: an uncorrelated subquery. */
+function inferringProperties(classIn: ClassPredicate): postgres.Fragment {
+  return db`(
+    with recursive down(name) as (
+      select d.name from property_definitions d where d.domain_infers and ${classIn(db`d.domain_class_id`)}
+      union
+      select c.name from property_definitions c join down on c.parent_name = down.name
+    )
+    select name from down)`;
+}
+
+/** The relationship types whose domain (or range), or an ancestor's, infers a class `classIn` admits. */
+function inferringTypes(end: 'domain' | 'range', classIn: ClassPredicate): postgres.Fragment {
+  const infers = db.unsafe(end === 'domain' ? 'r.domain_infers' : 'r.range_infers');
+  const classColumn = db.unsafe(end === 'domain' ? 'r.domain_class_id' : 'r.range_class_id');
+  return db`(
+    with recursive down(slug) as (
+      select r.slug from relationship_types r where ${infers} and ${classIn(classColumn)}
+      union
+      select c.slug from relationship_types c join down on c.parent_slug = down.slug
+    )
+    select slug from down)`;
+}
+
+/**
+ * The nodes that are, for `viewer`, of a class `classIn` admits by a domain or
+ * a range: a whole `select` of node ids, uncorrelated, so a condition asks
+ * "is this node among them" — one set built from the matching statements,
+ * not a check per node. The term walks are evaluated once, as arrays; each
+ * part is skipped outright while no term infers that way, and a
+ * relationship's other end is checked only for the edges that match.
+ */
+export function inferredClassMembers(viewer: Viewer, classIn: ClassPredicate): postgres.Fragment {
+  return db`
+    select ip.node_id from node_properties ip
+    where (select exists (select 1 from property_definitions where domain_infers))
+      and ip.name = any(array${inferringProperties(classIn)}) and ${readableOrigin(viewer, 'ip')}
+    union all
+    select ie.source_id from edges ie
+    where (select exists (select 1 from relationship_types where domain_infers))
+      and ie.relationship_type = any(array${inferringTypes('domain', classIn)})
+      and exists (select 1 from nodes iother where iother.id = ie.target_id and ${readableNodes(viewer, 'iother')})
+      and ${readableOrigin(viewer, 'ie')}
+    union all
+    select ie.target_id from edges ie
+    where (select exists (select 1 from relationship_types where range_infers))
+      and ie.relationship_type = any(array${inferringTypes('range', classIn)})
+      and exists (select 1 from nodes iother where iother.id = ie.source_id and ${readableNodes(viewer, 'iother')})
+      and ${readableOrigin(viewer, 'ie')}`;
+}
+
+/**
+ * Every class a node has by a domain or a range, with what it follows from: a
+ * whole statement (`node_id, class_id, kind, term`, kind being `property`,
+ * `source` or `target`), over the nodes `node` admits — a predicate on the
+ * node under the alias it is given.
+ */
+export function domainRangeClassRows(viewer: Viewer, node: (alias: string) => postgres.Fragment): postgres.Fragment {
+  return db`
+    with recursive prop_infers(name, class_id) as (
+      select d.name, d.domain_class_id from property_definitions d where d.domain_infers
+      union
+      select c.name, pi.class_id from property_definitions c join prop_infers pi on c.parent_name = pi.name
+    ),
+    domain_infers(slug, class_id) as (
+      select r.slug, r.domain_class_id from relationship_types r where r.domain_infers
+      union
+      select c.slug, di.class_id from relationship_types c join domain_infers di on c.parent_slug = di.slug
+    ),
+    range_infers(slug, class_id) as (
+      select r.slug, r.range_class_id from relationship_types r where r.range_infers
+      union
+      select c.slug, ri.class_id from relationship_types c join range_infers ri on c.parent_slug = ri.slug
+    )
+    select p.node_id, pi.class_id, 'property' as kind, p.name as term
+    from node_properties p join prop_infers pi on pi.name = p.name join nodes pn on pn.id = p.node_id
+    where ${node('pn')} and ${readableOrigin(viewer, 'p')}
+    union
+    select e.source_id, di.class_id, 'source', e.relationship_type
+    from edges e join domain_infers di on di.slug = e.relationship_type
+      join nodes es on es.id = e.source_id join nodes et on et.id = e.target_id
+    where ${node('es')} and ${readableNodes(viewer, 'et')} and ${readableOrigin(viewer, 'e')}
+    union
+    select e.target_id, ri.class_id, 'target', e.relationship_type
+    from edges e join range_infers ri on ri.slug = e.relationship_type
+      join nodes es on es.id = e.source_id join nodes et on et.id = e.target_id
+    where ${node('et')} and ${readableNodes(viewer, 'es')} and ${readableOrigin(viewer, 'e')}`;
+}
+
+/**
+ * The classes each of `nodeIds` has by a domain or a range for `viewer`, each
+ * with what it follows from. The caller has checked that the viewer may read
+ * the nodes themselves.
+ */
+export async function domainRangeClasses(viewer: Viewer, nodeIds: readonly string[]): Promise<Map<string, Map<string, ClassGround[]>>> {
+  const out = new Map<string, Map<string, ClassGround[]>>();
+  const ids = [...new Set(nodeIds.filter((id) => isUuid(id)))];
+  if (ids.length === 0) return out;
+  const rows = await db<{ node_id: string; class_id: string; kind: 'property' | 'source' | 'target'; term: string }[]>`
+    select * from (${domainRangeClassRows(viewer, (alias) => db`${db.unsafe(`${alias}.id`)} = any(${ids}::uuid[])`)}) r
+    order by r.node_id, r.class_id, r.kind, r.term`;
+  for (const r of rows) {
+    const classes = out.get(r.node_id) ?? new Map<string, ClassGround[]>();
+    const ground: ClassGround = r.kind === 'property' ? { kind: 'property', name: r.term } : { kind: 'relationship', type: r.term, end: r.kind };
+    classes.set(r.class_id, [...(classes.get(r.class_id) ?? []), ground]);
+    out.set(r.node_id, classes);
+  }
+  return out;
 }

@@ -37,7 +37,7 @@ export function registerSemanticTools({ user, tool, pageTool }: ToolRegistry): v
     {
       title: 'Get node fields',
       description:
-        "The node's `classes` — those it states, then those it is of by subclass (`inferred: true`, with `inferredFrom`, the ids of the stated classes they follow from) — and the fields its shapes offer it — its classes' (and their ancestors') and its kind of body's — in order, each once: `name`, `kind` ('property' or 'relationship'), `label`, `datatype`, `required`, `maxCount` (null: any number), `from` (the class or kind of body whose shape names it), and what it holds: a property's `values`, a relationship's `related` nodes (outgoing; id, title, url). When you may change the node, `report` lists what falls short — a required field with no value ('missing'), or more values than allowed ('too_many'); a node that falls short is saved all the same. Counted from what you may read. Works for any node: a page, a document, a collection or one without a body.",
+        "The node's `classes` — those it states, then those it is of by inference, by a domain or a range or as a class above one it has (`inferred: true`, with `inferredFrom`, what each follows from: {kind:'class', classId}, {kind:'property', name} or {kind:'relationship', type, end}) — and the fields its shapes offer it — every class's it has, stated before inferred, each before its ancestors', then its kind of body's — in order, each once: `name`, `kind` ('property' or 'relationship'), `label`, `datatype`, `required`, `maxCount` (null: any number), `from` (the class or kind of body whose shape names it), and what it holds: a property's `values`, a relationship's `related` nodes (outgoing; id, title, url). When you may change the node, `report` lists what falls short — a required field with no value ('missing'), or more values than allowed ('too_many'); a node that falls short is saved all the same. Counted from what you may read. Works for any node: a page, a document, a collection or one without a body.",
       inputSchema: { nodeId: z.string() },
     },
     'page:read',
@@ -48,7 +48,13 @@ export function registerSemanticTools({ user, tool, pageTool }: ToolRegistry): v
       const out = {
         classes: [
           ...(fields?.classes ?? []).map((c) => ({ id: c.id, slug: c.slug, name: c.label, inferred: false })),
-          ...(fields?.inferredClasses ?? []).map((c) => ({ id: c.id, slug: c.slug, name: c.label, inferred: true, inferredFrom: c.from.map((f) => f.id) })),
+          ...(fields?.inferredClasses ?? []).map((c) => ({
+            id: c.id,
+            slug: c.slug,
+            name: c.label,
+            inferred: true,
+            inferredFrom: c.from.map(({ label: _label, ...ground }) => ground),
+          })),
         ],
         fields: (fields?.fields ?? []).map((f) => ({
           name: f.name,

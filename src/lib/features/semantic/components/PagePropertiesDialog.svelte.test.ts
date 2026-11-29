@@ -102,4 +102,22 @@ describe('a classified page’s properties dialog', () => {
     await expect.element(dialog.getByLabelText(/^Priority/)).not.toBeInTheDocument();
     await expect.element(dialog.getByText(STATUS, { exact: true })).toBeVisible();
   });
+
+  it('names under the class picker, read-only, the classes the page has by inference and what each follows from', async () => {
+    render(PagePropertiesDialog, {
+      open: true,
+      nodeClassIds: [],
+      nodeClasses: [WORK_PACKAGE, REPORT],
+      onSetNodeClasses: async () => ({ ok: true }),
+      inferredClasses: [
+        { label: 'Agent', fromText: 'Person' },
+        { label: 'Person', fromText: 'its property Born, its relationship Wrote' },
+      ],
+    });
+    const dialog = screen.getByRole('dialog');
+    await expect
+      .element(dialog.getByText(/^Inferred:/))
+      .toHaveTextContent('Inferred: Agent (from Person), Person (from its property Born, its relationship Wrote)');
+    await expect.element(dialog.getByRole('combobox', { name: 'Classes', exact: true })).toHaveTextContent('No class');
+  });
 });

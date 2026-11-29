@@ -15,7 +15,8 @@ export interface NodeMetaProperty {
 
 export type RenameResult = { ok: true; title: string; slug: string } | { ok: false; error: string };
 export type SetTagsResult = { ok: true; tags: string[] } | { ok: false };
-export type SetPropertiesResult = { ok: true; properties: NodeMetaProperty[] } | { ok: false };
+/** `inferredClassIds`: the classes the node is of by inference afterwards, for the writer. */
+export type SetPropertiesResult = { ok: true; properties: NodeMetaProperty[]; inferredClassIds?: string[] } | { ok: false };
 export type SetVisibilityResult = { ok: true; visibility: string | null } | { ok: false };
 export type SetSharesResult = { ok: true; shares: string[] } | { ok: false };
 export type OkOrError = { ok: true } | { ok: false; error: string };
@@ -52,7 +53,7 @@ export function nodeMetaClient(kind: NodeApiKind, id: string) {
       const res = await patchJson(kind, id, { properties });
       if (!res.ok) return { ok: false };
       const body = await res.json();
-      return { ok: true, properties: body.properties ?? [] };
+      return { ok: true, properties: body.properties ?? [], inferredClassIds: body.inferredClassIds };
     },
 
     // Every class the node is to have; none leaves it its own type alone.

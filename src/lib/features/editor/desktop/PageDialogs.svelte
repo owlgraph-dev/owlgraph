@@ -123,4 +123,5 @@
   {locale}
   {onSetLocale}
   fields={nodeFields?.fields ?? []}
+  inferredClasses={nodeFields?.inferredClasses ?? []}
 />

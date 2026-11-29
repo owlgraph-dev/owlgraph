@@ -46,12 +46,14 @@ const cls = async (label: string, parentId: string | null = null) => upsertNodeC
 const page = async () => createPage(`Inferred ${++made}`, admin);
 
 const NODES = `query($filter: NodeFilter!, $inference: Boolean) {
-  nodes(filter: $filter, first: 50, inference: $inference) { id classes { id inferred inferredFrom } }
+  nodes(filter: $filter, first: 50, inference: $inference) { id classes { id inferred inferredFrom { kind classId property relationshipType end } } }
 }`;
 const TRAVERSE = `query($query: TraversalQuery!, $inference: Boolean) {
   traverse(query: $query, first: 50, inference: $inference) { id }
 }`;
-type Hit = { id: string; classes: { id: string; inferred: boolean; inferredFrom: string[] }[] };
+type Ground = { kind: string; classId: string | null; property: string | null; relationshipType: string | null; end: string | null };
+type Hit = { id: string; classes: { id: string; inferred: boolean; inferredFrom: Ground[] }[] };
+const fromClass = (classId: string): Ground => ({ kind: 'CLASS', classId, property: null, relationshipType: null, end: null });
 
 async function nodes(filter: unknown, inference?: boolean): Promise<Hit[]> {
   const res = await graphql({ schema, source: NODES, variableValues: { filter, inference }, contextValue: { user: admin } });
@@ -125,7 +127,7 @@ describe('the terms', () => {
     await stateRelationship(admin, { sourceId: a.id, targetId: b.id, relationshipType: wrote.slug });
     expect((await getNodeProperties(a.id, admin)).map((p) => [p.name, p.value])).toContainEqual([born.name, '1815']);
     expect((await getNodeRelationships(admin, a.id, { type: wrote.slug })).map((r) => r.node.id)).toEqual([b.id]);
-    for (const node of [a, b]) expect(await getNodeClassRefs(node.id, { inferred: true })).toEqual([]);
+    for (const node of [a, b]) expect(await getNodeClassRefs(node.id, { inferred: true, viewer: admin })).toEqual([]);
     const hits = await nodes({ intrinsic: { field: 'CLASS_ID', operator: 'IN', values: [person.id, book.id] } });
     expect(only(hits, [a.id, b.id])).toEqual([]);
   });
@@ -142,7 +144,7 @@ describe('inference', () => {
     const offered = (await getNodeFields(node.id, admin))!;
     expect(offered.classes.map((c) => c.id)).toEqual([audit.id]);
     // Inferred, by name, each with the stated class it follows from.
-    expect(offered.inferredClasses.map((c) => [c.id, c.from.map((f) => f.id)])).toEqual([
+    expect(offered.inferredClasses.map((c) => [c.id, c.from.map((f) => (f.kind === 'class' ? f.classId : f.kind))])).toEqual([
       [report.id, [audit.id]],
       [work.id, [audit.id]],
     ]);
@@ -151,8 +153,8 @@ describe('inference', () => {
     expect(only(hits, [node.id, other.id])).toEqual([node.id]);
     expect(hits.find((h) => h.id === node.id)!.classes).toEqual([
       { id: audit.id, inferred: false, inferredFrom: [] },
-      { id: report.id, inferred: true, inferredFrom: [audit.id] },
-      { id: work.id, inferred: true, inferredFrom: [audit.id] },
+      { id: report.id, inferred: true, inferredFrom: [fromClass(audit.id)] },
+      { id: work.id, inferred: true, inferredFrom: [fromClass(audit.id)] },
     ]);
   });
 

@@ -66,5 +66,5 @@ export async function traverse(user: SessionUser | null, args: TraverseArgs): Pr
     externalUrl: n.externalUrl,
     locale: n.locale
   }));
-  return inference ? withInferredClasses(hits) : hits;
+  return inference ? withInferredClasses(hits, user) : hits;
 }

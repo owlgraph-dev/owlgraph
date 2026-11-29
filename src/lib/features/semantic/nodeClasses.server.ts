@@ -19,7 +19,10 @@ import { localizedJson, parseLocalizedText } from '#lib/platform/i18n/localizedT
 import { PARAMETER_PREFIX, TERM_NAME_RE, prefixOf } from './vocabulary';
 import { orderClassTree } from './nodeClassTree';
 import { nodePath } from '#lib/features/nodes/index.ts';
-import type { NodeClassOption, NodeClassRef } from './nodeClass';
+import { sameGround, type ClassGround, type NodeClassOption, type NodeClassRef } from './nodeClass';
+import { domainRangeClassRows, domainRangeClasses } from './inference.server';
+
+type Viewer = { id: string; role: string } | null;
 import { CodedError } from '#lib/platform/codedError.ts';
 
 // label and description are stored LocalizedText; each channel resolves them (docs/architecture/languages.md).
@@ -101,12 +104,17 @@ export async function getNodeClassBySlug(slug: string): Promise<NodeClassRow | n
   return row ?? null;
 }
 
-// The classes of readable nodes and every class above them. Never the whole
+// The classes of readable nodes — stated, or by a domain or a range from what
+// the viewer may read — and every class above them. Never the whole
 // catalogue, so a picker shows no class that only hidden content carries.
-export async function listClassIdsInUse(user: { id: string; role: string } | null): Promise<Set<string>> {
+export async function listClassIdsInUse(user: Viewer): Promise<Set<string>> {
   const rows = await db<{ id: string }[]>`
-    with recursive used as (
-      select distinct s.class_id as id from node_class_statements s join nodes n on n.id = s.node_id where ${readableNodes(user, 'n')}
+    with recursive used(id) as (
+      select id from (
+        select s.class_id as id from node_class_statements s join nodes n on n.id = s.node_id where ${readableNodes(user, 'n')}
+        union
+        select dr.class_id from (${domainRangeClassRows(user, (alias) => readableNodes(user, alias))}) dr
+      ) base
       union
       select c.parent_id from node_classes c join used on used.id = c.id where c.parent_id is not null
     )
@@ -275,29 +283,42 @@ export function toClassRefs(stored: readonly StoredClassRef[], label = labelCach
     .sort((a, b) => compareLabels(a.name, b.name) || a.slug.localeCompare(b.slug));
 }
 
-/** Every class a node states, named in the request's language. */
-/** The classes a node states; with `inferred`, then those it is of by subclass. */
-export async function getNodeClassRefs(nodeId: string, opts: { inferred?: boolean } = {}): Promise<NodeClassRef[]> {
+/** The classes a node states; with `inferred`, then those it is of by inference for `viewer`, who may read the node. */
+export async function getNodeClassRefs(nodeId: string, opts: { inferred?: false } | { inferred: true; viewer: Viewer } = {}): Promise<NodeClassRef[]> {
   const [row] = await db<{ classes: StoredClassRef[] }[]>`select ${db.unsafe(nodeClassesColumn())} from nodes n where n.id = ${nodeId}`;
   const classes = toClassRefs(row?.classes ?? []);
   if (!opts.inferred) return classes;
-  const [withInferred] = await withInferredClasses([{ classes }]);
+  const [withInferred] = await withInferredClasses([{ id: nodeId, classes }], opts.viewer);
   return withInferred.classes;
 }
 
+/** The ids of the classes a node is of by inference for `viewer`, sorted: what a write answers, so the editor knows when to reload its fields. */
+export async function getInferredClassIds(nodeId: string, viewer: Viewer): Promise<string[]> {
+  const classes = await getNodeClassRefs(nodeId, { inferred: true, viewer });
+  return classes.filter((c) => c.inferredFrom).map((c) => c.id).sort();
+}
+
 /**
- * The classes of each of `ids` the viewer may read, each with every class above
- * it (docs/features/006-semantic-layer.md, criterion 18). A node they may not
- * read, or none at all, has no class for them.
+ * The classes of each of `ids` the viewer may read — stated, or by a domain or
+ * a range from what they may read — each with every class above it
+ * (docs/features/006-semantic-layer.md, criteria 18, 21 and 25). A node they
+ * may not read, or none at all, has no class for them.
  */
-export async function classesOfReadableNodes(user: { id: string; role: string } | null, ids: readonly string[]): Promise<Map<string, Set<string>>> {
+export async function classesOfReadableNodes(user: Viewer, ids: readonly string[]): Promise<Map<string, Set<string>>> {
   const out = new Map<string, Set<string>>(ids.map((id) => [id, new Set<string>()]));
   const wanted = ids.filter((id) => isUuid(id));
   if (wanted.length === 0) return out;
+  const readable = (await db<{ id: string }[]>`select n.id from nodes n where n.id = any(${wanted}::uuid[]) and ${readableNodes(user, 'n')}`).map((r) => r.id);
+  if (readable.length === 0) return out;
+  const byDomainRange = await domainRangeClasses(user, readable);
+  const pairs = [...byDomainRange].flatMap(([nodeId, classes]) => [...classes.keys()].map((classId) => [nodeId, classId] as const));
   const rows = await db<{ node_id: string; id: string }[]>`
     with recursive up(node_id, id) as (
-      select s.node_id, s.class_id from node_class_statements s join nodes n on n.id = s.node_id
-      where s.node_id = any(${wanted}::uuid[]) and ${readableNodes(user, 'n')}
+      select node_id, class_id from (
+        select s.node_id, s.class_id from node_class_statements s where s.node_id = any(${readable}::uuid[])
+        union
+        select t.node_id, t.class_id from unnest(${pairs.map((p) => p[0])}::uuid[], ${pairs.map((p) => p[1])}::uuid[]) as t(node_id, class_id)
+      ) base
       union
       select up.node_id, c.parent_id from up join node_classes c on c.id = up.id where c.parent_id is not null
     )
@@ -307,30 +328,50 @@ export async function classesOfReadableNodes(user: { id: string; role: string } 
 }
 
 /**
- * Inference by subclass (docs/features/006-semantic-layer.md, criterion 18):
- * each of `items`' stated classes, then every ancestor of them it does not
- * state, marked inferred with the stated classes it follows from, in the order
- * of their names. One walk of the class tree for all of them; nothing stored.
+ * Inference for `viewer` (docs/features/006-semantic-layer.md, criteria 18,
+ * 21 and 25): each of `items`' stated classes, then the classes it is of by a
+ * domain or a range from what the viewer may read and — unless `ancestors` is
+ * false — every class above one it has, each marked inferred with what it
+ * follows from, in the order of their names. The viewer may read the items
+ * themselves. One read of the statements and one walk of the class tree for
+ * all of them; nothing stored.
  */
-export async function withInferredClasses<T extends { classes: NodeClassRef[] }>(items: T[]): Promise<T[]> {
-  const stated = [...new Set(items.flatMap((i) => i.classes.map((c) => c.id)))];
-  if (stated.length === 0) return items;
-  const rows = await db<{ start_id: string; id: string; slug: string; label: LocalizedText }[]>`
-    with recursive up(start_id, id) as (
-      select c.id, c.parent_id from node_classes c where c.id = any(${stated}::uuid[]) and c.parent_id is not null
-      union
-      select up.start_id, c.parent_id from up join node_classes c on c.id = up.id where c.parent_id is not null
+export async function withInferredClasses<T extends { id: string; classes: NodeClassRef[] }>(
+  items: T[],
+  viewer: Viewer,
+  opts: { ancestors?: boolean } = {}
+): Promise<T[]> {
+  if (items.length === 0) return items;
+  const ancestors = opts.ancestors !== false;
+  const byDomainRange = await domainRangeClasses(viewer, items.map((i) => i.id));
+  const base = new Set([...items.flatMap((i) => i.classes.map((c) => c.id)), ...[...byDomainRange.values()].flatMap((classes) => [...classes.keys()])]);
+  if (base.size === 0) return items;
+  const rows = await db<{ start_id: string; id: string; slug: string; label: LocalizedText; distance: number }[]>`
+    with recursive up(start_id, id, distance) as (
+      select c.id, c.id, 0 from node_classes c where c.id = any(${[...base]}::uuid[])
+      union all
+      select up.start_id, c.parent_id, up.distance + 1 from up join node_classes c on c.id = up.id
+      -- A depth no tree reaches: a cycle stops here.
+      where c.parent_id is not null and ${ancestors} and up.distance < 64
     )
-    select up.start_id, c.id, c.slug, c.label from up join node_classes c on c.id = up.id`;
+    select up.start_id, c.id, c.slug, c.label, up.distance from up join node_classes c on c.id = up.id`;
   const label = labelCache();
+  const known = new Map(rows.map((r) => [r.id, r]));
   return items.map((item) => {
     const own = new Set(item.classes.map((c) => c.id));
     const inferred = new Map<string, NodeClassRef>();
-    for (const r of rows) {
-      if (!own.has(r.start_id) || own.has(r.id)) continue;
-      const ref = inferred.get(r.id) ?? { id: r.id, slug: r.slug, name: label(r.slug, r.label), origins: [], inferredFrom: [] };
-      if (!ref.inferredFrom!.includes(r.start_id)) ref.inferredFrom!.push(r.start_id);
-      inferred.set(r.id, ref);
+    const add = (id: string, ground: ClassGround) => {
+      const r = known.get(id);
+      if (own.has(id) || !r) return;
+      const ref = inferred.get(id) ?? { id, slug: r.slug, name: label(r.slug, r.label), origins: [], inferredFrom: [] };
+      if (!ref.inferredFrom!.some((g) => sameGround(g, ground))) ref.inferredFrom!.push(ground);
+      inferred.set(id, ref);
+    };
+    const fromDomainRange = byDomainRange.get(item.id) ?? new Map<string, ClassGround[]>();
+    for (const [classId, grounds] of fromDomainRange) for (const g of grounds) add(classId, g);
+    if (ancestors) {
+      const starts = new Set([...own, ...fromDomainRange.keys()]);
+      for (const r of rows) if (r.distance > 0 && starts.has(r.start_id)) add(r.id, { kind: 'class', classId: r.start_id });
     }
     const extra = [...inferred.values()].sort((a, b) => compareLabels(a.name, b.name) || a.slug.localeCompare(b.slug));
     return extra.length ? { ...item, classes: [...item.classes, ...extra] } : item;
