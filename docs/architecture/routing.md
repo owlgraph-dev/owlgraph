@@ -298,7 +298,9 @@ Endpoints that serve or mutate content programmatically — `/api/pages/*`,
 never do. So the media-serving routes live at `/api/media/[id]`,
 `/api/media/avatar/[userId]` and `/api/media/branding/logo/[id]` — one
 backend concern, one space. New routes that serve bytes or accept
-mutations should follow the same placement.
+mutations should follow the same placement. The versioned public API answers
+under `/api/<version>/` ([api.md](api.md)), its endpoints declared with
+their description.
 
 ## Errors
 

@@ -45,6 +45,8 @@ export const API_ERRORS = {
   // The agents' server: no bearer token, or one that names nobody.
   token_required: { status: 401, message: (_, o) => m.api_error_token_required({}, o) },
   forbidden: { status: 403, message: (_, o) => m.api_error_forbidden({}, o) },
+  // The public API, from a browser on an origin the operator does not allow (API_ALLOWED_ORIGINS).
+  origin_not_allowed: { status: 403, message: (_, o) => m.api_error_origin_not_allowed({}, o) },
   // Missing and unreadable alike (docs/architecture/authorization.md): `kind` words the sentence.
   not_found: { status: 404, message: (d, o) => (NOT_FOUND[str(d.kind)] ?? ((x: Locale) => m.api_error_not_found({}, x)))(o) },
   method_not_allowed: { status: 405, message: (_, o) => m.api_error_method_not_allowed({}, o) },

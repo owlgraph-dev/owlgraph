@@ -24,6 +24,8 @@ export const PUBLIC_ROUTES: ReadonlySet<string> = new Set<string>([
   // AGPL-3.0 §13: offered to everyone who uses the site.
   '/-/about',
   '/-/license',
+  // The public API's description: documentation, the same for everyone (docs/architecture/api.md).
+  '/api/v1/openapi.json',
   ...auth,
   ...site,
   ...reader,

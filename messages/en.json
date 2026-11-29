@@ -2226,6 +2226,7 @@
 	"api_error_unauthorized": "Sign in to do this.",
 	"api_error_token_required": "Provide a valid bearer token. Create one under Settings → API tokens.",
 	"api_error_forbidden": "You don't have permission to do this.",
+	"api_error_origin_not_allowed": "Requests from this website are not allowed.",
 	"api_error_not_found": "This doesn't exist, or you can't open it.",
 	"api_error_not_found_page": "This page doesn't exist, or you can't open it.",
 	"api_error_not_found_document": "This document doesn't exist, or you can't open it.",

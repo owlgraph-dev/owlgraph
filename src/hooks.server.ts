@@ -22,6 +22,8 @@ import { secretKeySummary } from '#lib/platform/secretBox.server.ts';
 import { baseIriSummary } from '#lib/platform/baseIri.server.ts';
 import { allowSelfFraming, applyStylePolicy, generateNonce, CSP_REPORT_PATH, STYLE_SRC_PHASE } from '#lib/platform/csp.ts';
 import { PUBLIC_ROUTES } from '#lib/shell/publicRoutes.ts';
+import { applyApiV1Headers, gateApiV1, isApiV1 } from '#lib/shell/api/gate.server.ts';
+import { allowedOriginsSummary } from '#lib/platform/apiOrigins.ts';
 import { styleRouteKind } from '#lib/platform/cspRoutes.ts';
 import { refreshSpaceCache } from '#lib/features/spaces/server.ts';
 import { paraglideMiddleware } from '#lib/paraglide/server.js';
@@ -59,6 +61,8 @@ function configSummary(): Record<string, string> {
     ORIGIN: show('ORIGIN'),
     // The base IRI in use: BASE_IRI, else ORIGIN (docs/guides/deployment.md, "The base IRI").
     BASE_IRI: baseIriSummary(),
+    // The origins whose browsers may call the public API (docs/architecture/api.md, "Origins").
+    API_ALLOWED_ORIGINS: allowedOriginsSummary(),
     BODY_SIZE_LIMIT: show('BODY_SIZE_LIMIT'),
     ADDRESS_HEADER: show('ADDRESS_HEADER'),
     XFF_DEPTH: show('XFF_DEPTH'),
@@ -191,10 +195,24 @@ const serve = async (event: RequestEvent, resolve: Parameters<Handle>[0]['resolv
   }
 
   const sessionToken = event.cookies.get('session');
-  event.locals.user = await getSessionUser(sessionToken, event.locals.log);
+  // The public API's version (docs/architecture/api.md): an origin it does not
+  // allow is refused, a bearer token acts as its person, and a session counts
+  // only from the app's own pages (shell/api/gate.server.ts).
+  const apiV1 = isApiV1(event.url.pathname);
+  let crossOrigin: string | null = null;
+  let viaToken = false;
+  if (apiV1) {
+    const gate = await gateApiV1(event, { ip, anonymousLocale: () => anonymousLocale(event), readSession: () => getSessionUser(sessionToken, event.locals.log) });
+    if (gate.answer) return gate.answer;
+    event.locals.user = gate.user;
+    viaToken = gate.viaToken;
+    crossOrigin = gate.crossOrigin;
+  } else {
+    event.locals.user = await getSessionUser(sessionToken, event.locals.log);
+  }
   // sessions.id, which a connect in progress is bound to
-  // (features/pluginHost/connections.server.ts).
-  event.locals.sessionId = event.locals.user && sessionToken ? hashToken(sessionToken) : null;
+  // (features/pluginHost/connections.server.ts). A token's request has none.
+  event.locals.sessionId = event.locals.user && sessionToken && !viaToken ? hashToken(sessionToken) : null;
   // Rebound now the viewer is known; the rate-limit lines above stay anonymous.
   event.locals.log = requestLogger(event.locals.reqId, event.route.id, event.locals.user?.id ?? null);
   // Every <style> this response renders carries it (platform/styleNonce.ts).
@@ -214,7 +232,11 @@ const serve = async (event: RequestEvent, resolve: Parameters<Handle>[0]['resolv
       resourceId: event.route.id ?? undefined,
       via: event.url.pathname.startsWith('/api/') ? 'api' : 'route',
     });
-    if (event.url.pathname.startsWith('/api/')) return apiError('unauthorized', {}, { locale: await anonymousLocale(event) });
+    if (event.url.pathname.startsWith('/api/')) {
+      const refused = apiError('unauthorized', {}, { locale: await anonymousLocale(event), headers: apiV1 ? { 'www-authenticate': 'Bearer' } : {} });
+      if (apiV1) applyApiV1Headers(refused.headers, crossOrigin);
+      return refused;
+    }
     const redirectTo = encodeURIComponent(event.url.pathname + event.url.search);
     return new Response(null, { status: 303, headers: { location: `/login?redirect=${redirectTo}` } });
   }
@@ -247,6 +269,7 @@ const serve = async (event: RequestEvent, resolve: Parameters<Handle>[0]['resolv
     const styleRoute = styleRouteKind(event.route.id);
     applyStyleSrc(response.headers, styleRoute, event.locals.styleNonce);
     response.headers.set('x-content-type-options', 'nosniff');
+    if (apiV1) applyApiV1Headers(response.headers, crossOrigin);
     // Only the Mermaid render frame may be framed, and only by this origin
     // (its CSP says frame-ancestors 'self'; this is the legacy header's echo).
     response.headers.set('x-frame-options', styleRoute === 'frame' ? 'SAMEORIGIN' : 'DENY');

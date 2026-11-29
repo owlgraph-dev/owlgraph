@@ -36,9 +36,10 @@ this section designates as public. For this release they are:
   allows it ([Boundaries](#boundaries), rule 8), meaning the contract, the
   content feature's index, editor and listing entries, the design system's
   barrel and icons, HTML escaping and localized text.
-- **The public network API:** the GraphQL API at `/api/graphql`, the agents'
-  MCP server ([mcp.md](mcp.md)), and the HTTP endpoints under `/api/` that
-  these docs describe.
+- **The public network API:** every endpoint of the versioned API under
+  `/api/v1/` that its description lists ([api.md](api.md)), the GraphQL API
+  at `/api/graphql`, the agents' MCP server ([mcp.md](mcp.md)), and the HTTP
+  endpoints under `/api/` that these docs describe.
 
 Everything else is internal, even where it can be reached: the other features
 and their modules, the shell, the database and its tables, and the pages' own

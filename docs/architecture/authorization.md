@@ -22,7 +22,9 @@ matching SvelteKit's route pattern, e.g. `/[[space=space]]/[slug]`) that may be
 reached without a session at all. A route **not** on this list is private by default: an
 unauthenticated request is 303-redirected to `/login` (401 for `/api/*`) before its
 `load`/handler ever executes — and thus before any `can()` or visibility check below
-gets a chance to run.
+gets a chance to run. Under `/api/v1/` the request's person comes first from its
+bearer token, and a session counts only for the app's own pages
+([api.md](api.md#credentials)); the gate then holds as everywhere.
 
 Being on the allowlist doesn't mean "no authorization" — it means the route is fully
 responsible for its own. Two shapes show up among the current entries:
