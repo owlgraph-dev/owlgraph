@@ -62,16 +62,16 @@ template it enters *parameter mode* and defines an abstract slot with a
 **free local name** (not chosen from the property vocabulary) and a
 **declared datatype**, stored as the same `semanticProperty` mark with
 `propName = parameter:<name>` plus a `paramType` attr. In normal content the
-same button annotates a real property (group + name).
+same button annotates a real property (vocabulary + name).
 
-`parameter` is a **reserved group** (`PARAMETER_GROUP` in
-`src/lib/features/semantic/propertyGroups.ts`), reserved in code only: there is deliberately
-no `property_groups` row for it. Nothing references the group by foreign key
-— parameters never create property definitions and never reach
-`node_properties` (`collectProperties` stops at the query-block boundary and
-skips parameter-group marks anywhere) — so never creating the row is what
-keeps it out of every group listing and picker, and the server refuses to
-create a group, definition or manual property in that namespace. A bound
+`parameter` is a **reserved prefix** (`PARAMETER_PREFIX` in
+`src/lib/features/semantic/vocabulary.ts`), reserved in code: no vocabulary
+has it ([semantic-layer.md](semantic-layer.md#vocabularies)). Parameters
+never create property definitions and never reach `node_properties` or
+`edge_properties` (`collectProperties` stops at the query-block boundary and
+skips parameter marks anywhere) — so no list of the schema or picker shows
+them, and the server refuses a vocabulary, a term or a value under the
+prefix. A bound
 parameter renders as plain text on the public page, never as a
 `data-prop` span: the slot is not a claim about the embedding page.
 
@@ -108,7 +108,10 @@ redirected there.
 
 A token's binding key is the raw key as written, so `{{{title}}}`
 direct-matches the intrinsic title and `{{{core:status}}}` the property, and
-a mapping entry for that key redirects or transforms it. A mark parameter
+a mapping entry for that key redirects or transforms it. A bare property
+name — one of the instance's own vocabulary, or used with no definition —
+that is also an intrinsic key binds in the intrinsic field's place: a node's
+`title` property, when it has one, is what `{{{title}}}` reads. A mark parameter
 `parameter:x` and a token `{{{x}}}` are therefore two different keys (the
 token direct-matches a field `x`, the mark never does); the mapping marks
 token-declared rows with an HTML origin so both can be told apart. One
@@ -252,7 +255,7 @@ vocabulary): `HAS` one tag (`value`), or `HAS_ANY` / `HAS_ALL` / `HAS_NONE`
 of a list (`values`); tags are matched case-insensitively, the same way the
 tag editor de-duplicates them, and the SQL is a per-node correlated lookup
 on `node_tags` (see [semantic-layer.md](semantic-layer.md#querying-by-tag)).
-The `propertyDefinitions`, `relationshipTypes`, `nodeClasses` and `tags`
+The `vocabularies`, `propertyDefinitions`, `relationshipTypes`, `nodeClasses` and `tags`
 queries expose the catalogues a client needs to build these conditions.
 
 A result `ContentNode` carries the same intrinsic fields as ids

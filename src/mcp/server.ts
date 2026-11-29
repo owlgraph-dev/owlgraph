@@ -13,6 +13,7 @@ import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/
 import { getUserByToken, type SessionUser } from '../lib/features/auth/server';
 import { RateLimiter } from '../lib/platform/rateLimit';
 import { secretKeySummary } from '../lib/platform/secretBox.server';
+import { baseIriSummary } from '../lib/platform/baseIri.server';
 import { sourceInfo } from '../lib/platform/source.server';
 import {
   logEvent,
@@ -174,6 +175,8 @@ if (process.env.MCP_DISABLE_LISTEN !== '1') {
       nodeEnv: process.env.NODE_ENV ?? 'development',
       config: {
         MCP_PORT: String(port),
+        // The base IRI in use: BASE_IRI, else ORIGIN (docs/guides/deployment.md, "The base IRI").
+        BASE_IRI: baseIriSummary(),
         ADDRESS_HEADER: process.env.ADDRESS_HEADER || '(unset)',
         XFF_DEPTH: process.env.XFF_DEPTH || '(unset)',
         // Never summarized — it embeds APP_DB_PASSWORD.

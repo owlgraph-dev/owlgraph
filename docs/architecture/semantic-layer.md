@@ -11,11 +11,12 @@ The semantic layer is built from three primitives:
 
 | Primitive | What it is | Storage |
 |---|---|---|
-| **Property** | An attribute of a node, always `group:name` (e.g. `core:status`) | `property_groups`, `property_definitions`, values in `node_properties` |
+| **Property** | An attribute of a node, named `prefix:name` (e.g. `core:status`) | `property_definitions`, values in `node_properties` |
 | **Relationship** | A typed edge between two nodes | `relationship_types`, `edges.relationship_type`, `edge_properties` |
-| **Class** | What kinds of thing the node is — positions in the class hierarchy, each implying a property group | `node_classes` (a single-parent tree), `node_class_statements` |
+| **Class** | What kinds of thing the node is — positions in the class hierarchy, each naming a vocabulary for its fields | `node_classes` (a single-parent tree), `node_class_statements` |
 
-Properties and relationships are documented where they are used
+Each is a term of a [vocabulary](#vocabularies). Properties and
+relationships are documented where they are used
 ([dynamic-rendering.md](dynamic-rendering.md) for how queries read them);
 this page is mostly about the third leg.
 
@@ -29,6 +30,65 @@ MCP `list_property_names` tool names the names in use on those nodes, each
 with how many times it occurs on them. A name only content hidden from the
 caller carries is neither named nor counted, as with
 [tags](#querying-by-tag).
+
+## Vocabularies
+
+Every term — a property, a relationship type, a class — belongs to one
+**vocabulary**: a **prefix** and a **namespace IRI**
+([decision 0021](../adr/0021-the-semantic-layer-follows-rdfs-and-owl-and-a-class-has-a-shape.md),
+[decision 0028](../adr/0028-a-nodes-iri-is-built-on-its-id.md)). A term is
+named `prefix:name` — `core:status`, `schema:author` — or by its name alone
+in the **instance's own vocabulary**, whose prefix is empty: `contains`,
+`topic`. A prefix and a name keep to letters, digits, hyphens and
+underscores, so a name stays fit for an IRI
+(`src/lib/features/semantic/vocabulary.ts`). Within a vocabulary no two
+classes share a name, and a property and a relationship type never do;
+terms of two vocabularies may.
+
+`vocabularies` holds one row per prefix
+(`src/lib/features/semantic/vocabularies.server.ts`). A term keeps its full
+name where it always was — `property_definitions.name`,
+`relationship_types.slug`, `node_classes.slug` — with its vocabulary beside
+it, and a check ties the two, so every name stored in content, a filter or a
+template means what it meant. A vocabulary has a label and a description in
+each of the site's languages ([Labels](#labels)).
+
+**The namespace IRI** is the one a schema manager sets — a published
+vocabulary's, such as Dublin Core's (`http://purl.org/dc/terms/`) or
+schema.org's, so the instance's terms are those terms — or, when none is
+set, one under the instance's base IRI
+([deployment.md](../guides/deployment.md#the-base-iri)):
+`<base>/-/vocabulary/<prefix>#`, and `<base>/-/vocabulary#` for the
+instance's own. A term's IRI is its vocabulary's namespace IRI followed by
+its name without the prefix, so changing a namespace IRI changes the IRI of
+every term under it. Nothing answers at these addresses yet.
+
+**Managing them.** Whoever may manage the schema (`vocabulary:manage`) makes
+a vocabulary under Settings → Semantic schema → Vocabularies and changes its
+label, description and IRI; the prefix never changes. A prefix that is
+taken, malformed or reserved is refused, and so is an IRI another
+vocabulary has. A vocabulary that holds a term, or gives a class or a kind
+of body its fields, or whose prefix a value on a node or an edge still uses,
+is not deleted; the instance's own never is. A term takes its vocabulary
+when it is made and keeps it.
+
+**A name with no definition** keeps working: it is stored, shown and found
+like any other, valued as text, and is in no class's fields. Its prefix
+needs no vocabulary — writing the name makes none, and a name in a stored
+filter or template holds none — and it is listed and counted only from the
+nodes its reader may read (the property catalogue above).
+
+**Two prefixes have a job.** `collection` is the vocabulary of the two
+properties a collection's `contains` edges carry ([Collections](#collections)).
+`parameter` is no vocabulary: it is reserved for a query template's
+parameters ([dynamic-rendering.md](dynamic-rendering.md#template-parameters)).
+No vocabulary, term or value — on a node or an edge — uses it, so a
+template's parameters appear in no list of the schema.
+
+**Datatypes.** A property is `text`, `longtext`, `number`, `date`,
+`boolean` or `url` (`src/lib/features/semantic/propertyDatatypes.ts`); a name
+without a definition is text. A value that names a node is a relationship,
+never a property.
 
 ## Where a statement comes from
 
@@ -126,10 +186,10 @@ property (a whole number) and, when an editor gave it one, what the
 collection calls it as `collection:label` — one text per language, which
 every surface that shows the edge resolves for its reader (the collection's
 page, `get_collection`, `get_relationships`, the graph). A member is in a
-collection once. The relationship type, its property group (`collection`)
+collection once. The relationship type, its vocabulary (`collection`)
 and the properties are ordinary schema rows — an admin sees, labels and
-describes them like any other, but defines no other property in the group and
-changes what none of them holds — made when the first member joins rather
+describes them like any other, but defines no other property in the
+vocabulary and changes what none of them holds — made when the first member joins rather
 than by a migration, so they return after an admin deletes the unused type
 or a test run empties the catalog. A quick link never types an edge
 `contains`: membership is the collection's own.
@@ -204,15 +264,15 @@ them, its members beside them as its linked documents.
 
 ### Fields up the chain
 
-A class carries a property group; a node's fields are, for each of its
-classes, the class's group plus every ancestor's group, walked nearest-first
-(own class, parent, …, the class at the top), and then the groups of its
-kind of body. An invoice under report shows the invoice fields and the
-report's; a document shows the `documents:` fields whatever its classes.
-Property identity is the full `group:name`, so two different groups never
-collide; the one genuine collision — the same group reached twice, at two
-levels, through two classes that share an ancestor, or by a class and the
-body — is resolved by taking it once, nearest-first along the classes in
+A class names a vocabulary for its fields; a node's fields are, for each of
+its classes, the properties of the class's vocabulary plus every ancestor's,
+walked nearest-first (own class, parent, …, the class at the top), and then
+those of its kind of body's vocabularies. An invoice under report shows the
+invoice fields and the report's; a document shows the `documents:` fields
+whatever its classes. Property identity is the full `prefix:name`, so two
+vocabularies never collide; the one genuine collision — the same vocabulary
+reached twice, at two levels, through two classes that share an ancestor, or
+by a class and the body — is resolved by taking it once, nearest-first along the classes in
 the order of their names and the body last, so a field is never shown twice
 (single inheritance keeps each chain linear, which is what makes "nearest"
 unambiguous).
@@ -233,37 +293,40 @@ The editor's class picker — a multi-select — offers every class, any number
 of them, and reads "No class" when none is chosen. Assignment is an ordinary
 content write (`page:write` and the node check), transported as `classIds`
 in the node's `PATCH` body, every class the node is to have; an empty list
-leaves it none. Admins define classes (key, label, description, **parent**,
-property group, optional overview page) under `/settings/schema/classes`, gated by
-`class:manage` — the same schema-vs-content split as property groups and
-relationship types. The four schema catalogues (properties, property groups,
-relationship types, classes) form the "Semantic schema" group of the
+leaves it none. Admins define classes (vocabulary and key, label,
+description, **parent**, the vocabulary of its fields, optional overview
+page) under `/settings/schema/classes`, gated by `class:manage` — the same
+schema-vs-content split as vocabularies and relationship types. The four
+schema catalogues (vocabularies, properties, relationship types, classes)
+form the "Semantic schema" group of the
 Settings under `/settings/schema/*` (see [settings.md](settings.md)
 and [design-system/overview.md](design-system/overview.md), "Settings pages"), each section
 its own route with its own `:manage` permission — the set a future
 knowledge-manager role would hold. The catalogue is the tree itself: rows come depth-first,
-indented by level, each showing its own group and how many groups it
-inherits from above; the parent picker offers none — the top — and every
+indented by level, each showing the vocabulary of its fields and how many
+it inherits from above; the parent picker offers none — the top — and every
 class but the class itself and its subtree. A class with subclasses, or one
 that nodes still carry, cannot be deleted; a class cannot be moved under
 itself or one of its subclasses.
 
 ### Class fields
 
-A class may carry one property group (`node_classes.property_group`,
-nullable), and a kind of body gives its nodes the groups
-`body_property_groups` lists for it, which no setting changes: the document
-kind the `documents:` group. A node's **class fields** are the accumulated
-definitions of every group on the chains of its classes and of its kind of
-body, each group once (`getNodeClassFields` in
-`src/lib/features/semantic/nodeClasses.server.ts`, merged by `mergeChainDefinitions` in
-`src/lib/features/semantic/propertyGroups.ts`). When more than one group contributes, the
-fields are captioned per group, naming where a group comes from — an
+A class may name one vocabulary for its fields
+(`node_classes.fields_vocabulary`, nullable), and a kind of body gives its
+nodes the fields of the vocabularies `body_field_vocabularies` lists for it,
+which no setting changes: the document kind the `documents` vocabulary's. A
+node's **class fields** are the accumulated definitions of every vocabulary
+on the chains of its classes and of its kind of body, each vocabulary once
+(`getNodeClassFields` in `src/lib/features/semantic/nodeClasses.server.ts`,
+merged by `mergeChainDefinitions` in
+`src/lib/features/semantic/classFields.ts`). When more than one vocabulary
+contributes, the fields are captioned per vocabulary, naming where one
+comes from — an
 ancestor class, or the node's kind of body — when that is not one of the
 node's own classes. The definitions are *presets over the existing property
 mechanisms*, not a third store: the class turns each definition into a slot
 — a field prefilled from the node's page-wide value when one is set, blank
-otherwise (`classPropertySlots` in `src/lib/features/semantic/propertyGroups.ts`) — shown in a
+otherwise (`classPropertySlots` in `src/lib/features/semantic/classFields.ts`) — shown in a
 collapsed **"class fields"** section of the properties dialog, right under
 the class selector and above the content-derived and page-wide lists.
 Collapsed, because marking a property in the content is the preferred way
@@ -281,7 +344,8 @@ canvas (metadata is a document's main content), and its dialog hides them so
 they never appear twice. A definition's description, when it has one, is the
 field's hint where the field is edited — `documents:source`, for instance,
 says it is the bibliographic source and not the document's link. A class
-with no group is a pure type — useful for querying alone.
+that names no vocabulary for its fields is a pure type — useful for querying
+alone.
 
 ### Querying by class
 
@@ -331,13 +395,13 @@ is not offered (filter-only): a node's classes are a set, so an ordering by
 ### Documents are a consumer, not a special case
 
 Document metadata (author, source, description, abstract) is the
-`documents:` property group, which the document kind of body gives every
-document. It reaches the document editor and read view through exactly the
+`documents` vocabulary's properties, which the document kind of body gives
+every document. It reaches the document editor and read view through exactly the
 class fields above: a new document, uploaded or linked
 ([documents.md](documents.md)), has no class, and an editor may give it
-classes (say, an invoice and a report), each carrying its own metadata group.
-Nothing in the field-rendering path knows about documents. The page and
-collection kinds give no group.
+classes (say, an invoice and a report), each naming the vocabulary of its
+own metadata. Nothing in the field-rendering path knows about documents. The
+page and collection kinds give no fields.
 
 ### Tags coexist
 
@@ -347,7 +411,7 @@ Tags and classes are different things and both stay:
 |---|---|---|
 | Who defines it | anyone, ad hoc | admins |
 | Cardinality | many per node, or none | many per node, or none |
-| Implies structure | no | yes (a property group, a place in the hierarchy) |
+| Implies structure | no | yes (the vocabulary of its fields, a place in the hierarchy) |
 | Purpose | informal, cross-cutting labels ("interesting", "2024") | explicit typing |
 
 ### Querying by tag
@@ -386,8 +450,8 @@ mechanism, not a primitive of its own.
 
 ## Labels
 
-Every property definition, property group, class and relationship type has
-an identifier (name, namespace, slug) and human-readable names — a label, a
+Every vocabulary, property definition, class and relationship type has an
+identifier (prefix, name, slug) and human-readable names — a label, a
 description, and for a relationship type an inverse label. The names are
 localized text, one string per language, resolved for the viewer by one
 fallback chain; the identifier never changes with the language, so queries,

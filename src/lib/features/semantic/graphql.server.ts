@@ -6,7 +6,7 @@
 import { GraphQLError } from 'graphql';
 import { builder } from '#lib/features/query/graphql/builder.server.ts';
 import { can } from '#lib/features/auth/server.ts';
-import { getPropertySuggestions, listRelationshipTypes, listNodeClasses, listTags, type RelationshipType, type PropertySuggestionRow, type NodeClassListRow, type NodePropertyValue } from '#lib/features/semantic/server.ts';
+import { getPropertySuggestions, listRelationshipTypes, listNodeClasses, listTags, listVocabularies, type RelationshipType, type PropertySuggestionRow, type NodeClassListRow, type NodePropertyValue, type VocabularyRow } from '#lib/features/semantic/server.ts';
 import type { StatementOrigin } from '#lib/features/nodes/index.ts';
 import { locales, type Locale } from '#lib/paraglide/runtime.js';
 import { localize, hasText, type LocalizedText } from '#lib/platform/i18n/localizedText.ts';
@@ -36,6 +36,29 @@ function translations(text: LocalizedText | null | undefined): { locale: Locale;
 }
 
 const LOCALE_ARG_DESCRIPTION = "The locale to resolve for; the request's interface language (the viewer's chosen language, else Accept-Language among the enabled languages, else the site default language) when omitted.";
+
+// Global vocabulary, gated like the property catalogue: both are semantic schema.
+const VocabularyType = builder.objectRef<VocabularyRow>('Vocabulary').implement({
+  description:
+    "A vocabulary (managed under Settings, see /settings/schema/vocabularies): a prefix and a namespace IRI that properties, relationship types and classes are named under — `prefix:name`, or the bare name in the instance's own vocabulary, whose prefix is empty. A term's IRI is its vocabulary's namespace IRI followed by its name without the prefix.",
+  fields: (t) => ({
+    prefix: t.exposeString('prefix', { description: "The prefix its terms' names start with; empty for the instance's own vocabulary. It never changes." }),
+    iri: t.string({
+      description: "The namespace IRI: the one set for it (a published vocabulary's, say), else one under the instance's base IRI.",
+      resolve: (v) => v.namespace,
+    }),
+    label: t.string({
+      args: { locale: t.arg({ type: LocaleType, description: LOCALE_ARG_DESCRIPTION }) },
+      resolve: (v, { locale }) => localize(v.label, v.prefix, locale ?? undefined),
+    }),
+    labels: t.field({ type: [LocalizedStringType], resolve: (v) => translations(v.label) }),
+    description: t.string({
+      args: { locale: t.arg({ type: LocaleType, description: LOCALE_ARG_DESCRIPTION }) },
+      resolve: (v, { locale }) => localize(v.description, '', locale ?? undefined),
+    }),
+    descriptions: t.field({ type: [LocalizedStringType], resolve: (v) => translations(v.description) }),
+  }),
+});
 
 const PropertyDefinitionType = builder.objectRef<PropertySuggestionRow>('PropertyDefinition').implement({
   description:
@@ -130,6 +153,16 @@ export const NodeProperty = builder.objectRef<NodePropertyValue>('NodeProperty')
 
 export function registerSemanticQueryFields(): void {
   builder.queryFields((t) => ({
+    vocabularies: t.field({
+      type: [VocabularyType],
+      description: "Every vocabulary, the instance's own first: the prefixes property, relationship-type and class names start with, and their namespace IRIs. Requires property:read (editor/admin).",
+      resolve: (_root, _args, ctx) => {
+        if (!can(ctx.user, 'property:read')) {
+          throw new GraphQLError('forbidden', { extensions: { code: 'FORBIDDEN' } });
+        }
+        return listVocabularies();
+      }
+    }),
     propertyDefinitions: t.field({
       type: [PropertyDefinitionType],
       description:

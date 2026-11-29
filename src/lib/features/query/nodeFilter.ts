@@ -81,7 +81,7 @@ export interface NodeFilterInput {
 
 // exists/notExists only where a node may have nothing: a body, a class, a link
 // document's address. An intrinsic startsWith is a VALUE prefix; a property's
-// startsWith is a NAME prefix selecting a whole property group.
+// startsWith is a NAME prefix selecting a whole vocabulary.
 export type IntrinsicFieldCategory = 'text' | 'date' | 'body' | 'space' | 'creator' | 'class' | 'externalUrl' | 'locale';
 
 export const INTRINSIC_FIELD_CATEGORY: Record<IntrinsicField, IntrinsicFieldCategory> = {
@@ -192,11 +192,10 @@ export function validateTagCondition(cond: TagConditionInput): void {
 }
 
 // startsWith is on every entry: a name prefix ("core:") selecting a whole
-// group, so it doesn't depend on the value's datatype.
+// vocabulary, so it doesn't depend on the value's datatype.
 const OPERATORS_BY_DATATYPE: Record<string, ReadonlySet<PropertyOperator>> = {
   text: new Set(['eq', 'neq', 'contains', 'exists', 'notExists', 'in', 'startsWith']),
   url: new Set(['eq', 'neq', 'contains', 'exists', 'notExists', 'in', 'startsWith']),
-  page: new Set(['eq', 'neq', 'contains', 'exists', 'notExists', 'in', 'startsWith']),
   number: new Set(['eq', 'neq', 'gt', 'gte', 'lt', 'lte', 'exists', 'notExists', 'in', 'startsWith']),
   date: new Set(['eq', 'neq', 'gt', 'gte', 'lt', 'lte', 'exists', 'notExists', 'in', 'startsWith']),
   boolean: new Set(['eq', 'neq', 'exists', 'notExists', 'startsWith'])

@@ -85,8 +85,8 @@ export const SETTINGS_TREE: SettingsGroup[] = [
     id: 'schema',
     label: m.settings_group_schema,
     items: [
+      { id: 'schema-vocabularies', href: '/settings/schema/vocabularies', action: 'vocabulary:manage', label: m.settings_item_schema_vocabularies_label, description: m.settings_item_schema_vocabularies_desc, keywords: m.settings_item_schema_vocabularies_kw },
       { id: 'schema-properties', href: '/settings/schema/properties', action: 'property:manage', label: m.settings_item_schema_properties_label, description: m.settings_item_schema_properties_desc, keywords: m.settings_item_schema_properties_kw },
-      { id: 'schema-groups', href: '/settings/schema/groups', action: 'property-group:manage', label: m.settings_item_schema_groups_label, description: m.settings_item_schema_groups_desc, keywords: m.settings_item_schema_groups_kw },
       { id: 'schema-relationships', href: '/settings/schema/relationships', action: 'relationship:manage', label: m.settings_item_schema_relationships_label, description: m.settings_item_schema_relationships_desc, keywords: m.settings_item_schema_relationships_kw },
       { id: 'schema-classes', href: '/settings/schema/classes', action: 'class:manage', label: m.settings_item_schema_classes_label, description: m.settings_item_schema_classes_desc, keywords: m.settings_item_schema_classes_kw },
     ],

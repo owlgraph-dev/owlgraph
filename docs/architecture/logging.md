@@ -452,7 +452,7 @@ more than `settings.changed` would say. The other 15, and their permissions:
 | `pages/routes/settings.colorScheme.server.ts` | `color-scheme` | `branding:manage` |
 | `semantic/routes/settings.schemaProperties.server.ts` | `schema.properties` | `property:manage` |
 | `semantic/routes/settings.schemaClasses.server.ts` | `schema.classes` | `class:manage` |
-| `semantic/routes/settings.schemaGroups.server.ts` | `schema.groups` | `property-group:manage` |
+| `semantic/routes/settings.schemaVocabularies.server.ts` | `schema.vocabularies` | `vocabulary:manage` |
 | `semantic/routes/settings.schemaRelationships.server.ts` | `schema.relationships` | `relationship:manage` |
 | `site/routes/settings.branding.server.ts` | `branding` | `branding:manage` |
 | `site/routes/settings.footer.server.ts` | `footer` | `footer:manage` |

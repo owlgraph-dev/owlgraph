@@ -32,7 +32,7 @@ let viewer: SessionUser;
 beforeAll(async () => {
   [admin, editorA, editorC, viewer] = await Promise.all([userOf('admin'), userOf('editorA'), userOf('editorC'), userOf('viewer')]);
   // A relationship's properties are shown by their definitions.
-  await upsertPropertyDefinition({ localName: 'year', groupSlug: 'core', datatype: 'number' });
+  await upsertPropertyDefinition({ localName: 'year', vocabulary: 'core', datatype: 'number' });
 });
 
 let made = 0;

@@ -80,8 +80,8 @@ const real = {
   space: '',
   page: '',
   editorsPage: '',
-  group: 'guards',
-  emptyGroup: 'guards-empty',
+  vocabulary: 'guards',
+  emptyVocabulary: 'guards-empty',
   property: 'guards:swept',
   relationship: 'guards-rel',
   nodeClass: '',
@@ -135,10 +135,10 @@ function integrationFields(path: string, stage: 'setup' | 'sweep'): Record<strin
 const FIELDS: Record<string, (action: string, path: string) => Record<string, string>> = {
   '/settings/users': () => ({ id: real.user, email: 'swept@guards.test', name: 'Swept', password: PASSWORD, role: 'admin', active: 'false' }),
   '/settings/spaces': () => ({ id: real.space, name: 'Swept space', slug: 'swept-space', accessLevel: 'public', members: real.user }),
-  '/settings/schema/properties': () => ({ name: real.property, localName: 'swept', groupSlug: real.group, ...label('Changed'), datatype: 'number' }),
-  // A group with no property in it, which deleting would remove.
-  '/settings/schema/groups': (action) => ({ slug: action === 'delete' ? real.emptyGroup : real.group, ...label('Changed') }),
-  '/settings/schema/relationships': () => ({ slug: real.relationship, ...label('Changed'), propertyNames: real.property }),
+  '/settings/schema/properties': () => ({ name: real.property, localName: 'swept', vocabulary: real.vocabulary, ...label('Changed'), datatype: 'number' }),
+  // A vocabulary with no term in it, which deleting would remove.
+  '/settings/schema/vocabularies': (action) => ({ mode: 'edit', prefix: action === 'delete' ? real.emptyVocabulary : real.vocabulary, ...label('Changed') }),
+  '/settings/schema/relationships': () => ({ slug: real.relationship, name: real.relationship, ...label('Changed'), propertyNames: real.property }),
   '/settings/schema/classes': () => ({ id: real.nodeClass, slug: 'guards-class', ...label('Changed'), parentId: real.parentClass }),
   '/settings/branding': (action) => ({
     id: /TypographyToken$/.test(action) ? real.token : real.paragraphStyle,
@@ -223,10 +223,10 @@ describe.skipIf(app.skipped)('the settings guards', () => {
     real.user = await idOf(db`select id from users where email = 'target@guards.test'`);
     real.space = await createSpace(served, { name: 'Guards space', slug: 'guards-space', accessLevel: 'restricted' });
 
-    await admin('/settings/schema/groups?/save', { slug: real.group, ...label('Guards') });
-    await admin('/settings/schema/groups?/save', { slug: real.emptyGroup, ...label('Guards, empty') });
-    await admin('/settings/schema/properties?/save', { localName: 'swept', groupSlug: real.group, ...label('Swept'), datatype: 'text' });
-    await admin('/settings/schema/relationships?/save', { slug: real.relationship, ...label('Guards relationship') });
+    await admin('/settings/schema/vocabularies?/save', { mode: 'create', prefix: real.vocabulary, ...label('Guards') });
+    await admin('/settings/schema/vocabularies?/save', { mode: 'create', prefix: real.emptyVocabulary, ...label('Guards, empty') });
+    await admin('/settings/schema/properties?/save', { localName: 'swept', vocabulary: real.vocabulary, ...label('Swept'), datatype: 'text' });
+    await admin('/settings/schema/relationships?/save', { name: real.relationship, ...label('Guards relationship') });
     await admin('/settings/schema/classes?/save', { slug: 'guards-parent', ...label('Guards parent'), parentId: '' });
     real.parentClass = await idOf(db`select id from node_classes where slug = 'guards-parent'`);
     await admin('/settings/schema/classes?/save', { slug: 'guards-class', ...label('Guards class'), parentId: real.parentClass });

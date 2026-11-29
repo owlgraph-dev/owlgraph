@@ -56,7 +56,7 @@ describe.skipIf(app.skipped)('a query block, served', () => {
 
   it('on a page whose content language is German renders its dates, yes/no words, {{{class}}} and empty state in German for a reader with an English interface', async () => {
     // A yes/no value on the public page, beside its seeded status and priority, and a class named in both languages.
-    await upsertPropertyDefinition({ localName: 'flag', groupSlug: 'core', datatype: 'boolean' });
+    await upsertPropertyDefinition({ localName: 'flag', vocabulary: 'core', datatype: 'boolean' });
     const report = await upsertNodeClass({ slug: 'qb-report', label: { en: 'Report', de: 'Bericht' } });
     await setNodeClasses(seed.publicId, [report.id]);
     await setManualProperties(seed.publicId, [

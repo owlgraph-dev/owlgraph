@@ -70,7 +70,7 @@
   <Specimen label="inside a form, above the footer" state="form" wide>
     <form class="form" onsubmit={(e) => e.preventDefault()}>
       <label class="lbl">Name<Input bind:value={name} aria-invalid="true" /></label>
-      <Alert tone="danger">A property group with this name already exists.</Alert>
+      <Alert tone="danger">A vocabulary with this prefix already exists.</Alert>
     </form>
   </Specimen>
 </SpecimenGrid>

@@ -10,7 +10,7 @@
   import { Button, Popover, Combobox, Select, FieldError, TriggerFace, Input } from '#lib/design-system/index.ts';
   import Icon from '#lib/design-system/Icon.svelte';
   import * as m from '#lib/paraglide/messages.js';
-  import { DEFAULT_PROPERTY_GROUP, PROPERTY_DATATYPES, isPropertyDatatype } from '#lib/features/semantic/index.ts';
+  import { DEFAULT_PROPERTY_VOCABULARY, PROPERTY_DATATYPES, isPropertyDatatype, localNameOf, prefixFromKey, prefixOf, termName, vocabularyKey } from '#lib/features/semantic/index.ts';
   import type { EditorCore } from '../../core/editorCore.svelte';
   import { preserveEditorFocusOnClose } from '../keyboard';
   import type { EditorOverlays } from '../overlays.svelte';
@@ -18,13 +18,13 @@
   let {
     core,
     overlays,
-    propertyGroups = [],
+    vocabularies = [],
     propSuggestions = [],
     toolbarProps,
   }: {
     core: EditorCore;
     overlays: EditorOverlays;
-    propertyGroups?: { slug: string; label: string; description: string }[];
+    vocabularies?: { prefix: string; label: string; description: string }[];
     propSuggestions?: { name: string; label: string; datatype: string }[];
     /** The toolbar button's props: the trigger is one of the toolbar's stops. */
     toolbarProps: Record<string, unknown>;
@@ -32,16 +32,17 @@
 
   const uid = $props.id();
   const paramNameErrorId = `${uid}-param-name-error`;
-  // propGroup stays across opens: the last-used group is the likely next.
+  // The vocabulary stays across opens: the last-used one is the likely next.
+  // A vocabulary's key (vocabulary.ts): the instance's own has no prefix.
   let propName = $state('');
-  let propGroup = $state(DEFAULT_PROPERTY_GROUP);
+  let propVocabulary = $state(DEFAULT_PROPERTY_VOCABULARY);
   // Inside a query block's template the same button defines a parameter: a
-  // free name and a datatype, no group or suggestions.
+  // free name and a datatype, no vocabulary or suggestions.
   const propMode = $derived<'property' | 'parameter'>(core.selection.chain.some((e) => e.type === 'queryBlock') ? 'parameter' : 'property');
   let paramName = $state('');
-  let paramType = $state('text'); // sticky across opens, like propGroup
+  let paramType = $state('text'); // sticky across opens, like the vocabulary
   let paramNameError = $state('');
-  const PARAM_NAME_RE = /^[\w-]+$/; // the server's property NAME_RE
+  const PARAM_NAME_RE = /^[\w-]+$/; // vocabulary.ts NAME_RE
 
   function openProp() {
     if (!core.editor) return;
@@ -50,13 +51,12 @@
     propName = '';
     paramNameError = '';
     if (propMode === 'parameter') {
-      // An existing slot is edited in place. A mark in another group (core:x)
-      // prefills its local part too; applying moves it to the parameter group.
+      // An existing slot is edited in place. A mark under another prefix
+      // (core:x) prefills its local part too; applying makes it a parameter.
       const attrs = core.editor.getAttributes('semanticProperty');
       const existing = typeof attrs.propName === 'string' ? attrs.propName : '';
       if (existing) {
-        const sep = existing.indexOf(':');
-        paramName = sep >= 0 ? existing.slice(sep + 1) : existing;
+        paramName = localNameOf(existing);
         if (isPropertyDatatype(attrs.paramType)) paramType = attrs.paramType;
       } else {
         paramName = '';
@@ -81,7 +81,7 @@
       return;
     }
     const trimmed = propName.trim();
-    if (trimmed) core.properties.applyProp(`${propGroup}:${trimmed}`);
+    if (trimmed) core.properties.applyProp(termName(prefixFromKey(propVocabulary), trimmed));
     propName = '';
     overlays.propertyPicker = false;
   }
@@ -134,15 +134,15 @@
     <div class="attr-namespace-row">
       <Select
         size="sm"
-        items={propertyGroups.map((g) => ({ value: g.slug, label: g.label }))}
-        value={propGroup}
-        ariaLabel={m.editor_property_picker_group_aria()}
-        onValueChange={(v) => (propGroup = v)}
+        items={vocabularies.map((v) => ({ value: vocabularyKey(v.prefix), label: v.label }))}
+        value={propVocabulary}
+        ariaLabel={m.editor_property_picker_vocabulary_aria()}
+        onValueChange={(v) => (propVocabulary = v)}
       />
       <span class="attr-namespace-sep">:</span>
       <Combobox
         placeholder={m.editor_property_picker_placeholder()}
-        options={propSuggestions.filter((s) => s.name.startsWith(`${propGroup}:`)).map((s) => s.name.slice(propGroup.length + 1))}
+        options={propSuggestions.filter((s) => prefixOf(s.name) === prefixFromKey(propVocabulary)).map((s) => localNameOf(s.name))}
         value={propName}
         onValueChange={(v) => (propName = v ?? '')}
         --combo-width="100%"

@@ -7,7 +7,8 @@
 export type NodeClassTreeRow = {
   id: string;
   parent_id: string | null;
-  property_group: string | null;
+  // The vocabulary whose properties are its nodes' fields; '' is the instance's own.
+  fields_vocabulary: string | null;
 };
 
 /** Every class directly followed by its subtree, siblings by `compare`. A row
@@ -68,14 +69,14 @@ export function subtreeOf(classes: readonly NodeClassTreeRow[], id: string): Set
   return out;
 }
 
-/** The groups a class's nodes get from its ancestors, nearest first. */
-export function inheritedGroups(classes: readonly NodeClassTreeRow[], parentId: string | null): string[] {
+/** The vocabularies a class's nodes get fields from through its ancestors, nearest first. */
+export function inheritedFieldVocabularies(classes: readonly NodeClassTreeRow[], parentId: string | null): string[] {
   const seen = new Set<string>();
   const out: string[] = [];
   for (const a of ancestorsOf(classes, parentId)) {
-    if (a.property_group && !seen.has(a.property_group)) {
-      seen.add(a.property_group);
-      out.push(a.property_group);
+    if (a.fields_vocabulary !== null && !seen.has(a.fields_vocabulary)) {
+      seen.add(a.fields_vocabulary);
+      out.push(a.fields_vocabulary);
     }
   }
   return out;

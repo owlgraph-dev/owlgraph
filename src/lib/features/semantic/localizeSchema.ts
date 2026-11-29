@@ -7,16 +7,13 @@
 // get the maps (docs/architecture/languages.md). A label falls back to its identifier, never empty.
 import { localize, compareLabels, hasText, type LocalizedText } from '#lib/platform/i18n/localizedText.ts';
 import type { RelationshipTypeOption } from './relationshipTypeCatalog';
+import type { VocabularyOption } from './vocabulary';
 
-/** A property group as pickers and field captions show it. */
-export interface PropertyGroupOption {
-  slug: string;
-  label: string;
-  description: string;
-}
+export type { VocabularyOption };
 
-export function localizeGroup(g: { slug: string; label: LocalizedText; description: LocalizedText }): PropertyGroupOption {
-  return { slug: g.slug, label: localize(g.label, g.slug), description: localize(g.description, '') };
+/** A vocabulary's label falls back to its prefix. */
+export function localizeVocabulary(v: { prefix: string; label: LocalizedText; description: LocalizedText }): VocabularyOption {
+  return { prefix: v.prefix, label: localize(v.label, v.prefix), description: localize(v.description, '') };
 }
 
 /** A property name the editor and the query builder offer, with its label. */

@@ -129,14 +129,14 @@ CREATE TABLE public.assets (
 
 
 --
--- Name: body_property_groups; Type: TABLE; Schema: public; Owner: -
+-- Name: body_field_vocabularies; Type: TABLE; Schema: public; Owner: -
 --
 
-CREATE TABLE public.body_property_groups (
+CREATE TABLE public.body_field_vocabularies (
     body text NOT NULL,
-    property_group text NOT NULL,
+    vocabulary text NOT NULL,
     "position" integer NOT NULL,
-    CONSTRAINT body_property_groups_body_check CHECK ((body = ANY (ARRAY['page'::text, 'document'::text, 'collection'::text])))
+    CONSTRAINT body_field_vocabularies_body_check CHECK ((body = ANY (ARRAY['page'::text, 'document'::text, 'collection'::text])))
 );
 
 
@@ -374,13 +374,19 @@ CREATE TABLE public.node_classes (
     slug text NOT NULL,
     label jsonb DEFAULT '{}'::jsonb NOT NULL,
     description jsonb DEFAULT '{}'::jsonb NOT NULL,
-    property_group text,
+    fields_vocabulary text,
     overview_node_id uuid,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     parent_id uuid,
+    vocabulary text DEFAULT ''::text NOT NULL,
     CONSTRAINT node_classes_description_object_check CHECK ((jsonb_typeof(description) = 'object'::text)),
-    CONSTRAINT node_classes_label_object_check CHECK ((jsonb_typeof(label) = 'object'::text))
+    CONSTRAINT node_classes_label_object_check CHECK ((jsonb_typeof(label) = 'object'::text)),
+    CONSTRAINT node_classes_slug_matches_vocabulary_check CHECK (
+CASE
+    WHEN (vocabulary = ''::text) THEN (POSITION((':'::text) IN (slug)) = 0)
+    ELSE (starts_with(slug, (vocabulary || ':'::text)) AND (length(slug) > (length(vocabulary) + 1)))
+END)
 );
 
 
@@ -582,24 +588,14 @@ CREATE TABLE public.property_definitions (
     datatype text DEFAULT 'text'::text NOT NULL,
     description jsonb DEFAULT '{}'::jsonb NOT NULL,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
-    group_slug text DEFAULT 'core'::text NOT NULL,
+    vocabulary text NOT NULL,
     CONSTRAINT property_definitions_description_object_check CHECK ((jsonb_typeof(description) = 'object'::text)),
     CONSTRAINT property_definitions_label_object_check CHECK ((jsonb_typeof(label) = 'object'::text)),
-    CONSTRAINT property_definitions_name_matches_group_check CHECK ((POSITION(((group_slug || ':'::text)) IN (name)) = 1))
-);
-
-
---
--- Name: property_groups; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.property_groups (
-    slug text NOT NULL,
-    label jsonb DEFAULT '{}'::jsonb NOT NULL,
-    description jsonb DEFAULT '{}'::jsonb NOT NULL,
-    created_at timestamp with time zone DEFAULT now() NOT NULL,
-    CONSTRAINT property_groups_description_object_check CHECK ((jsonb_typeof(description) = 'object'::text)),
-    CONSTRAINT property_groups_label_object_check CHECK ((jsonb_typeof(label) = 'object'::text))
+    CONSTRAINT property_definitions_name_matches_vocabulary_check CHECK (
+CASE
+    WHEN (vocabulary = ''::text) THEN (POSITION((':'::text) IN (name)) = 0)
+    ELSE (starts_with(name, (vocabulary || ':'::text)) AND (length(name) > (length(vocabulary) + 1)))
+END)
 );
 
 
@@ -624,9 +620,15 @@ CREATE TABLE public.relationship_types (
     inverse_label jsonb,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    vocabulary text DEFAULT ''::text NOT NULL,
     CONSTRAINT relationship_types_description_object_check CHECK ((jsonb_typeof(description) = 'object'::text)),
     CONSTRAINT relationship_types_inverse_label_object_check CHECK (((inverse_label IS NULL) OR (jsonb_typeof(inverse_label) = 'object'::text))),
-    CONSTRAINT relationship_types_label_object_check CHECK ((jsonb_typeof(label) = 'object'::text))
+    CONSTRAINT relationship_types_label_object_check CHECK ((jsonb_typeof(label) = 'object'::text)),
+    CONSTRAINT relationship_types_slug_matches_vocabulary_check CHECK (
+CASE
+    WHEN (vocabulary = ''::text) THEN (POSITION((':'::text) IN (slug)) = 0)
+    ELSE (starts_with(slug, (vocabulary || ':'::text)) AND (length(slug) > (length(vocabulary) + 1)))
+END)
 );
 
 
@@ -793,6 +795,24 @@ CREATE TABLE public.users (
 
 
 --
+-- Name: vocabularies; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.vocabularies (
+    prefix text NOT NULL,
+    iri text,
+    label jsonb DEFAULT '{}'::jsonb NOT NULL,
+    description jsonb DEFAULT '{}'::jsonb NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT vocabularies_description_object_check CHECK ((jsonb_typeof(description) = 'object'::text)),
+    CONSTRAINT vocabularies_iri_format_check CHECK (((iri IS NULL) OR (iri ~ '^https?://[^[:space:]#]+[/#]$'::text))),
+    CONSTRAINT vocabularies_label_object_check CHECK ((jsonb_typeof(label) = 'object'::text)),
+    CONSTRAINT vocabularies_prefix_format_check CHECK (((prefix = ''::text) OR (prefix ~ '^[A-Za-z0-9_-]+$'::text))),
+    CONSTRAINT vocabularies_prefix_reserved_check CHECK ((prefix <> 'parameter'::text))
+);
+
+
+--
 -- Name: api_tokens api_tokens_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -825,11 +845,11 @@ ALTER TABLE ONLY public.assets
 
 
 --
--- Name: body_property_groups body_property_groups_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: body_field_vocabularies body_field_vocabularies_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
-ALTER TABLE ONLY public.body_property_groups
-    ADD CONSTRAINT body_property_groups_pkey PRIMARY KEY (body, property_group);
+ALTER TABLE ONLY public.body_field_vocabularies
+    ADD CONSTRAINT body_field_vocabularies_pkey PRIMARY KEY (body, vocabulary);
 
 
 --
@@ -1049,14 +1069,6 @@ ALTER TABLE ONLY public.property_definitions
 
 
 --
--- Name: property_groups property_groups_pkey; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.property_groups
-    ADD CONSTRAINT property_groups_pkey PRIMARY KEY (slug);
-
-
---
 -- Name: relationship_type_properties relationship_type_properties_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1182,6 +1194,22 @@ ALTER TABLE ONLY public.users
 
 ALTER TABLE ONLY public.users
     ADD CONSTRAINT users_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: vocabularies vocabularies_iri_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.vocabularies
+    ADD CONSTRAINT vocabularies_iri_key UNIQUE (iri);
+
+
+--
+-- Name: vocabularies vocabularies_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.vocabularies
+    ADD CONSTRAINT vocabularies_pkey PRIMARY KEY (prefix);
 
 
 --
@@ -1554,11 +1582,11 @@ ALTER TABLE ONLY public.assets
 
 
 --
--- Name: body_property_groups body_property_groups_group_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: body_field_vocabularies body_field_vocabularies_vocabulary_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
-ALTER TABLE ONLY public.body_property_groups
-    ADD CONSTRAINT body_property_groups_group_fkey FOREIGN KEY (property_group) REFERENCES public.property_groups(slug) ON DELETE RESTRICT;
+ALTER TABLE ONLY public.body_field_vocabularies
+    ADD CONSTRAINT body_field_vocabularies_vocabulary_fkey FOREIGN KEY (vocabulary) REFERENCES public.vocabularies(prefix) ON DELETE RESTRICT;
 
 
 --
@@ -1714,6 +1742,14 @@ ALTER TABLE ONLY public.node_class_statements
 
 
 --
+-- Name: node_classes node_classes_fields_vocabulary_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.node_classes
+    ADD CONSTRAINT node_classes_fields_vocabulary_fkey FOREIGN KEY (fields_vocabulary) REFERENCES public.vocabularies(prefix) ON DELETE RESTRICT;
+
+
+--
 -- Name: node_classes node_classes_overview_node_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1730,11 +1766,11 @@ ALTER TABLE ONLY public.node_classes
 
 
 --
--- Name: node_classes node_classes_property_group_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: node_classes node_classes_vocabulary_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.node_classes
-    ADD CONSTRAINT node_classes_property_group_fkey FOREIGN KEY (property_group) REFERENCES public.property_groups(slug) ON DELETE RESTRICT;
+    ADD CONSTRAINT node_classes_vocabulary_fkey FOREIGN KEY (vocabulary) REFERENCES public.vocabularies(prefix) ON DELETE RESTRICT;
 
 
 --
@@ -1874,11 +1910,11 @@ ALTER TABLE ONLY public.paragraph_styles
 
 
 --
--- Name: property_definitions property_definitions_group_slug_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: property_definitions property_definitions_vocabulary_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.property_definitions
-    ADD CONSTRAINT property_definitions_group_slug_fkey FOREIGN KEY (group_slug) REFERENCES public.property_groups(slug) ON DELETE RESTRICT;
+    ADD CONSTRAINT property_definitions_vocabulary_fkey FOREIGN KEY (vocabulary) REFERENCES public.vocabularies(prefix) ON DELETE RESTRICT;
 
 
 --
@@ -1895,6 +1931,14 @@ ALTER TABLE ONLY public.relationship_type_properties
 
 ALTER TABLE ONLY public.relationship_type_properties
     ADD CONSTRAINT relationship_type_properties_relationship_type_slug_fkey FOREIGN KEY (relationship_type_slug) REFERENCES public.relationship_types(slug) ON DELETE CASCADE;
+
+
+--
+-- Name: relationship_types relationship_types_vocabulary_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.relationship_types
+    ADD CONSTRAINT relationship_types_vocabulary_fkey FOREIGN KEY (vocabulary) REFERENCES public.vocabularies(prefix) ON DELETE RESTRICT;
 
 
 --

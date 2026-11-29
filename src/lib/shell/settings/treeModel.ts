@@ -66,7 +66,7 @@ export interface SettingsSearchHit {
   item: SettingsItem;
 }
 
-/** Own-label hits come first, so Enter on "groups" opens Property groups.
+/** Own-label hits come first, so Enter on "classes" opens Classes.
  * Pass only the visible tree, so a hidden section can't be found by searching. */
 export function searchItems(groups: SettingsGroup[], query: string): SettingsSearchHit[] {
   const terms = query.toLowerCase().split(/\s+/).filter(Boolean);

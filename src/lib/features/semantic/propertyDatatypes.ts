@@ -3,8 +3,9 @@
 // This file is part of owlgraph. See LICENSE and PLUGIN-EXCEPTION.md.
 
 // Storage values (property_definitions.datatype, a parameter mark's paramType),
-// so untranslated tokens.
-export const PROPERTY_DATATYPES = ['text', 'longtext', 'number', 'date', 'boolean', 'url', 'page'] as const;
+// so untranslated tokens. A value that names a node is a relationship, never a
+// property (docs/features/006-semantic-layer.md, criterion 37).
+export const PROPERTY_DATATYPES = ['text', 'longtext', 'number', 'date', 'boolean', 'url'] as const;
 
 export type PropertyDatatype = (typeof PROPERTY_DATATYPES)[number];
 

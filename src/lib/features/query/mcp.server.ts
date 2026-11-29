@@ -12,7 +12,7 @@ import { traversalQueryShape } from './nodeFilterSchema.server';
 import { can } from '#lib/features/auth/server.ts';
 import { traverse } from '#lib/features/query/server.ts';
 import { schema } from '#lib/features/query/server.ts';
-import { getPropertySuggestions, listRelationshipTypes, listNodeClasses, listTags } from '#lib/features/semantic/server.ts';
+import { getPropertySuggestions, listRelationshipTypes, listNodeClasses, listTags, listVocabularies } from '#lib/features/semantic/server.ts';
 import { localize, hasText } from '#lib/platform/i18n/localizedText.ts';
 
 export function registerQueryTools({ user, tool }: ToolRegistry): void {
@@ -55,12 +55,27 @@ export function registerQueryTools({ user, tool }: ToolRegistry): void {
     {
       title: 'GraphQL schema',
       description:
-        "This CMS's GraphQL schema (SDL) for constructing `graphql`/`traverse` queries — every type/field/enum is documented inline (operators, traversal semantics, relationship-type shape). Also appends the live property, relationship-type and semantic-class catalogs when your role can read them (editor/admin) — use these for valid property names, relationship-type slugs and class ids (for a classId intrinsic condition) instead of guessing — and the tag catalog (for a tag condition; list_tags gives the same list). Catalog labels: `label`/`description`/`inverseLabel` are resolved for your request's interface language (your language preference, else Accept-Language among the enabled languages, else the site default language); `labels`/`descriptions`/`inverseLabels` hold every translation. Identifiers (name, slug, id) never change with the locale.",
+        "This CMS's GraphQL schema (SDL) for constructing `graphql`/`traverse` queries — every type/field/enum is documented inline (operators, traversal semantics, relationship-type shape). Also appends the live vocabulary, property, relationship-type and semantic-class catalogs when your role can read them (editor/admin) — use these for the prefixes names are under, valid property names, relationship-type slugs and class ids (for a classId intrinsic condition) instead of guessing — and the tag catalog (for a tag condition; list_tags gives the same list). Catalog labels: `label`/`description`/`inverseLabel` are resolved for your request's interface language (your language preference, else Accept-Language among the enabled languages, else the site default language); `labels`/`descriptions`/`inverseLabels` hold every translation. Identifiers (prefix, name, slug, id) never change with the locale.",
       inputSchema: {},
     },
     'page:read',
     async () => {
       let out = printSchema(schema);
+      // Global vocabulary, gated like the property catalogue: both are semantic schema.
+      out += can(user, 'property:read')
+        ? `\n\n# Vocabulary catalog (a term is named prefix:name, or bare in the instance's own vocabulary, prefix ""; its IRI is the vocabulary's iri followed by its name without the prefix)\n${JSON.stringify(
+            (await listVocabularies()).map((v) => ({
+              prefix: v.prefix,
+              iri: v.namespace,
+              label: localize(v.label, v.prefix),
+              labels: v.label,
+              description: localize(v.description, ''),
+              descriptions: v.description,
+            })),
+            null,
+            2
+          )}`
+        : '\n\n# Vocabulary catalog: omitted (requires editor/admin role)';
       out += can(user, 'property:read')
         ? `\n\n# Property catalog\n${JSON.stringify(
             (await getPropertySuggestions(user)).map((p) => ({ name: p.name, label: localize(p.label, p.name), labels: p.label, datatype: p.datatype })),

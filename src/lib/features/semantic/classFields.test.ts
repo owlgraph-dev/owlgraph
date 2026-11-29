@@ -3,7 +3,7 @@
 // This file is part of owlgraph. See LICENSE and PLUGIN-EXCEPTION.md.
 
 import { describe, it, expect } from 'vitest';
-import { classPropertySlots, mergeChainDefinitions } from './propertyGroups';
+import { classPropertySlots, mergeChainDefinitions } from './classFields';
 
 describe('mergeChainDefinitions — property accumulation down a class chain', () => {
   const invoice = { slug: 'invoice', definitions: [{ name: 'invoice:number', label: 'Number', datatype: 'text' }] };

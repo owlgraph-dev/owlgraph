@@ -15,7 +15,7 @@ import { localize, type LocalizedText } from '#lib/platform/i18n/localizedText.t
 import { parseLocalizedText } from '#lib/platform/i18n/localizedText.server.ts';
 import type { SessionUser } from '#lib/features/auth/server.ts';
 import { DIRECT_ORIGIN, nodePath, originColumns, type StatementOrigin } from '#lib/features/nodes/index.ts';
-import { LOCALIZED_TEXT_DATATYPE, MEMBERSHIP_PROPERTY_GROUP, MEMBERSHIP_RELATIONSHIP } from '#lib/features/semantic/index.ts';
+import { LOCALIZED_TEXT_DATATYPE, MEMBERSHIP_VOCABULARY, MEMBERSHIP_RELATIONSHIP } from '#lib/features/semantic/index.ts';
 import { pluginLabel } from '#lib/plugins/index.ts';
 import type { BodyKind } from '#lib/features/nodes/server.ts';
 import { readableNodes, readableOrigin, spaceJoin, spaceSlugColumn } from '#lib/features/nodes/server.ts';
@@ -24,16 +24,16 @@ import type { CollectionMember } from './types';
 import { CodedError } from '#lib/platform/codedError.ts';
 
 export const CONTAINS = MEMBERSHIP_RELATIONSHIP;
-const POSITION_PROPERTY = `${MEMBERSHIP_PROPERTY_GROUP}:position`;
-const LABEL_PROPERTY = `${MEMBERSHIP_PROPERTY_GROUP}:label`;
-const GROUP = MEMBERSHIP_PROPERTY_GROUP;
+const POSITION_PROPERTY = `${MEMBERSHIP_VOCABULARY}:position`;
+const LABEL_PROPERTY = `${MEMBERSHIP_VOCABULARY}:label`;
+const VOCABULARY = MEMBERSHIP_VOCABULARY;
 
 /** How far up a collection's ancestry is walked before a nesting is refused rather than trusted. */
 const MAX_NESTING_DEPTH = 32;
 
 const json = (sql: TxSql, value: Record<string, string>) => sql.json(value as never);
 
-/** The `contains` type with its property group and properties, each created only when missing. */
+/** The `contains` type with its vocabulary and properties, each created only when missing. */
 async function ensureContainsType(sql: TxSql): Promise<void> {
   await sql`
     insert into relationship_types (slug, label, description, inverse_label)
@@ -43,20 +43,20 @@ async function ensureContainsType(sql: TxSql): Promise<void> {
       ${json(sql, { en: 'is in', de: 'ist in' })})
     on conflict (slug) do nothing`;
   await sql`
-    insert into property_groups (slug, label, description)
-    values (${GROUP},
+    insert into vocabularies (prefix, label, description)
+    values (${VOCABULARY},
       ${json(sql, { en: 'Collection', de: 'Sammlung' })},
       ${json(sql, { en: 'What a collection records about its members.', de: 'Was eine Sammlung über ihre Mitglieder festhält.' })})
-    on conflict (slug) do nothing`;
+    on conflict (prefix) do nothing`;
   await sql`
-    insert into property_definitions (name, group_slug, label, datatype, description)
-    values (${POSITION_PROPERTY}, ${GROUP},
+    insert into property_definitions (name, vocabulary, label, datatype, description)
+    values (${POSITION_PROPERTY}, ${VOCABULARY},
       ${json(sql, { en: 'Position', de: 'Position' })}, 'number',
       ${json(sql, { en: "The member's place in its collection.", de: 'Die Stelle des Mitglieds in seiner Sammlung.' })})
     on conflict (name) do nothing`;
   await sql`
-    insert into property_definitions (name, group_slug, label, datatype, description)
-    values (${LABEL_PROPERTY}, ${GROUP},
+    insert into property_definitions (name, vocabulary, label, datatype, description)
+    values (${LABEL_PROPERTY}, ${VOCABULARY},
       ${json(sql, { en: 'Label', de: 'Bezeichnung' })}, ${LOCALIZED_TEXT_DATATYPE},
       ${json(sql, { en: 'What the collection calls the member, in each language.', de: 'Wie die Sammlung das Mitglied nennt, in jeder Sprache.' })})
     on conflict (name) do nothing`;

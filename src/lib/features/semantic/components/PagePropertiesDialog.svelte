@@ -14,7 +14,8 @@
   import { NodeLocaleField } from '#lib/features/nodes/components.ts';
   import ClassFieldsPanel from './ClassFieldsPanel.svelte';
   import * as m from '#lib/paraglide/messages.js';
-  import { DEFAULT_PROPERTY_GROUP, classPropertySlots, type PropertyDefinitionLike } from '../propertyGroups';
+  import { classPropertySlots, type PropertyDefinitionLike } from '../classFields';
+  import { DEFAULT_PROPERTY_VOCABULARY, localNameOf, prefixFromKey, prefixOf, termName, vocabularyKey } from '../vocabulary';
   import type { NodeClassOption, ClassFieldGroup } from '../nodeClass';
 
   let {
@@ -22,7 +23,7 @@
     manualProperties = [],
     onSetManualProperties,
     propSuggestions = [],
-    propertyGroups = [],
+    vocabularies = [],
     nodeClassIds = [],
     nodeClasses = [],
     onSetNodeClasses,
@@ -38,7 +39,7 @@
     manualProperties?: { name: string; value: string }[];
     onSetManualProperties?: (props: { name: string; value: string }[]) => void;
     propSuggestions?: { name: string; label: string; datatype: string }[];
-    propertyGroups?: { slug: string; label: string; description: string }[];
+    vocabularies?: { prefix: string; label: string; description: string }[];
     // Without onSetNodeClasses, no class selector.
     nodeClassIds?: string[];
     nodeClasses?: NodeClassOption[];
@@ -75,14 +76,15 @@
     onSetManualProperties?.(manualProperties.filter((p) => p.name !== name));
   }
 
-  let newPropNamespace = $state(DEFAULT_PROPERTY_GROUP);
+  // A vocabulary's key (vocabulary.ts): the instance's own has no prefix.
+  let newPropNamespace = $state(DEFAULT_PROPERTY_VOCABULARY);
   let newPropName = $state('');
   let newPropValue = $state('');
   function addManualProp() {
     const localName = newPropName.trim();
     const value = newPropValue.trim();
     if (!localName) return;
-    const name = `${newPropNamespace}:${localName}`;
+    const name = termName(prefixFromKey(newPropNamespace), localName);
     newPropName = '';
     newPropValue = '';
     // A class definition typed by hand sets its slot instead of duplicating it.
@@ -103,12 +105,12 @@
   function labelOf(name: string): string {
     return propLabels.get(name) ?? name;
   }
-  // Without the namespace prefix, which the select carries; class definitions
-  // have a slot already, so they aren't suggested.
+  // Without the prefix, which the select carries; class definitions have a
+  // slot already, so they aren't suggested.
   const propNameOptions = $derived(
     propSuggestions
-      .filter((s) => s.name.startsWith(`${newPropNamespace}:`) && !definitionNames.has(s.name))
-      .map((s) => s.name.slice(newPropNamespace.length + 1))
+      .filter((s) => prefixOf(s.name) === prefixFromKey(newPropNamespace) && !definitionNames.has(s.name))
+      .map((s) => localNameOf(s.name))
   );
 </script>
 
@@ -165,9 +167,9 @@
   {/if}
   <div class="attr-add">
     <Select
-      items={propertyGroups.map((g) => ({ value: g.slug, label: g.label }))}
+      items={vocabularies.map((v) => ({ value: vocabularyKey(v.prefix), label: v.label }))}
       value={newPropNamespace}
-      ariaLabel={m.editor_property_picker_group_aria()}
+      ariaLabel={m.editor_property_picker_vocabulary_aria()}
       onValueChange={(v) => (newPropNamespace = v)}
     />
     <Combobox class="attr-in" placeholder={m.editor_properties_name_placeholder()} options={propNameOptions} value={newPropName} onValueChange={(v) => (newPropName = v ?? '')} --combo-width="100%" />

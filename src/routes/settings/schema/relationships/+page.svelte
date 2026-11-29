@@ -120,6 +120,7 @@
     }}
     mode={modal.mode}
     row={modal.mode === 'edit' ? modal.row : null}
+    vocabularies={data.vocabularies}
     error={form?.error?.message ?? null}
     onSaved={() => (modal = null)}
   />

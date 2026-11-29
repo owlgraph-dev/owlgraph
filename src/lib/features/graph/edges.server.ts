@@ -12,7 +12,7 @@ import { spaceJoin, spaceSlugColumn, readableNodes, readableOrigin, type BodyKin
 import type { SessionUser } from '#lib/features/auth/server.ts';
 import { clampFirst } from '#lib/platform/pagination.ts';
 import { getExistingRelationshipTypeSlugs } from '#lib/features/semantic/server.ts';
-import { LOCALIZED_TEXT_DATATYPE } from '#lib/features/semantic/index.ts';
+import { LOCALIZED_TEXT_DATATYPE, isParameterName } from '#lib/features/semantic/index.ts';
 import { hydrateContentNodes, type TraversalNodeHit } from '#lib/features/query/server.ts';
 import type { EdgeDirection } from '#lib/features/query/index.ts';
 
@@ -46,10 +46,11 @@ function localizedValue(value: string): string {
   }
 }
 
-// Replaced wholesale: edge_properties rows have no identity worth a diff.
+// Replaced wholesale: edge_properties rows have no identity worth a diff. A
+// name under the reserved `parameter` prefix is a template's, never a fact.
 export async function applyEdgeProperties(sql: TxSql, edgeId: string, properties: { name: string; value: string }[]) {
   await sql`delete from edge_properties where edge_id = ${edgeId}`;
-  for (const p of properties) {
+  for (const p of properties.filter((p) => !isParameterName(p.name))) {
     await sql`insert into edge_properties (edge_id, name, value) values (${edgeId}, ${p.name}, ${p.value})`;
   }
 }

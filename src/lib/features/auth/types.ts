@@ -25,7 +25,7 @@ export type Action =
   | 'page:write'
   | 'property:read'
   | 'property:manage'
-  | 'property-group:manage'
+  | 'vocabulary:manage'
   | 'relationship:read'
   | 'relationship:manage'
   | 'class:manage'

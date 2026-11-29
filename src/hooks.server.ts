@@ -19,6 +19,7 @@ import { getSessionUser, hashToken } from '#lib/features/auth/server.ts';
 import { RateLimiter } from '#lib/platform/rateLimit.ts';
 import { apiError, type ApiErrorCode } from '#lib/platform/apiErrors.ts';
 import { secretKeySummary } from '#lib/platform/secretBox.server.ts';
+import { baseIriSummary } from '#lib/platform/baseIri.server.ts';
 import { allowSelfFraming, applyStylePolicy, generateNonce, CSP_REPORT_PATH, STYLE_SRC_PHASE } from '#lib/platform/csp.ts';
 import { PUBLIC_ROUTES } from '#lib/shell/publicRoutes.ts';
 import { styleRouteKind } from '#lib/platform/cspRoutes.ts';
@@ -56,6 +57,8 @@ function configSummary(): Record<string, string> {
   const show = (name: string) => process.env[name] || '(unset)';
   return {
     ORIGIN: show('ORIGIN'),
+    // The base IRI in use: BASE_IRI, else ORIGIN (docs/guides/deployment.md, "The base IRI").
+    BASE_IRI: baseIriSummary(),
     BODY_SIZE_LIMIT: show('BODY_SIZE_LIMIT'),
     ADDRESS_HEADER: show('ADDRESS_HEADER'),
     XFF_DEPTH: show('XFF_DEPTH'),

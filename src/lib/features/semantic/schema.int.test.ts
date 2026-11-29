@@ -8,8 +8,6 @@ import { createPage } from '#lib/features/pages/server.ts';
 import { createDocument } from '#lib/features/documents/server.ts';
 import {
   deleteNodeClass,
-  deletePropertyDefinition,
-  deletePropertyGroup,
   deleteRelationshipType,
   getManualProperties,
   getNodeClassFields,
@@ -17,12 +15,10 @@ import {
   setManualProperties,
   setNodeClasses,
   upsertNodeClass,
-  upsertPropertyDefinition,
-  upsertPropertyGroup,
   upsertRelationshipType,
 } from './server';
-import { inheritedGroups, subtreeOf } from './nodeClassTree';
-import { classPropertySlots } from './propertyGroups';
+import { inheritedFieldVocabularies, subtreeOf } from './nodeClassTree';
+import { classPropertySlots } from './classFields';
 import { userOf } from '#tests/integration/users.ts';
 
 // Each settings form action calls the function used here and answers its
@@ -35,12 +31,12 @@ const rowOf = async (slug: string) => (await listNodeClasses()).find((c) => c.sl
 
 let n = 0;
 /** A class of the test's own under `parentId`, or at the top. */
-const domainClass = async (base: string, parentId: string | null = null, propertyGroup?: string) => {
+const domainClass = async (base: string, parentId: string | null = null, fieldsVocabulary?: string) => {
   const slug = `int-${base}-${++n}`;
   const label = `Int ${base} ${n}`;
-  return { ...(await upsertNodeClass({ slug, label: { en: label }, parentId, propertyGroup })), label };
+  return { ...(await upsertNodeClass({ slug, label: { en: label }, parentId, fieldsVocabulary })), label };
 };
-/** A restricted page of the admin's, carrying the core properties a core-group class prefills. */
+/** A restricted page of the admin's, carrying the core properties a class with core's fields prefills. */
 const STATUS = 'int-classified';
 const corePage = async () => {
   const page = await createPage(`Classified ${++n}`, await userOf('admin'), { visibility: 'restricted' });
@@ -112,7 +108,7 @@ describe('moving a class', () => {
 });
 
 describe('fields on a classified node', () => {
-  it("gives a subclass's page its own group's fields and its ancestors', named after the ancestor; the catalog counts one inherited group, and the parent picker leaves out the class and its descendants", async () => {
+  it("gives a subclass's page its own vocabulary's fields and its ancestors', named after the ancestor; the catalog counts one inherited vocabulary, and the parent picker leaves out the class and its descendants", async () => {
     const parent = await domainClass('fields-parent', null, 'core');
     const child = await domainClass('fields-child', parent.id, 'edge');
     const page = await corePage();
@@ -133,12 +129,12 @@ describe('fields on a classified node', () => {
 
     // What the catalogue counts beside the child, and what editing the parent offers as its parent.
     const catalog = await listNodeClasses();
-    expect(inheritedGroups(catalog, child.parent_id)).toEqual(['core']);
+    expect(inheritedFieldVocabularies(catalog, child.parent_id)).toEqual(['core']);
     const excluded = subtreeOf(catalog, parent.id);
     expect([...excluded].sort()).toEqual([parent.id, child.id].sort());
   });
 
-  it('gives a node with several classes the groups of each, a group their chains share once, and names each group after the class that carries it', async () => {
+  it('gives a node with several classes the fields of each one’s vocabulary, a vocabulary their chains share once, and names each after the class that carries it', async () => {
     const shared = await domainClass('fields-shared', null, 'core');
     const left = await domainClass('fields-left', shared.id, 'edge');
     const right = await domainClass('fields-right', shared.id);
@@ -168,24 +164,6 @@ describe('fields on a classified node', () => {
   });
 });
 
-describe('the reserved parameter namespace', () => {
-  it('is refused as a group, as a definition’s group and as a manual property, and none is stored', async () => {
-    await expect(upsertPropertyGroup({ slug: 'parameter', label: { en: 'Parameters' } })).rejects.toThrow(/"parameter" is reserved/);
-    expect(await db`select 1 from property_groups where slug = 'parameter'`).toHaveLength(0);
-
-    await expect(upsertPropertyDefinition({ localName: 'package', groupSlug: 'parameter', label: { en: 'Package' }, datatype: 'text' })).rejects.toThrow(/"parameter" is reserved/);
-    expect(await db`select 1 from property_definitions where name = 'parameter:package'`).toHaveLength(0);
-
-    const page = await createPage(`Parameter page ${++n}`, await userOf('admin'), { visibility: 'restricted' });
-    const kept = await setManualProperties(page.id, [
-      { name: 'parameter:package', value: 'owlgraph' },
-      { name: 'core:status', value: 'kept' },
-    ]);
-    expect(kept).toEqual([{ name: 'core:status', value: 'kept' }]);
-    expect(await getManualProperties(page.id)).toEqual([{ name: 'core:status', value: 'kept' }]);
-  });
-});
-
 describe('a catalog entry still in use', () => {
   it('keeps a relationship type an edge still uses, and the edge, until the edge is gone', async () => {
     const slug = `int-cites-${++n}`;
@@ -200,19 +178,5 @@ describe('a catalog entry still in use', () => {
     await db`delete from edges where id = ${edge.id}`;
     await deleteRelationshipType(slug);
     expect(await db`select 1 from relationship_types where slug = ${slug}`).toHaveLength(0);
-  });
-
-  it('keeps a group that still holds a definition, and the definition, until the definition is gone', async () => {
-    const namespace = `int-holds-${++n}`;
-    await upsertPropertyGroup({ slug: namespace, label: { en: 'Holds' } });
-    await upsertPropertyDefinition({ localName: 'thing', groupSlug: namespace, label: { en: 'Thing' }, datatype: 'text' });
-
-    await expect(deletePropertyGroup(namespace)).rejects.toMatchObject({ code: 'group_not_empty' });
-    expect(await db`select 1 from property_groups where slug = ${namespace}`).toHaveLength(1);
-    expect(await db`select 1 from property_definitions where name = ${`${namespace}:thing`}`).toHaveLength(1);
-
-    await deletePropertyDefinition(`${namespace}:thing`);
-    await deletePropertyGroup(namespace);
-    expect(await db`select 1 from property_groups where slug = ${namespace}`).toHaveLength(0);
   });
 });

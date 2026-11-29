@@ -2,8 +2,10 @@
 // Copyright (C) 2026 Alexander Rensch
 // This file is part of owlgraph. See LICENSE and PLUGIN-EXCEPTION.md.
 
-// Property values, groups and definitions; compiling a filter over them is
-// features/query/filterSql.server.ts's. A value is a statement with an origin
+// Property values and definitions; compiling a filter over them is
+// features/query/filterSql.server.ts's. A definition is a term of a vocabulary
+// (vocabularies.server.ts); a name in use without one keeps working, valued as
+// text. A value is a statement with an origin
 // (docs/adr/0024-a-statement-records-its-origin.md): stated by a page's
 // content, its body (origin_node_id the page), or set on a node directly (no
 // origin). The same value from both is two rows, read as one.
@@ -13,12 +15,13 @@ import { readableNodes, readableOrigin } from '#lib/features/nodes/server.ts';
 import { distinctOrigins, originOf, type StatementOrigin } from '#lib/features/nodes/index.ts';
 import type { LocalizedText } from '#lib/platform/i18n/localizedText.ts';
 import { localizedJson, parseLocalizedText } from '#lib/platform/i18n/localizedText.server.ts';
-import { PARAMETER_GROUP, isParameterName } from './propertyGroups';
-import { MEMBERSHIP_PROPERTY_GROUP } from './membership';
-import { localizeGroup, localizeSuggestion, byLabel, type PropertyGroupOption, type PropertySuggestion } from './localizeSchema';
+import { NAME_RE, PARAMETER_PREFIX, isParameterName, termName } from './vocabulary';
+import { MEMBERSHIP_VOCABULARY } from './membership';
+import { isPropertyDatatype } from './propertyDatatypes';
+import { localizeSuggestion, type PropertySuggestion } from './localizeSchema';
+import { lockVocabulary } from './vocabularies.server';
 import { isUnknownType, type JsonNode } from '#lib/features/content/index.ts';
 import { CodedError } from '#lib/platform/codedError.ts';
-export { DEFAULT_PROPERTY_GROUP } from './propertyGroups';
 
 // A queryBlock's marks are template parameters, not facts about this page:
 // stop there, so they never reach node_properties. A `parameter:` mark is
@@ -112,7 +115,7 @@ export async function setManualProperties(id: string, props: unknown): Promise<{
   for (const a of list) {
     const name = String((a as { name?: unknown })?.name ?? '').trim();
     const value = String((a as { value?: unknown })?.value ?? '').trim();
-    if (!name || isParameterName(name)) continue; // the parameter group is reserved, never a page fact
+    if (!name || isParameterName(name)) continue; // the parameter prefix is reserved, never a node fact
     const key = JSON.stringify([name, value]);
     if (seen.has(key)) continue;
     seen.add(key);
@@ -157,62 +160,12 @@ export async function getPropertyDatatypes(names: string[]): Promise<Map<string,
   return new Map(rows.map((r) => [r.name, r.datatype]));
 }
 
-// Also the rule for class keys and relationship type slugs.
-export const NAME_RE = /^[\w-]+$/;
-
 // Stored LocalizedText, resolved before it leaves the server; only the settings
 // pages, which edit the maps, receive them (docs/architecture/languages.md).
-export interface PropertyGroupRow {
-  slug: string;
-  label: LocalizedText;
-  description: LocalizedText;
-}
-
-export async function listPropertyGroups(): Promise<PropertyGroupRow[]> {
-  return db<PropertyGroupRow[]>`
-    select slug, label, description from property_groups order by slug`;
-}
-
-export async function listPropertyGroupOptions(): Promise<PropertyGroupOption[]> {
-  return (await listPropertyGroups()).map(localizeGroup).sort(byLabel);
-}
-
-// Which group renders as a node's fields is its class's choice, never the group's.
-export async function upsertPropertyGroup(def: { slug: string; label?: LocalizedText; description?: LocalizedText }): Promise<PropertyGroupRow> {
-  const slug = String(def.slug ?? '').trim();
-  if (!NAME_RE.test(slug)) {
-    throw new CodedError('invalid_key', 'A key may only contain letters, numbers, underscores and hyphens (no spaces).');
-  }
-  if (slug === PARAMETER_GROUP) {
-    throw new CodedError('reserved_key', `"${PARAMETER_GROUP}" is reserved for query-template parameters and cannot be a property group.`);
-  }
-  const label = parseLocalizedText(def.label);
-  const description = parseLocalizedText(def.description);
-  const [row] = await db<PropertyGroupRow[]>`
-    insert into property_groups (slug, label, description)
-    values (${slug}, ${localizedJson(db, label)}, ${localizedJson(db, description)})
-    on conflict (slug) do update
-      set label = excluded.label, description = excluded.description
-    returning slug, label, description`;
-  return row;
-}
-
-// on delete restrict raises a foreign-key violation while the group owns definitions.
-export async function deletePropertyGroup(slug: string) {
-  try {
-    await db`delete from property_groups where slug = ${slug}`;
-  } catch (e) {
-    const err = e as Error & { code?: string };
-    if (err.code === '23503') {
-      throw new CodedError('group_not_empty', 'Cannot delete a group that still has properties defined in it.');
-    }
-    throw e;
-  }
-}
-
 export interface PropertyDefinitionRow {
   name: string;
-  group_slug: string;
+  /** The prefix of the vocabulary it belongs to; '' for the instance's own, whose names are bare. */
+  vocabulary: string;
   label: LocalizedText;
   datatype: string;
   description: LocalizedText;
@@ -220,48 +173,56 @@ export interface PropertyDefinitionRow {
 
 export async function listPropertyDefinitions(): Promise<PropertyDefinitionRow[]> {
   return db<PropertyDefinitionRow[]>`
-    select name, group_slug, label, datatype, description from property_definitions order by name`;
+    select name, vocabulary, label, datatype, description from property_definitions order by name`;
 }
 
 // The name is composed here, never taken from the caller: a mismatch would
-// meet the name-matches-group check as a raw SQL error.
+// meet the name-matches-vocabulary check as a raw SQL error. Within a
+// vocabulary a property and a relationship type never share a name: the
+// vocabulary's row is locked while one is made (vocabularies.server.ts).
 export async function upsertPropertyDefinition(def: {
   localName: string;
-  groupSlug: string;
+  vocabulary: string;
   label?: LocalizedText;
   datatype?: string;
   description?: LocalizedText;
 }): Promise<PropertyDefinitionRow> {
   const localName = String(def.localName ?? '').trim();
-  const groupSlug = String(def.groupSlug ?? '').trim();
+  const vocabulary = String(def.vocabulary ?? '').trim();
   if (!NAME_RE.test(localName)) {
     throw new CodedError('invalid_key', 'Property name may only contain letters, numbers, underscores and hyphens (no spaces).');
   }
-  if (!NAME_RE.test(groupSlug)) {
-    throw new CodedError('invalid_key', 'Group may only contain letters, numbers, underscores and hyphens (no spaces).');
+  if (vocabulary && !NAME_RE.test(vocabulary)) {
+    throw new CodedError('invalid_key', 'A prefix may only contain letters, numbers, underscores and hyphens (no spaces).');
   }
-  if (groupSlug === PARAMETER_GROUP) {
-    throw new CodedError('reserved_group', `"${PARAMETER_GROUP}" is reserved for query-template parameters; properties cannot be defined in it.`);
+  if (vocabulary === PARAMETER_PREFIX) {
+    throw new CodedError('reserved_vocabulary', `"${PARAMETER_PREFIX}" is reserved for query-template parameters; properties cannot be defined in it.`);
   }
-  const name = `${groupSlug}:${localName}`;
+  const name = termName(vocabulary, localName);
   const label = parseLocalizedText(def.label);
-  let datatype = String(def.datatype ?? 'text').trim() || 'text';
-  // A collection's own properties (membership.ts): an admin may name and
-  // describe them, never define one or change its datatype.
-  if (groupSlug === MEMBERSHIP_PROPERTY_GROUP) {
-    const [existing] = await db<{ datatype: string }[]>`select datatype from property_definitions where name = ${name}`;
-    if (!existing) throw new CodedError('reserved_group', `"${MEMBERSHIP_PROPERTY_GROUP}" holds a collection's own properties; properties cannot be defined in it.`);
-    datatype = existing.datatype;
-  }
   const description = parseLocalizedText(def.description);
-  const [row] = await db<PropertyDefinitionRow[]>`
-    insert into property_definitions (name, group_slug, label, datatype, description)
-    values (${name}, ${groupSlug}, ${localizedJson(db, label)}, ${datatype}, ${localizedJson(db, description)})
-    on conflict (name) do update
-      set group_slug = excluded.group_slug, label = excluded.label,
-          datatype = excluded.datatype, description = excluded.description
-    returning name, group_slug, label, datatype, description`;
-  return row;
+  return db.begin(async (sql) => {
+    await lockVocabulary(sql, vocabulary);
+    let datatype = String(def.datatype ?? 'text').trim() || 'text';
+    // A collection's own properties (membership.ts): an admin may name and
+    // describe them, never define one or change its datatype.
+    if (vocabulary === MEMBERSHIP_VOCABULARY) {
+      const [existing] = await sql<{ datatype: string }[]>`select datatype from property_definitions where name = ${name}`;
+      if (!existing) throw new CodedError('reserved_vocabulary', `"${MEMBERSHIP_VOCABULARY}" holds a collection's own properties; properties cannot be defined in it.`);
+      datatype = existing.datatype;
+    } else if (!isPropertyDatatype(datatype)) {
+      throw new CodedError('invalid_datatype', `Unknown datatype "${datatype}".`);
+    }
+    const [relationship] = await sql`select 1 from relationship_types where slug = ${name}`;
+    if (relationship) throw new CodedError('term_name_taken', 'A relationship type of that vocabulary has that name.');
+    const [row] = await sql<PropertyDefinitionRow[]>`
+      insert into property_definitions (name, vocabulary, label, datatype, description)
+      values (${name}, ${vocabulary}, ${localizedJson(sql, label)}, ${datatype}, ${localizedJson(sql, description)})
+      on conflict (name) do update
+        set label = excluded.label, datatype = excluded.datatype, description = excluded.description
+      returning name, vocabulary, label, datatype, description`;
+    return row;
+  });
 }
 
 export async function deletePropertyDefinition(name: string) {

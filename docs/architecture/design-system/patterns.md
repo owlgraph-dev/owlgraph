@@ -140,7 +140,7 @@ on to avoid losing work (a lost lock stays a banner).
 ## Settings pages
 
 Every settings page lives under `/settings` ([settings.md](../settings.md)):
-the semantic-schema catalogues (properties, property groups, relationship
+the semantic-schema catalogues (vocabularies, properties, relationship
 types, classes; see [semantic-layer.md](../semantic-layer.md)), the site
 settings, user and space management, and the personal profile and API
 tokens. A page there is composed from the [primitives](primitives.md) rather than

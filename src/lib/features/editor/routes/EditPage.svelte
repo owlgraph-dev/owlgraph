@@ -158,7 +158,7 @@
           tags: data.tags,
           manualProperties: data.manualProperties,
           propSuggestions: data.propSuggestions,
-          propertyGroups: data.propertyGroups,
+          vocabularies: data.vocabularies,
           tagSuggestions: data.tagSuggestions,
           nodeClassIds: data.nodeClassIds,
           locale: data.locale,
@@ -200,7 +200,7 @@
     tagSuggestions={data.tagSuggestions}
     manualProperties={data.manualProperties}
     propSuggestions={data.propSuggestions}
-    propertyGroups={data.propertyGroups}
+    vocabularies={data.vocabularies}
     nodeClassIds={data.nodeClassIds}
     locale={data.locale}
     localeSuggestion={data.localeSuggestion}
@@ -232,7 +232,7 @@
     tagSuggestions={data.tagSuggestions}
     manualProperties={data.manualProperties}
     propSuggestions={data.propSuggestions}
-    propertyGroups={data.propertyGroups}
+    vocabularies={data.vocabularies}
     nodeClassIds={data.nodeClassIds}
     locale={data.locale}
     nodeClasses={data.nodeClasses}

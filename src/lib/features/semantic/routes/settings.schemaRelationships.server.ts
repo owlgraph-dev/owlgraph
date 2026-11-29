@@ -9,8 +9,10 @@ import {
   deleteRelationshipType,
   getAllRelationshipTypeProperties,
   setRelationshipTypeProperties,
+  listVocabularies,
 } from '#lib/features/semantic/server.ts';
 import { listPropertyDefinitions } from '#lib/features/semantic/server.ts';
+import { termName } from '#lib/features/semantic/index.ts';
 import { requireAction, settingsAudit } from '#lib/features/auth/routes/requireAction.server.ts';
 import { localizedTextFromForm } from '#lib/platform/i18n/localizedText.server.ts';
 import type { Actions, ServerLoadEvent } from '@sveltejs/kit';
@@ -21,15 +23,17 @@ const audit = settingsAudit('schema.relationships', 'relationship:manage');
 
 export const load = async ({ locals }: ServerLoadEvent) => {
   requireAction(locals.user, 'relationship:manage', locals.log);
-  const [relationshipTypes, propertyDefinitions, typePropertiesMap] = await Promise.all([
+  const [relationshipTypes, propertyDefinitions, typePropertiesMap, vocabularies] = await Promise.all([
     listRelationshipTypes(),
     listPropertyDefinitions(),
     getAllRelationshipTypeProperties(),
+    listVocabularies(),
   ]);
   return {
     relationshipTypes,
     propertyDefinitions,
     typeProperties: Object.fromEntries(typePropertiesMap),
+    vocabularies,
   };
 };
 
@@ -38,8 +42,9 @@ export const actions = {
     requireAction(locals.user, 'relationship:manage', locals.log);
     const f = await request.formData();
     try {
+      // Its full name: the vocabulary's prefix and its own.
       await upsertRelationshipType({
-        slug: String(f.get('slug') ?? ''),
+        slug: termName(String(f.get('vocabulary') ?? ''), String(f.get('name') ?? '').trim()),
         label: localizedTextFromForm(f, 'label', { required: true, what: 'label' }),
         description: localizedTextFromForm(f, 'description', { required: false, what: 'description' }),
         inverseLabel: localizedTextFromForm(f, 'inverseLabel', { required: false, what: 'inverse label' }),

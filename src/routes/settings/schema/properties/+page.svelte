@@ -35,7 +35,7 @@
 
   const columns = $derived<TableColumn[]>([
     { label: m.settings_schema_properties_col_name(), width: '12rem' },
-    { label: m.settings_schema_properties_col_group(), width: '8rem' },
+    { label: m.settings_schema_properties_col_vocabulary(), width: '8rem' },
     { label: m.settings_schema_properties_col_label(), width: '15rem' },
     { label: m.settings_schema_properties_col_type(), width: '7rem' },
     { label: m.settings_schema_properties_col_description() },
@@ -55,7 +55,7 @@
         {@const description = localize(row.description, '')}
         <TableRow>
           <TableCell mono>{row.name}</TableCell>
-          <TableCell truncate title={row.group_slug}>{row.group_slug}</TableCell>
+          <TableCell truncate title={row.vocabulary || m.settings_schema_vocabularies_own_prefix()}>{row.vocabulary || m.settings_schema_vocabularies_own_prefix()}</TableCell>
           <TableCell><CatalogLabel label={localize(row.label, row.name)} {missing} /></TableCell>
           <TableCell nowrap><span class="type">{row.datatype}</span></TableCell>
           <TableCell muted truncate title={description}>{description}</TableCell>
@@ -84,7 +84,7 @@
     }}
     mode={modal.mode}
     row={modal.mode === 'edit' ? modal.row : null}
-    groups={data.groups}
+    vocabularies={data.vocabularies}
     error={form?.error?.message ?? null}
     onSaved={() => (modal = null)}
   />

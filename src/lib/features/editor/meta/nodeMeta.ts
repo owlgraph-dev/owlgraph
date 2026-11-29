@@ -24,7 +24,7 @@ export interface NodeMetaState {
   tagSuggestions?: string[];
   manualProperties?: NodeProperty[];
   propSuggestions?: { name: string; label: string; datatype: string }[];
-  propertyGroups?: { slug: string; label: string; description: string }[];
+  vocabularies?: { prefix: string; label: string; description: string }[];
   // The class's accumulated definitions render as first-class fields.
   nodeClassIds?: string[];
   nodeClasses?: NodeClassOption[];

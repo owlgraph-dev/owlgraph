@@ -64,8 +64,7 @@ export const TRANSFORMS_BY_CATEGORY: Record<TransformCategory, readonly Transfor
   reference: [],
 };
 
-// Unknown or ad-hoc datatypes are text. 'page' is a reference: case or
-// truncate on an identifier is meaningless.
+// Unknown or ad-hoc datatypes are text.
 export function categoryForDatatype(datatype: string | null | undefined): TransformCategory {
   switch (datatype) {
     case 'number':
@@ -76,8 +75,6 @@ export function categoryForDatatype(datatype: string | null | undefined): Transf
       return 'boolean';
     case 'url':
       return 'url';
-    case 'page':
-      return 'reference';
     default:
       return 'text'; // text, longtext, ad hoc/'', unknown
   }

@@ -5,10 +5,11 @@
 // Plain TypeScript, safe in the browser, on the server and under Node tooling.
 // Components live in ./components.ts, server modules in ./server.ts; never
 // re-export either from here.
+export * from './classFields';
 export * from './localizeSchema';
 export * from './membership';
 export * from './nodeClass';
 export * from './nodeClassTree';
 export * from './propertyDatatypes';
-export * from './propertyGroups';
 export * from './relationshipTypeCatalog';
+export * from './vocabulary';

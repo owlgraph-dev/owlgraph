@@ -50,7 +50,7 @@ describe('the settings sidebar', () => {
     const nav = await settings('/settings/schema/properties');
     const schema = nav.getByRole('list', { name: 'Semantic schema' });
     await expect.element(schema).toBeVisible();
-    expect(schema.getByRole('link').elements().map((a) => a.textContent?.trim())).toEqual(['Properties', 'Property groups', 'Relationship types', 'Classes']);
+    expect(schema.getByRole('link').elements().map((a) => a.textContent?.trim())).toEqual(['Vocabularies', 'Properties', 'Relationship types', 'Classes']);
     await expect.element(nav.getByRole('link', { name: 'Properties', exact: true })).toHaveAttribute('aria-current', 'page');
     await expect.element(nav.getByRole('link', { name: 'Classes', exact: true })).not.toHaveAttribute('aria-current');
     await expect.element(nav.getByRole('link', { name: 'Classes', exact: true })).toHaveAttribute('href', '/settings/schema/classes');
@@ -64,13 +64,13 @@ describe('the settings sidebar', () => {
   it('finds a schema area by a word of its name, and Enter opens it', async () => {
     const nav = await settings('/settings/schema/properties');
     const search = nav.getByRole('searchbox', { name: 'Search settings …' });
-    await search.fill('groups');
+    await search.fill('vocabularies');
     // A hit is named "<group> <section>", unlike the sidebar's own link.
-    const hit = nav.getByRole('link', { name: /Semantic schema.*Property groups/ });
+    const hit = nav.getByRole('link', { name: /Semantic schema.*Vocabularies/ });
     await expect.element(hit).toBeVisible();
-    await expect.element(hit).toHaveAttribute('href', '/settings/schema/groups');
+    await expect.element(hit).toHaveAttribute('href', '/settings/schema/vocabularies');
     await userEvent.keyboard('{Enter}');
-    await vi.waitFor(() => expect(navigation.goto).toEqual(['/settings/schema/groups']));
+    await vi.waitFor(() => expect(navigation.goto).toEqual(['/settings/schema/vocabularies']));
     await expect.element(search).toHaveValue('');
   });
 });
