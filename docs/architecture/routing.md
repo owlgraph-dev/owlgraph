@@ -22,7 +22,8 @@ There is no back-compat for the routes this replaced (`/p/[slug]`,
 `/d/[id]`, `/edit/[id]`) and no slug-history: a changed slug's old URL
 simply 404s. Old links are never redirected forward. The same policy
 applies to a node's space: reassigning it (or renaming the space's
-own URL prefix) changes the node's route, and the old URL 404s.
+own URL prefix) changes the node's route, and the old URL 404s. The link
+that survives both is a node's [IRI](#a-nodes-iri).
 
 ## Spaces
 
@@ -231,6 +232,25 @@ A link names its target by id alone: neither an inline link nor a quick
 link stores the target's slug, which would carry no space, go stale, and
 show the address of a node to a reader who may not read it. A quick link
 without a label shows the word "link" in its place.
+
+## A node's IRI
+
+A node's third name, beside its id and its address, is its **IRI**
+([decision 0028](../adr/0028-a-nodes-iri-is-built-on-its-id.md)): the
+instance's base IRI ([deployment.md](../guides/deployment.md#the-base-iri)),
+the fixed path `/-/node/` and the node's id
+(`src/lib/features/nodes/iri.ts`). It is built on the id alone, so it never
+changes with a rename or a move and says nothing of where the node sits.
+
+The app answers it at `/-/node/[id]`, among its own addresses, where no
+slug can shadow it (`src/lib/features/nodes/routes/iri.server.ts`). A reader
+who may read the node is redirected (`303`) to its current address, by the
+check the address itself makes; a signed-out visitor to a node open to every
+signed-in user is sent to sign in, as at the address, and back to the IRI —
+never to the address, which would say where the node sits. Anyone else gets
+the not-found page of an address no node has, the same for a node they may
+not read, an id no node has and a path that is no id. The answer depends on
+who asks, so it is never kept by a shared cache (`private, no-store`).
 
 ## Reserved-word policy
 

@@ -44,6 +44,7 @@ const EXPECTED = [
   // by this gate.
   '/-/about',
   '/-/license',
+  '/-/node/[id]',
 ];
 
 describe('public routes', () => {

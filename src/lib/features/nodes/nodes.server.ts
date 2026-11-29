@@ -71,11 +71,14 @@ export interface NodeRow {
   visibility: Visibility | null;
   space_access_level: Visibility;
   created_by: string | null;
+  /** Its space's slug, null in the default space: with `slug`, its address (nodePath). */
+  space_slug: string | null;
 }
 
 export async function getNode(id: string): Promise<NodeRow | null> {
   const [row] = await db<NodeRow[]>`
-    select n.id, n.body, n.slug, n.space_id, n.title, n.locale, n.visibility, ns.access_level as space_access_level, n.created_by
+    select n.id, n.body, n.slug, n.space_id, n.title, n.locale, n.visibility, ns.access_level as space_access_level, n.created_by,
+      ${db.unsafe(spaceSlugColumn())}
     from nodes n ${db.unsafe(spaceJoin('n'))} where n.id = ${id}`;
   return row ?? null;
 }

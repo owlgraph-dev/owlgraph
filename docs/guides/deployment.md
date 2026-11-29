@@ -312,6 +312,14 @@ agent's answer, a client that stored one. An instance that moves to another
 origin either keeps its base IRI as a name, which then resolves only while
 the old origin answers, or changes every IRI it ever gave out.
 
+**Where a node's IRI resolves.** A node's IRI is the base IRI followed by
+`/-/node/` and the node's id, and the app answers it at `/-/node/<id>`
+([routing.md](../architecture/routing.md#a-nodes-iri)). With the base IRI
+left to `ORIGIN`, that holds by itself. A base IRI on another host, or with a
+path of its own (`https://example.org/knowledge`), is the operator's to
+route: requests for `<base IRI>/-/node/…` must reach the app as
+`/-/node/…`.
+
 ## Creating the first admin user
 
 ```bash

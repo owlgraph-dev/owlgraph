@@ -7,4 +7,5 @@
 export * from './nodes.server';
 export * from './shareLinks.server';
 export * from './access.server';
+export * from './iri.server';
 export { BODY_KINDS, type BodyKind } from './types';
