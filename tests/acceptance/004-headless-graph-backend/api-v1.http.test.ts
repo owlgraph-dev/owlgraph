@@ -82,7 +82,7 @@ describe.skipIf(app.skipped)('the public API’s first version', () => {
     const { token: expired } = await createApiToken((await userOf('editorA')).id, 'API v1 expired', -1);
     for (const [label, headers] of [
       ['no token', {}],
-      ['a token no one made', { authorization: 'Bearer cms_nobody-made-this-token-0000000000' }],
+      ['a token no one made', { authorization: 'Bearer cms_nobody' }],
       ['an expired token', { authorization: `Bearer ${expired}` }],
       ['no bearer token at all', { authorization: 'Basic dXNlcjpwYXNz' }],
     ] as const) {
