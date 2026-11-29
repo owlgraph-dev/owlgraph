@@ -6,7 +6,10 @@
 <script lang="ts">
   // A class's parent is another class or none (docs/architecture/semantic-layer.md).
   // Select has no native `name` and reads an empty value as unset, so the
-  // optional group's and parent's "none" is a sentinel the hidden input maps back to ''.
+  // optional fields vocabulary's and parent's "none" is a sentinel the hidden
+  // input maps back to '', and the instance's own vocabulary has a key of its
+  // own (vocabulary.ts). A class's vocabulary is fixed once it is made; its
+  // key may change.
   import { untrack } from 'svelte';
   import { enhance } from '$app/forms';
   import { Dialog, Button, Input, Select, Alert, FormField } from '#lib/design-system/index.ts';
@@ -15,11 +18,14 @@
   import * as m from '#lib/paraglide/messages.js';
   import { localize, type LocalizedText } from '#lib/platform/i18n/localizedText.ts';
   import { siteDefaultLocale } from '#lib/platform/i18n/siteLocales.ts';
-  import { inheritedGroups, subtreeOf, type NodeClassTreeRow } from '../nodeClassTree';
+  import { inheritedFieldVocabularies, subtreeOf, type NodeClassTreeRow } from '../nodeClassTree';
   import { labelWithKey } from '../localizeSchema';
+  import { MEMBERSHIP_VOCABULARY } from '../membership';
+  import { OWN_VOCABULARY, localNameOf, vocabularyKey } from '../vocabulary';
 
   type ClassRow = NodeClassTreeRow & {
     slug: string;
+    vocabulary: string;
     label: LocalizedText;
     description: LocalizedText;
     depth: number;
@@ -33,7 +39,7 @@
     mode,
     row,
     classes,
-    groups,
+    vocabularies,
     error,
     onSaved,
   }: {
@@ -42,19 +48,21 @@
     mode: 'create' | 'edit';
     row: ClassRow | null;
     classes: ClassRow[];
-    groups: { slug: string; label: LocalizedText }[];
+    vocabularies: { prefix: string; label: LocalizedText }[];
     error: string | null;
     onSaved: () => void;
   } = $props();
 
   const formId = 'node-class-form';
-  const NONE = '__none__';
+  // No prefix has a colon, so neither key can be one.
+  const NONE = '::none';
 
-  let slug = $state(untrack(() => row?.slug ?? ''));
+  let vocabulary = $state(untrack(() => vocabularyKey(row?.vocabulary ?? OWN_VOCABULARY)));
+  let slug = $state(untrack(() => (row ? localNameOf(row.slug) : '')));
   let label = $state<Record<string, string | undefined>>(untrack(() => ({ ...row?.label })));
   let description = $state<Record<string, string | undefined>>(untrack(() => ({ ...row?.description })));
   let parent = $state(untrack(() => row?.parent_id ?? NONE));
-  let group = $state(untrack(() => row?.property_group ?? NONE));
+  let fields = $state(untrack(() => (row?.fields_vocabulary == null ? NONE : vocabularyKey(row.fields_vocabulary))));
   let overviewId = $state(untrack(() => row?.overview_node_id ?? ''));
   let overviewTitle = $state(untrack(() => row?.overview_title ?? ''));
   // Opens only on demand: listing pages even for an empty query, it would make
@@ -69,15 +77,20 @@
       .filter((c) => !excluded.has(c.id))
       .map((c) => ({ value: c.id, label: `${'– '.repeat(c.depth)}${labelWithKey(localize(c.label, c.slug), c.slug)}` })),
   ]);
-  const groupItems = $derived([
-    { value: NONE, label: m.settings_schema_classes_group_none() },
-    ...groups.map((g) => ({ value: g.slug, label: labelWithKey(localize(g.label, g.slug), g.slug) })),
+  const vocabularyLabel = (prefix: string) => labelWithKey(localize(vocabularies.find((v) => v.prefix === prefix)?.label, prefix), prefix);
+  // A collection's own vocabulary holds its members' edge properties, no class.
+  const vocabularyItems = $derived(
+    vocabularies.filter((v) => mode === 'edit' || v.prefix !== MEMBERSHIP_VOCABULARY).map((v) => ({ value: vocabularyKey(v.prefix), label: vocabularyLabel(v.prefix) }))
+  );
+  const fieldsItems = $derived([
+    { value: NONE, label: m.settings_schema_classes_fields_vocabulary_none() },
+    ...vocabularies.map((v) => ({ value: vocabularyKey(v.prefix), label: vocabularyLabel(v.prefix) })),
   ]);
-  const groupLabel = (slug: string) => localize(groups.find((g) => g.slug === slug)?.label, slug);
-  const formInherited = $derived(inheritedGroups(classes, parent === NONE ? null : parent));
+  const fieldsLabel = (prefix: string) => localize(vocabularies.find((v) => v.prefix === prefix)?.label, prefix);
+  const formInherited = $derived(inheritedFieldVocabularies(classes, parent === NONE ? null : parent));
   const parentHint = $derived(
     formInherited.length > 0
-      ? `${m.settings_schema_classes_parent_hint()} ${m.settings_schema_classes_inherited_hint({ groups: formInherited.map((g) => groupLabel(g)).join(', ') })}`
+      ? `${m.settings_schema_classes_parent_hint()} ${m.settings_schema_classes_inherited_hint({ vocabularies: formInherited.map((v) => fieldsLabel(v)).join(', ') })}`
       : m.settings_schema_classes_parent_hint()
   );
 
@@ -100,9 +113,13 @@
   >
     <input type="hidden" name="id" value={row?.id ?? ''} />
     <input type="hidden" name="parentId" value={parent === NONE ? '' : parent} />
-    <input type="hidden" name="propertyGroup" value={group === NONE ? '' : group} />
+    <input type="hidden" name="vocabulary" value={vocabulary === vocabularyKey(OWN_VOCABULARY) ? '' : vocabulary} />
+    <input type="hidden" name="fieldsVocabulary" value={fields === NONE ? '' : fields} />
     <input type="hidden" name="overviewNodeId" value={overviewId} />
     <div class="field-grid">
+      <FormField label={m.settings_schema_classes_vocabulary_field()}>
+        <Select items={vocabularyItems} bind:value={vocabulary} width="full" disabled={mode === 'edit'} />
+      </FormField>
       <FormField label={m.settings_schema_classes_slug_field()}><Input name="slug" bind:value={slug} placeholder={m.settings_schema_classes_slug_placeholder()} required autofocus /></FormField>
       <div class="wide"><LocalizedField label={m.settings_schema_classes_label_field()} name="label" required bind:value={label} placeholder={m.settings_schema_classes_label_placeholder()} /></div>
       <div class="wide">
@@ -111,8 +128,8 @@
         </FormField>
       </div>
       <div class="wide">
-        <FormField label={m.settings_schema_classes_group_field()} optionalLabel={m.form_field_optional()} hint={m.settings_schema_classes_group_hint()}>
-          <Select items={groupItems} bind:value={group} width="full" />
+        <FormField label={m.settings_schema_classes_fields_vocabulary_field()} optionalLabel={m.form_field_optional()} hint={m.settings_schema_classes_fields_vocabulary_hint()}>
+          <Select items={fieldsItems} bind:value={fields} width="full" />
         </FormField>
       </div>
       <div class="wide"><LocalizedField label={m.settings_schema_classes_description_field()} name="description" multiline bind:value={description} placeholder={m.settings_schema_classes_description_placeholder()} /></div>

@@ -145,7 +145,7 @@ writeFileSync(
     '',
   ].join('\n')
 );
-const INTERPOLATED = /^(COMPOSE_|POSTGRES_|APP_|MCP_|OWLGRAPH_|SOURCE_|ORIGIN$|CONTAINER_PREFIX$|BODY_SIZE_LIMIT$|ADDRESS_HEADER$|XFF_DEPTH$|LOG_LEVEL$|DB_POOL_MAX$)/;
+const INTERPOLATED = /^(COMPOSE_|POSTGRES_|APP_|MCP_|OWLGRAPH_|SOURCE_|ORIGIN$|BASE_IRI$|CONTAINER_PREFIX$|BODY_SIZE_LIMIT$|ADDRESS_HEADER$|XFF_DEPTH$|LOG_LEVEL$|DB_POOL_MAX$)/;
 const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !INTERPOLATED.test(key)));
 const compose = (/** @type {string[]} */ args, /** @type {{ capture?: boolean, input?: string }} */ options = {}) =>
   docker(

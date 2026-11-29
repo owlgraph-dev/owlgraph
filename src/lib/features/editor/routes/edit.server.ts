@@ -21,7 +21,7 @@ import { listDocumentsForUser, getDocument, userCanWriteDocument } from '#lib/fe
 import { getCollection, membersWithBasis, userCanWriteCollection } from '#lib/features/collections/server.ts';
 import { describeCollectionSource, enabledPlugins } from '#lib/features/pluginHost/server.ts';
 // Labels arrive resolved for the request's locale (docs/architecture/languages.md).
-import { getManualProperties, listPropertySuggestionOptions, listPropertyGroupOptions } from '#lib/features/semantic/server.ts';
+import { getManualProperties, listPropertySuggestionOptions, listVocabularyOptions } from '#lib/features/semantic/server.ts';
 // nodeClasses is every class: the class picker and the query builder offer all of them.
 import { listNodeClassOptions, getNodeClassFields } from '#lib/features/semantic/server.ts';
 import type { ClassFields } from '#lib/features/semantic/index.ts';
@@ -71,7 +71,7 @@ export const load = async ({ params, locals }: ServerLoadEvent<Params>) => {
       // Unfiltered: the document editor splits off the class's group itself.
       manualProperties: await getManualProperties(doc.id),
       propSuggestions: await listPropertySuggestionOptions(locals.user),
-      propertyGroups: await listPropertyGroupOptions(),
+      vocabularies: await listVocabularyOptions(),
       tagSuggestions: (await listTags(locals.user)).map((t) => t.tag),
       ...(await classesOf(doc.id)),
       locale: doc.locale,
@@ -112,7 +112,7 @@ export const load = async ({ params, locals }: ServerLoadEvent<Params>) => {
       tags: await getNodeTags(collection.id),
       manualProperties: await getManualProperties(collection.id),
       propSuggestions: await listPropertySuggestionOptions(locals.user),
-      propertyGroups: await listPropertyGroupOptions(),
+      vocabularies: await listVocabularyOptions(),
       tagSuggestions: (await listTags(locals.user)).map((t) => t.tag),
       ...(await classesOf(collection.id)),
       locale: collection.locale,
@@ -162,7 +162,7 @@ export const load = async ({ params, locals }: ServerLoadEvent<Params>) => {
     tags: await getNodeTags(page.id),
     manualProperties: await getManualProperties(page.id),
     propSuggestions: await listPropertySuggestionOptions(locals.user),
-    propertyGroups: await listPropertyGroupOptions(),
+    vocabularies: await listVocabularyOptions(),
     tagSuggestions: (await listTags(locals.user)).map((t) => t.tag),
     ...(await classesOf(page.id)),
     locale: page.locale,

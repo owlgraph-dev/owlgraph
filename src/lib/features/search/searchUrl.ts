@@ -42,7 +42,7 @@ const MAX_TAG = 64;
 export const DEFAULT_SPACE_PARAM = '_default';
 
 const SORTS: readonly SearchSort[] = ['relevance', 'updated', 'created', 'title'];
-const CLASS_SLUG_RE = /^[\w-]{1,100}$/; // the class key's form (properties.server.ts NAME_RE)
+const CLASS_SLUG_RE = /^(?=.{1,100}$)(?:[\w-]+:)?[\w-]+$/; // a class's full name (vocabulary.ts TERM_NAME_RE)
 const SPACE_SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
 export const EMPTY_SEARCH: SearchParams = { q: '', class: null, exact: false, tags: [], type: null, space: null, sort: null, view: 'list', page: 1 };

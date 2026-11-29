@@ -15,11 +15,11 @@ import {
   appendBlock,
   withPageDoc
 } from '../../src/lib/features/pages/server';
-import { setManualProperties, upsertPropertyDefinition, upsertPropertyGroup } from '../../src/lib/features/semantic/server';
+import { createVocabulary, setManualProperties, upsertPropertyDefinition, type VocabularySeed } from '../../src/lib/features/semantic/server';
 import { upsertRelationshipType, setRelationshipTypeProperties } from '../../src/lib/features/semantic/server';
 import { createDocument } from '../../src/lib/features/documents/server';
 import { setNodeShares, setNodeVisibility } from '../../src/lib/features/nodes/server';
-import { CORE_GROUP_SEED, DOCUMENTS_GROUP_SEED, DOCUMENT_PROPERTY_SEEDS } from '../../src/lib/features/semantic/server';
+import { CORE_VOCABULARY_SEED, DOCUMENTS_VOCABULARY_SEED, DOCUMENT_PROPERTY_SEEDS } from '../../src/lib/features/semantic/server';
 import { getDefaultSpace, setSpaceAccessLevel } from '../../src/lib/features/spaces/server';
 import { createImageAsset } from '../../src/lib/features/media/server';
 import { seedParagraphStylesIfEmpty } from '../../src/lib/features/content/server';
@@ -84,12 +84,20 @@ async function reset() {
       font_families, font_variants
       restart identity cascade`);
     // Trimmed back to their migrations' rows rather than truncated, so a
-    // spec's spaces and groups don't leak into the next run.
+    // spec's spaces and vocabularies don't leak into the next run.
     await sql`delete from spaces where not is_default`;
     await sql`update spaces set slug = null, name = 'Default' where is_default`;
-    await sql`delete from property_groups where slug not in ('core', 'documents')`;
+    await sql`delete from vocabularies where prefix not in ('', 'core', 'documents')`;
+    await sql`update vocabularies set iri = null where prefix = ''`;
   });
-  await upsertPropertyGroup(CORE_GROUP_SEED);
+  await seedVocabulary(CORE_VOCABULARY_SEED);
+}
+
+/** A vocabulary as its migration made it. */
+async function seedVocabulary(seed: VocabularySeed) {
+  await db`
+    insert into vocabularies (prefix, label, description) values (${seed.prefix}, ${db.json(seed.label as never)}, ${db.json(seed.description as never)})
+    on conflict (prefix) do update set iri = null, label = excluded.label, description = excluded.description`;
 }
 
 // Seeded accounts sign in through stored sessions, not the form; the password
@@ -111,11 +119,11 @@ export async function prepareTestDatabase(): Promise<PreparedSeed> {
 
   // property_definitions is truncated, so the document editor's well-known
   // fields are re-seeded from their runtime twin (schemaSeeds.server.ts). The
-  // document kind of body keeps showing them (body_property_groups), and the
+  // document kind of body keeps showing them (body_field_vocabularies), and the
   // cascade from nodes empties node_classes and the paragraph styles (through users).
-  await upsertPropertyGroup(DOCUMENTS_GROUP_SEED);
+  await seedVocabulary(DOCUMENTS_VOCABULARY_SEED);
   for (const definition of DOCUMENT_PROPERTY_SEEDS) await upsertPropertyDefinition(definition);
-  await db`insert into body_property_groups (body, property_group, position) values ('document', 'documents', 0) on conflict do nothing`;
+  await db`insert into body_field_vocabularies (body, vocabulary, position) values ('document', 'documents', 0) on conflict do nothing`;
   await seedParagraphStylesIfEmpty(db);
   await seedPageLayoutPresetsIfEmpty(db);
 
@@ -153,8 +161,8 @@ export async function prepareTestDatabase(): Promise<PreparedSeed> {
   // composed filter.
   const propStatus = 'core:status';
   const propPriority = 'core:priority';
-  await upsertPropertyDefinition({ localName: 'status', groupSlug: 'core', datatype: 'text' });
-  await upsertPropertyDefinition({ localName: 'priority', groupSlug: 'core', datatype: 'number' });
+  await upsertPropertyDefinition({ localName: 'status', vocabulary: 'core', datatype: 'text' });
+  await upsertPropertyDefinition({ localName: 'priority', vocabulary: 'core', datatype: 'number' });
   await setManualProperties(pub.id, [
     { name: propStatus, value: 'active' },
     { name: propPriority, value: '1' }
@@ -285,8 +293,8 @@ export async function prepareTestDatabase(): Promise<PreparedSeed> {
   // A typed edge with a property, between the same pair as the untyped
   // quick link above: the two must coexist as distinct links.
   const edgePropYear = 'edge:year';
-  await upsertPropertyGroup({ slug: 'edge', label: { en: 'Edge properties' } });
-  await upsertPropertyDefinition({ localName: 'year', groupSlug: 'edge', datatype: 'number' });
+  await createVocabulary({ prefix: 'edge', label: { en: 'Edge properties' } });
+  await upsertPropertyDefinition({ localName: 'year', vocabulary: 'edge', datatype: 'number' });
   const relationshipTypeSlug = 'mentions';
   const relationshipTypeLabel = 'Mentions';
   await upsertRelationshipType({
@@ -294,7 +302,7 @@ export async function prepareTestDatabase(): Promise<PreparedSeed> {
     label: { en: relationshipTypeLabel },
     inverseLabel: { en: 'Mentioned by' },
   });
-  // Mapped one by one, so the type offers only what it was assigned, not its group.
+  // Mapped one by one, so the type offers only what it was assigned, not its vocabulary.
   await setRelationshipTypeProperties(relationshipTypeSlug, [edgePropYear]);
   await appendBlock(graphPage.id, {
     kind: 'quickLink',

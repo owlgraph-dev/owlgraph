@@ -35,7 +35,7 @@
     onSetContentScheme,
     isHomePage = false,
     propSuggestions = [],
-    propertyGroups = [],
+    vocabularies = [],
     nodeClassIds = [],
     nodeClasses = [],
     onSetNodeClasses,
@@ -63,7 +63,7 @@
     | 'onSetContentScheme'
     | 'isHomePage'
     | 'propSuggestions'
-    | 'propertyGroups'
+    | 'vocabularies'
     | 'nodeClassIds'
     | 'nodeClasses'
     | 'onSetNodeClasses'
@@ -116,7 +116,7 @@
   manualProperties={meta.manualProperties}
   onSetManualProperties={meta.commitManualProperties}
   {propSuggestions}
-  {propertyGroups}
+  {vocabularies}
   {nodeClassIds}
   {nodeClasses}
   {onSetNodeClasses}

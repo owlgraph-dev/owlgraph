@@ -14,7 +14,7 @@ const seed = inject('seed');
 type Names = { name: string; count: number }[];
 
 beforeAll(async () => {
-  await upsertPropertyDefinition({ localName: 'clearance', groupSlug: 'core' });
+  await upsertPropertyDefinition({ localName: 'clearance', vocabulary: 'core' });
   await setManualProperties(seed.restrictedId, [
     ...(await getManualProperties(seed.restrictedId)),
     { name: 'hr:salary_band', value: 'B2' },

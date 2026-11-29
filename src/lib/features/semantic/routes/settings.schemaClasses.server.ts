@@ -4,7 +4,8 @@
 
 // Route adapter for /settings/schema/classes, re-exported by src/routes/settings/schema/classes/+page.server.ts.
 import { listNodeClasses, upsertNodeClass, deleteNodeClass } from '#lib/features/semantic/server.ts';
-import { listPropertyGroups } from '#lib/features/semantic/server.ts';
+import { listVocabularies } from '#lib/features/semantic/server.ts';
+import { prefixFromKey, termName } from '#lib/features/semantic/index.ts';
 import { requireAction, settingsAudit } from '#lib/features/auth/routes/requireAction.server.ts';
 import { localizedTextFromForm } from '#lib/platform/i18n/localizedText.server.ts';
 import type { Actions, ServerLoadEvent } from '@sveltejs/kit';
@@ -15,21 +16,24 @@ const audit = settingsAudit('schema.classes', 'class:manage');
 
 export const load = async ({ locals }: ServerLoadEvent) => {
   requireAction(locals.user, 'class:manage', locals.log);
-  const [classes, groups] = await Promise.all([listNodeClasses(), listPropertyGroups()]);
-  return { classes, groups };
+  const [classes, vocabularies] = await Promise.all([listNodeClasses(), listVocabularies()]);
+  return { classes, vocabularies };
 };
 
 export const actions = {
   save: async ({ request, locals }) => {
     requireAction(locals.user, 'class:manage', locals.log);
     const f = await request.formData();
+    // Empty for no fields; the instance's own vocabulary has a key of its own (vocabulary.ts).
+    const fieldsVocabulary = String(f.get('fieldsVocabulary') ?? '');
     try {
       await upsertNodeClass({
         id: String(f.get('id') ?? '') || null,
-        slug: String(f.get('slug') ?? ''),
+        // Its full name: the vocabulary's prefix and its own.
+        slug: termName(String(f.get('vocabulary') ?? ''), String(f.get('slug') ?? '').trim()),
         label: localizedTextFromForm(f, 'label', { required: true, what: 'label' }),
         description: localizedTextFromForm(f, 'description', { required: false, what: 'description' }),
-        propertyGroup: String(f.get('propertyGroup') ?? ''),
+        fieldsVocabulary: fieldsVocabulary === '' ? null : prefixFromKey(fieldsVocabulary),
         overviewNodeId: String(f.get('overviewNodeId') ?? ''),
         // Another class, or empty for the top.
         parentId: String(f.get('parentId') ?? ''),

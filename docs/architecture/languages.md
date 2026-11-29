@@ -91,7 +91,7 @@ dates and numbers are formatted in the interface language
 
 ## Schema labels are localized text
 
-A property definition's label and description, a property group's label and
+A vocabulary's label and description, a property definition's label and
 description, a class's label and description, and a relationship type's
 label, description and **inverse label** are admin-written at runtime, so
 they cannot be messages. So are the names of two of the site's registries: a

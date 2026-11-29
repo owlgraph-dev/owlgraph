@@ -40,7 +40,7 @@
     manualProperties = [],
     onSetManualProperties,
     propSuggestions = [],
-    propertyGroups = [],
+    vocabularies = [],
     tagSuggestions = [],
     nodeClassIds = [],
     nodeClasses = [],
@@ -144,7 +144,7 @@
       manualProperties={meta.manualProperties}
       onSetManualProperties={meta.commitManualProperties}
       {propSuggestions}
-      {propertyGroups}
+      {vocabularies}
       classDefinitions={classFields?.definitions ?? []}
       classGroups={classFields?.groups ?? []}
       visibility={meta.visibility}

@@ -4,23 +4,28 @@
   This file is part of owlgraph. See LICENSE and PLUGIN-EXCEPTION.md.
 -->
 <script lang="ts">
-  // The slug is the key, read-only when editing; a read-only input still
-  // submits. An edge's properties are a separate action (?/setProperties).
+  // The vocabulary and the slug are the key, read-only when editing; a
+  // read-only input still submits, and the action joins the two. An edge's
+  // properties are a separate action (?/setProperties).
   import { untrack } from 'svelte';
   import { enhance } from '$app/forms';
-  import { Dialog, Button, Input, Alert, FormField } from '#lib/design-system/index.ts';
+  import { Dialog, Button, Input, Select, Alert, FormField } from '#lib/design-system/index.ts';
   import LocalizedField from '../components/LocalizedField.svelte';
   import * as m from '#lib/paraglide/messages.js';
-  import type { LocalizedText } from '#lib/platform/i18n/localizedText.ts';
+  import { localize, type LocalizedText } from '#lib/platform/i18n/localizedText.ts';
   import { siteDefaultLocale } from '#lib/platform/i18n/siteLocales.ts';
+  import { OWN_VOCABULARY, localNameOf, prefixFromKey, vocabularyKey } from '../vocabulary';
+  import { MEMBERSHIP_VOCABULARY } from '../membership';
+  import { labelWithKey } from '../localizeSchema';
 
-  type Row = { slug: string; label: LocalizedText; description: LocalizedText; inverse_label: LocalizedText | null };
+  type Row = { slug: string; vocabulary: string; label: LocalizedText; description: LocalizedText; inverse_label: LocalizedText | null };
 
   let {
     open,
     onOpenChange,
     mode,
     row,
+    vocabularies,
     error,
     onSaved,
   }: {
@@ -28,12 +33,20 @@
     onOpenChange: (open: boolean) => void;
     mode: 'create' | 'edit';
     row: Row | null;
+    vocabularies: { prefix: string; label: LocalizedText }[];
     error: string | null;
     onSaved: () => void;
   } = $props();
 
   const formId = 'relationship-type-form';
-  let slug = $state(untrack(() => row?.slug ?? ''));
+  // A collection's own vocabulary holds the properties its members' edges carry, no relationship type.
+  const vocabularyItems = $derived(
+    vocabularies
+      .filter((v) => mode === 'edit' || v.prefix !== MEMBERSHIP_VOCABULARY)
+      .map((v) => ({ value: vocabularyKey(v.prefix), label: labelWithKey(localize(v.label, v.prefix), v.prefix) }))
+  );
+  let vocabulary = $state(untrack(() => vocabularyKey(row?.vocabulary ?? OWN_VOCABULARY)));
+  let slug = $state(untrack(() => (row ? localNameOf(row.slug) : '')));
   let label = $state<Record<string, string | undefined>>(untrack(() => ({ ...row?.label })));
   let inverseLabel = $state<Record<string, string | undefined>>(untrack(() => ({ ...row?.inverse_label })));
   let description = $state<Record<string, string | undefined>>(untrack(() => ({ ...row?.description })));
@@ -57,7 +70,11 @@
     }}
   >
     <div class="field-grid">
-      <FormField label={m.settings_schema_relationships_slug_field()}><Input name="slug" bind:value={slug} placeholder={m.settings_schema_relationships_slug_placeholder()} readonly={mode === 'edit'} required autofocus={mode === 'create'} /></FormField>
+      <FormField label={m.settings_schema_relationships_vocabulary_field()}>
+        <Select items={vocabularyItems} bind:value={vocabulary} width="full" disabled={mode === 'edit'} />
+        <input type="hidden" name="vocabulary" value={prefixFromKey(vocabulary)} />
+      </FormField>
+      <FormField label={m.settings_schema_relationships_slug_field()}><Input name="name" bind:value={slug} placeholder={m.settings_schema_relationships_slug_placeholder()} readonly={mode === 'edit'} required autofocus={mode === 'create'} /></FormField>
       <div class="wide"><LocalizedField label={m.settings_schema_relationships_label_field()} name="label" required bind:value={label} placeholder={m.settings_schema_relationships_label_placeholder()} autofocus={mode === 'edit'} /></div>
       <div class="wide"><LocalizedField label={m.settings_schema_relationships_inverse_label_field()} name="inverseLabel" bind:value={inverseLabel} placeholder={m.settings_schema_relationships_inverse_label_placeholder()} /></div>
       <div class="wide"><LocalizedField label={m.settings_schema_relationships_description_field()} name="description" multiline bind:value={description} placeholder={m.settings_schema_relationships_description_placeholder()} /></div>

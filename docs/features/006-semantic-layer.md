@@ -276,6 +276,9 @@ None blocks the work.
 
 ## Implementation notes
 
+- 006.2: a stored name that keeps a vocabulary is the name of a value on a
+  node or on an edge. A name in a stored filter or template does not hold
+  one: such a name keeps working without its vocabulary.
 - 006.9 is proven for the classes a node states. Nothing is inferred yet, so
   no class is marked as inferred.
 - 006.24 is proven for property values and relationships. No body states a

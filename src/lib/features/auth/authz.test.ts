@@ -15,7 +15,7 @@ const viewer = user('viewer');
 // One per /settings section.
 const MANAGE_ACTIONS = [
   'property:manage',
-  'property-group:manage',
+  'vocabulary:manage',
   'relationship:manage',
   'class:manage',
   'space:manage',

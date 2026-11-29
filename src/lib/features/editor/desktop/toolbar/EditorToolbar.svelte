@@ -35,7 +35,7 @@
     enabledPlugins,
     linkSpace = null,
     locale,
-    propertyGroups = [],
+    vocabularies = [],
     propSuggestions = [],
     images,
     save,
@@ -52,7 +52,7 @@
     linkSpace?: NodePickerCreate['space'] | null;
     /** The content language a site page's card is labelled in. */
     locale?: string;
-    propertyGroups?: { slug: string; label: string; description: string }[];
+    vocabularies?: { prefix: string; label: string; description: string }[];
     propSuggestions?: { name: string; label: string; datatype: string }[];
     images: ImagePicker;
     save: SaveAction;
@@ -205,7 +205,7 @@
   <ToolbarButton title={m.editor_toolbar_insert_image()} aria-label={m.editor_toolbar_insert_image()} onclick={images.pickToInsert}><Icon name="image" /></ToolbarButton>
   <BitsToolbar.Button>
     {#snippet child({ props: toolbarProps }: { props: Record<string, unknown> })}
-      <PropertyPicker {core} {overlays} {propertyGroups} {propSuggestions} {toolbarProps} />
+      <PropertyPicker {core} {overlays} {vocabularies} {propSuggestions} {toolbarProps} />
     {/snippet}
   </BitsToolbar.Button>
   <span class="tb-sep"></span>

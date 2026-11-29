@@ -156,10 +156,10 @@ describe.skipIf(app.skipped)('a curated collection', () => {
   });
 
   it('keeps its membership’s properties: an admin words them, but neither changes what they hold nor defines another', async () => {
-    const resaved = await formAction(served, '/settings/schema/properties?/save', { localName: 'label', groupSlug: 'collection', datatype: 'text', 'label.en': 'Label' }, { as: 'admin' });
+    const resaved = await formAction(served, '/settings/schema/properties?/save', { localName: 'label', vocabulary: 'collection', datatype: 'text', 'label.en': 'Label' }, { as: 'admin' });
     expect(resaved.type).toBe('success');
     expect((await db<{ datatype: string }[]>`select datatype from property_definitions where name = 'collection:label'`)[0].datatype).toBe('localizedText');
-    const defined = await formAction(served, '/settings/schema/properties?/save', { localName: 'extra', groupSlug: 'collection', datatype: 'text', 'label.en': 'Extra' }, { as: 'admin' });
+    const defined = await formAction(served, '/settings/schema/properties?/save', { localName: 'extra', vocabulary: 'collection', datatype: 'text', 'label.en': 'Extra' }, { as: 'admin' });
     expect(defined.type).toBe('failure');
     expect(await db`select 1 from property_definitions where name = 'collection:extra'`).toHaveLength(0);
   });

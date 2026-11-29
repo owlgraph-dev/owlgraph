@@ -294,6 +294,21 @@ default is 512 KB). The compose file sets it to `26M` (override via `.env`),
 just above the largest upload the app accepts; the upload endpoints report a
 body over the limit as `413` with the maximum size.
 
+## The base IRI
+
+Every IRI the instance gives out is built on its **base IRI**
+([semantic-layer.md](../architecture/semantic-layer.md#vocabularies)): a
+vocabulary with no namespace IRI of its own has one under it. It is
+`BASE_IRI` when that is set — an `http(s)` address with no query or
+fragment, a trailing slash dropped — and `ORIGIN` otherwise; the app and the
+MCP service both read it, and each logs the one in use at startup
+(`(unfit)` for a `BASE_IRI` that is none).
+
+**Set it once**, before the first IRI leaves the instance — an export, an
+agent's answer, a client that stored one. An instance that moves to another
+origin either keeps its base IRI as a name, which then resolves only while
+the old origin answers, or changes every IRI it ever gave out.
+
 ## Creating the first admin user
 
 ```bash
@@ -317,8 +332,8 @@ Migrations seed everything the app needs to run, so a new instance is
 complete the moment `migrate` exits `0`:
 
 - one **default space** (no URL prefix), access level `internal`;
-- the **`core` and `documents` property groups** and the document properties;
-- the **node classes** `node`, `page`, `document`, `collection`;
+- the instance's **own vocabulary**, and the **`core` and `documents`
+  vocabularies** with the document properties;
 - **nine paragraph styles** — one default per element (p, h1–h6) plus the
   Display and Label looks (`docs/architecture/typography.md`);
 - **five page layouts** — Standard (protected), Two columns, Main and side

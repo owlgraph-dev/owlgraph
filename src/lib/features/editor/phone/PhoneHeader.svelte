@@ -32,7 +32,7 @@
     manualProperties = [],
     onSetManualProperties,
     propSuggestions = [],
-    propertyGroups = [],
+    vocabularies = [],
     classDefinitions = [],
     classGroups = [],
     visibility,
@@ -63,7 +63,7 @@
     manualProperties?: { name: string; value: string }[];
     onSetManualProperties?: (props: { name: string; value: string }[]) => void;
     propSuggestions?: { name: string; label: string; datatype: string }[];
-    propertyGroups?: { slug: string; label: string; description: string }[];
+    vocabularies?: { prefix: string; label: string; description: string }[];
     classDefinitions?: { name: string; label: string; datatype: string }[];
     classGroups?: ClassFieldGroup[];
     visibility: string | null;
@@ -136,7 +136,7 @@
   onClose={() => (accessOpen = false)}
 />
 
-<PagePropertiesDialog bind:open={propertiesOpen} {pageProperties} {manualProperties} {onSetManualProperties} {propSuggestions} {propertyGroups} {nodeClassIds} {nodeClasses} {onSetNodeClasses} {locale} {onSetLocale} {classDefinitions} {classGroups} />
+<PagePropertiesDialog bind:open={propertiesOpen} {pageProperties} {manualProperties} {onSetManualProperties} {propSuggestions} {vocabularies} {nodeClassIds} {nodeClasses} {onSetNodeClasses} {locale} {onSetLocale} {classDefinitions} {classGroups} />
 
 <style>
   .m-head-row {

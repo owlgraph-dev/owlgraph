@@ -22,7 +22,7 @@ import { headingLevelOf, type ParagraphStyle } from '../capabilities/typography/
 import { listParagraphStyles } from '../capabilities/typography/paragraphStyles.server';
 import { minHeightData } from '../capabilities/inputShapes.server';
 import { GRID_TIERS, gridTierAttrs, resolvedGridColumns } from './grid/gridColumns';
-import { DEFAULT_PROPERTY_GROUP } from '#lib/features/semantic/index.ts';
+import { DEFAULT_PROPERTY_VOCABULARY } from '#lib/features/semantic/index.ts';
 import type { BodyKind } from '#lib/features/nodes/index.ts';
 
 export type BlockInput = z.infer<typeof blockShape>;
@@ -371,9 +371,9 @@ async function parseInline(text: string, refs: BlockRefResolvers) {
         }
       }
     } else if (m[3] !== undefined) {
-      // Always the default group: the first ':' separates name and value, not a namespace.
+      // Always the default vocabulary: the first ':' separates name and value, not a prefix.
       const localName = m[3].trim();
-      const propName = `${DEFAULT_PROPERTY_GROUP}:${localName}`;
+      const propName = `${DEFAULT_PROPERTY_VOCABULARY}:${localName}`;
       const value = (m[4] ?? '').trim();
       out.push({ type: 'text', text: value || localName, marks: [{ type: 'semanticProperty', attrs: { propName } }] });
     }

@@ -35,7 +35,7 @@ describe('a classified page’s properties dialog', () => {
       open: true,
       manualProperties: [{ name: 'core:status', value: STATUS }],
       onSetManualProperties: vi.fn(),
-      propertyGroups: [{ slug: 'core', label: 'Core', description: '' }],
+      vocabularies: [{ prefix: 'core', label: 'Core', description: '' }],
       nodeClassIds: [],
       nodeClasses: [WORK_PACKAGE, REPORT, INVOICE],
       onSetNodeClasses,

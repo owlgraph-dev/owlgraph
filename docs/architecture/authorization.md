@@ -93,7 +93,7 @@ pure, plus `access.server.ts` for the share/membership lookups):
    surface derives its navigation from the same names. Read/write actions
    (`page:read`, `page:write`, `property:read`, `relationship:read`,
    `search`) sit beside one **`<resource>:manage` action per settings
-   section** (`property:manage`, `property-group:manage`,
+   section** (`property:manage`, `vocabulary:manage`,
    `relationship:manage`, `class:manage`, `space:manage`,
    `navigation:manage`, `homepage:manage`, `footer:manage`,
    `branding:manage`, `font:manage`, `stylesheet:manage`,

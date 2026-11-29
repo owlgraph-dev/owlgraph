@@ -7,7 +7,7 @@
 // are arrow fields, as the core's are.
 import type { Editor } from '@tiptap/core';
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
-import { PARAMETER_GROUP, isParameterName } from '#lib/features/semantic/index.ts';
+import { PARAMETER_PREFIX, isParameterName } from '#lib/features/semantic/index.ts';
 
 /**
  * The page's properties in its content. Mirrors the server's
@@ -65,7 +65,7 @@ export class PropertyMarks {
     const editor = this.#editor();
     const trimmed = localName.trim();
     if (!editor || !trimmed) return;
-    const attrs = { propName: `${PARAMETER_GROUP}:${trimmed}`, paramType };
+    const attrs = { propName: `${PARAMETER_PREFIX}:${trimmed}`, paramType };
     const range = this.range;
     const chain = editor.chain().focus();
     if (range && range.to > range.from) {

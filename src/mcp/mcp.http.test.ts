@@ -86,7 +86,7 @@ describe('the rate limits', () => {
 
 describe('the interface language', () => {
   // A seeded user has no language of their own, so Accept-Language decides.
-  beforeAll(() => upsertPropertyDefinition({ localName: 'colour', groupSlug: 'core', datatype: 'text', label: { en: 'Colour', de: 'Farbe' } }));
+  beforeAll(() => upsertPropertyDefinition({ localName: 'colour', vocabulary: 'core', datatype: 'text', label: { en: 'Colour', de: 'Farbe' } }));
 
   const labelIn = async (acceptLanguage: string, from: string) => {
     const client = new Client({ name: 'http', version: '0.0.0' });

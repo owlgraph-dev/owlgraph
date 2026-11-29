@@ -47,7 +47,7 @@ describe.skipIf(app.skipped)('a node’s classes, through the page API', () => {
 
   it('gives a page a class made at the top in Settings, and an empty list leaves it none', async () => {
     const slug = unique('http-topclass');
-    const saved = await formAction(served, '/settings/schema/classes?/save', { slug, 'label.en': 'HTTP class', parentId: '', propertyGroup: '' }, { as: 'admin' });
+    const saved = await formAction(served, '/settings/schema/classes?/save', { slug, 'label.en': 'HTTP class', parentId: '', fieldsVocabulary: '' }, { as: 'admin' });
     expect(saved.type, JSON.stringify(saved.data)).toBe('success');
     const [made] = await db<{ id: string; parent_id: string | null }[]>`select id, parent_id from node_classes where slug = ${slug}`;
     expect(made.parent_id).toBeNull();
@@ -130,10 +130,10 @@ describe.skipIf(app.skipped)('a schema label', () => {
 
   it('without a German translation reads in English — in the German settings table, marked missing, and over GraphQL, which lists only what is stored', async () => {
     const group = unique('httplabels');
-    expect((await save('/settings/schema/groups?/save', { slug: group, 'label.en': `${group} English` })).type).toBe('success');
+    expect((await save('/settings/schema/vocabularies?/save', { mode: 'create', prefix: group, 'label.en': `${group} English` })).type).toBe('success');
     const localName = unique('note');
     const definition = `${group}:${localName}`;
-    const saved = await save('/settings/schema/properties?/save', { localName, groupSlug: group, 'label.en': 'HTTP English note', datatype: 'text' });
+    const saved = await save('/settings/schema/properties?/save', { localName, vocabulary: group, 'label.en': 'HTTP English note', datatype: 'text' });
     expect(saved.type, JSON.stringify(saved.data)).toBe('success');
 
     const table = await dom(await call(served, '/settings/schema/properties', { as: 'admin', headers: DE }));
@@ -155,18 +155,18 @@ describe.skipIf(app.skipped)('a schema label', () => {
     expect(named('documents:abstract')).toMatchObject({ de: 'Zusammenfassung', en: 'Abstract' });
   });
 
-  it('is refused by the group save without its English text, and no group is stored', async () => {
+  it('is refused by the vocabulary save without its English text, and no vocabulary is stored', async () => {
     const namespace = unique('httpnolabel');
-    const refused = await save('/settings/schema/groups?/save', { slug: namespace, 'label.de': 'Nur Deutsch' });
+    const refused = await save('/settings/schema/vocabularies?/save', { mode: 'create', prefix: namespace, 'label.de': 'Nur Deutsch' });
     expect(refused.type).toBe('failure');
     expect(refused.status).toBe(400);
     expect(refused.data).toEqual({ error: { code: 'default_text_required', message: 'Enter the label in the default language (en).', field: 'label', locale: 'en' } });
-    expect(await db`select 1 from property_groups where slug = ${namespace}`).toHaveLength(0);
+    expect(await db`select 1 from vocabularies where prefix = ${namespace}`).toHaveLength(0);
   });
 
   it('says why in the interface language: the same refusal in German', async () => {
     const namespace = unique('httpnolabelde');
-    const refused = await formAction(served, '/settings/schema/groups?/save', { slug: namespace, 'label.de': 'Nur Deutsch' }, { as: 'admin', headers: DE });
+    const refused = await formAction(served, '/settings/schema/vocabularies?/save', { mode: 'create', prefix: namespace, 'label.de': 'Nur Deutsch' }, { as: 'admin', headers: DE });
     expect([refused.type, refused.status]).toEqual(['failure', 400]);
     expect(refused.data).toEqual({
       error: { code: 'default_text_required', message: 'Gib die Bezeichnung in der Standardsprache (en) ein.', field: 'label', locale: 'en' },

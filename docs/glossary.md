@@ -180,11 +180,9 @@ button's fill ([theming.md](architecture/theming.md#scheme-regions)).
 
 ### Group
 
-Three things. A **block group** — text, containers, media, cards — is what
+Two things. A **block group** — text, containers, media, cards — is what
 the site's capability defaults are set for
-([Groups](architecture/blocks/capabilities.md#groups)). A **property group**
-gathers a schema's properties under a slug
-([semantic-layer.md](architecture/semantic-layer.md)). A restricted
+([Groups](architecture/blocks/capabilities.md#groups)). A restricted
 space's **members** are the group of users it is open to
 ([authorization.md](architecture/authorization.md#group-as-access-subject-restricted-space-membership)).
 
@@ -416,6 +414,13 @@ deleted but not edited, and readers see nothing of it
 Answered as the current viewer may see it: every query, embed and listing runs
 under the reader's own permissions, never the author's or an elevated one
 ([authorization.md](architecture/authorization.md#the-rule)).
+
+### Vocabulary
+
+A prefix and a namespace IRI that properties, relationship types and classes
+are named under: `prefix:name`, or the name alone in the instance's own
+vocabulary, which has no prefix
+([semantic-layer.md](architecture/semantic-layer.md#vocabularies)).
 
 ## CSS names
 

@@ -30,8 +30,8 @@ that leads out of the settings, is gated by a view action
 | Appearance | Custom styles (named styles, free CSS) | `/settings/styles` | `stylesheet:manage` |
 | Appearance | Page layouts (the page layouts authors choose) | `/settings/page-layouts` | `page-layout:manage` |
 | Structure | Spaces | `/settings/spaces` | `space:manage` |
+| Semantic schema | Vocabularies | `/settings/schema/vocabularies` | `vocabulary:manage` |
 | Semantic schema | Properties | `/settings/schema/properties` | `property:manage` |
-| Semantic schema | Property groups | `/settings/schema/groups` | `property-group:manage` |
 | Semantic schema | Relationship types | `/settings/schema/relationships` | `relationship:manage` |
 | Semantic schema | Classes | `/settings/schema/classes` | `class:manage` |
 | Access | Users | `/settings/users` | `user:manage` |

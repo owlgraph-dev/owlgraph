@@ -113,12 +113,11 @@ describe('type-keyed registry', () => {
     expect(isTransformAllowed('defaultIfEmpty', 'reference')).toBe(true);
   });
 
-  it('categoryForDatatype: known datatypes map, longtext/ad hoc/unknown fall back to text, page is reference', () => {
+  it('categoryForDatatype: known datatypes map, longtext/ad hoc/unknown fall back to text', () => {
     expect(categoryForDatatype('number')).toBe('number');
     expect(categoryForDatatype('date')).toBe('date');
     expect(categoryForDatatype('boolean')).toBe('boolean');
     expect(categoryForDatatype('url')).toBe('url');
-    expect(categoryForDatatype('page')).toBe('reference');
     expect(categoryForDatatype('text')).toBe('text');
     expect(categoryForDatatype('longtext')).toBe('text');
     expect(categoryForDatatype('')).toBe('text');

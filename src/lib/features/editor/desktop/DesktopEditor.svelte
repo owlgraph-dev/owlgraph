@@ -51,7 +51,7 @@
     manualProperties = [],
     onSetManualProperties,
     propSuggestions = [],
-    propertyGroups = [],
+    vocabularies = [],
     tagSuggestions = [],
     nodeClassIds = [],
     nodeClasses = [],
@@ -229,7 +229,7 @@
     enabledPlugins={enabledPluginSet}
     linkSpace={pickerSpace(spaces, spaceId)}
     {locale}
-    {propertyGroups}
+    {vocabularies}
     {propSuggestions}
     {images}
     save={editing.save}
@@ -309,7 +309,7 @@
   {onSetContentScheme}
   {isHomePage}
   {propSuggestions}
-  {propertyGroups}
+  {vocabularies}
   {nodeClassIds}
   {nodeClasses}
   {onSetNodeClasses}

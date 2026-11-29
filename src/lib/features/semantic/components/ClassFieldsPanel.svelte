@@ -10,7 +10,8 @@
   import { untrack } from 'svelte';
   import { Input, Textarea, EmptyState } from '#lib/design-system/index.ts';
   import * as m from '#lib/paraglide/messages.js';
-  import type { ClassPropertySlot } from '../propertyGroups';
+  import type { ClassPropertySlot } from '../classFields';
+  import { prefixOf } from '../vocabulary';
   import type { ClassFieldGroup } from '../nodeClass';
 
   let {
@@ -52,8 +53,8 @@
     onSetField(slot.name, draft);
   }
 
-  // A property name is always "group:name", so the group is its prefix.
-  const groupOf = (name: string) => name.slice(0, name.indexOf(':'));
+  // A field's vocabulary is its name's prefix, '' for a bare name.
+  const groupOf = prefixOf;
 
   // One caption-less section when a single group contributes. Long-form fields
   // get full-width multi-line rows of their own.

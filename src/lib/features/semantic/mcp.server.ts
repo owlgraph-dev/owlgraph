@@ -87,7 +87,7 @@ export function registerSemanticTools({ user, tool, pageTool }: ToolRegistry): v
     {
       title: 'List property definitions',
       description:
-        "List the centrally-defined semantic properties (name, human label, datatype, description). Consult this to use consistent property names and the expected datatype when annotating pages. `label`/`description` are resolved for your request's interface language (your language preference, else Accept-Language among the enabled languages, else the site default language); `labels`/`descriptions` hold every translation. Annotate with the name, never a label.",
+        "List the centrally-defined semantic properties (name, vocabulary, human label, datatype, description). A name is its vocabulary's prefix and its own (`core:deadline`), or bare in the instance's own vocabulary (`vocabulary` empty). Consult this to use consistent property names and the expected datatype when annotating pages. `label`/`description` are resolved for your request's interface language (your language preference, else Accept-Language among the enabled languages, else the site default language); `labels`/`descriptions` hold every translation. Annotate with the name, never a label.",
       inputSchema: {},
     },
     'property:read',
@@ -96,7 +96,7 @@ export function registerSemanticTools({ user, tool, pageTool }: ToolRegistry): v
         JSON.stringify(
           (await listPropertyDefinitions()).map((d) => ({
             name: d.name,
-            group_slug: d.group_slug,
+            vocabulary: d.vocabulary,
             label: localize(d.label, d.name),
             labels: d.label,
             datatype: d.datatype,

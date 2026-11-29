@@ -3,7 +3,7 @@
 // This file is part of owlgraph. See LICENSE and PLUGIN-EXCEPTION.md.
 
 // Route adapter for /settings/schema/properties, re-exported by src/routes/settings/schema/properties/+page.server.ts.
-import { listPropertyDefinitions, upsertPropertyDefinition, deletePropertyDefinition, listPropertyGroups } from '#lib/features/semantic/server.ts';
+import { listPropertyDefinitions, upsertPropertyDefinition, deletePropertyDefinition, listVocabularies } from '#lib/features/semantic/server.ts';
 import { requireAction, settingsAudit } from '#lib/features/auth/routes/requireAction.server.ts';
 import { localizedTextFromForm } from '#lib/platform/i18n/localizedText.server.ts';
 import type { Actions, ServerLoadEvent } from '@sveltejs/kit';
@@ -16,7 +16,7 @@ export const load = async ({ locals }: ServerLoadEvent) => {
   requireAction(locals.user, 'property:manage', locals.log);
   return {
     definitions: await listPropertyDefinitions(),
-    groups: await listPropertyGroups(),
+    vocabularies: await listVocabularies(),
   };
 };
 
@@ -27,7 +27,7 @@ export const actions = {
     try {
       await upsertPropertyDefinition({
         localName: String(f.get('localName') ?? ''),
-        groupSlug: String(f.get('groupSlug') ?? ''),
+        vocabulary: String(f.get('vocabulary') ?? ''),
         label: localizedTextFromForm(f, 'label', { required: true, what: 'label' }),
         datatype: String(f.get('datatype') ?? 'text'),
         description: localizedTextFromForm(f, 'description', { required: false, what: 'description' }),

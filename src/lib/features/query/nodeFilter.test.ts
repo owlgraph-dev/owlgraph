@@ -538,7 +538,7 @@ describe('WIRE_OPERATORS_BY_DATATYPE', () => {
   });
 
   it('STARTS_WITH is valid for every datatype (name-prefix match, not a value comparison)', () => {
-    for (const datatype of ['text', 'url', 'page', 'number', 'date', 'boolean']) {
+    for (const datatype of ['text', 'url', 'number', 'date', 'boolean']) {
       expect(WIRE_OPERATORS_BY_DATATYPE[datatype]).toContain('STARTS_WITH');
     }
   });

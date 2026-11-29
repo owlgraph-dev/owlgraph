@@ -95,7 +95,6 @@ export const ROUTE_SEGMENTS: ReadonlySet<string> = new Set([
   'classes',
   'color-scheme',
   'footer',
-  'groups',
   'home',
   'languages',
   'navigation',
@@ -105,6 +104,7 @@ export const ROUTE_SEGMENTS: ReadonlySet<string> = new Set([
   'relationships',
   'schema',
   'users',
+  'vocabularies',
 ]);
 
 /** A pathname's route shape: `/share/hA7c…` becomes `/share/[id]`. */

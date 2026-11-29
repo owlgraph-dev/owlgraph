@@ -2,22 +2,9 @@
 // Copyright (C) 2026 Alexander Rensch
 // This file is part of owlgraph. See LICENSE and PLUGIN-EXCEPTION.md.
 
-export const DEFAULT_PROPERTY_GROUP = 'core';
-
-// Query-template parameters reuse the semanticProperty mark but are slots the
-// query builder's mapping binds, not properties. No property_groups row exists
-// for this group, which keeps it out of every listing; the server refuses a
-// group, definition or manual property in it.
-export const PARAMETER_GROUP = 'parameter';
-
-export function isParameterName(name: string | null | undefined): boolean {
-  return typeof name === 'string' && name.startsWith(`${PARAMETER_GROUP}:`);
-}
-
-// "parameter:package_name" -> "package_name"; any other name is unchanged.
-export function parameterLocalName(name: string): string {
-  return isParameterName(name) ? name.slice(PARAMETER_GROUP.length + 1) : name;
-}
+// A node's class fields: the definitions of the vocabularies its classes and
+// its kind of body name for their fields, until shapes take their place
+// (docs/architecture/semantic-layer.md, "Class fields").
 
 export interface PropertyDefinitionLike {
   name: string;
@@ -27,8 +14,8 @@ export interface PropertyDefinitionLike {
   description?: string;
 }
 
-// Only a group attached at two levels collides; the nearer one wins, so a node
-// never shows a field twice. Order within a group is kept.
+// Only a vocabulary named at two levels collides; the nearer one wins, so a
+// node never shows a field twice. Order within a vocabulary is kept.
 export function mergeChainDefinitions<T extends PropertyDefinitionLike>(chain: { slug: string; definitions: T[] }[]): T[] {
   const seen = new Set<string>();
   const out: T[] = [];

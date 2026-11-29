@@ -140,7 +140,7 @@ folder under `src/lib/features/<feature>/`:
 | `documents` | documents and their sources (uploaded files, external links, an integration's files), serving, text extraction |
 | `collections` | the collection kind of body: an ordered set of nodes, its members joined by `contains` edges that carry their position and label, a curated collection's members API (nesting guarded against loops), its page's body, `get_collection` |
 | `editor` | the desktop/phone editor shells, `EditorCore`, editor chrome, each block's settings (`blocks/`) and each capability's edit fields (`capabilities/`), the shared `NodeMeta` prop contract |
-| `semantic` | properties (values + schema), tags, node classes, the relationship-type catalogue |
+| `semantic` | vocabularies, properties (values + schema), tags, node classes, the relationship-type catalogue |
 | `query` | node filters, traversal, the GraphQL schema, query-block execution, the filter → SQL compiler, the query builder UI |
 | `graph` | the `edges` table (sync + reads), edge properties, a node's relationships grouped for its header, the graph views |
 | `search` | full-text search, search text extraction, the search overlay, the node picker |

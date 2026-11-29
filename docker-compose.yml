@@ -79,6 +79,8 @@ services:
       PORT: 3000
       HOST: 0.0.0.0
       ORIGIN: ${ORIGIN}
+      # What the instance's IRIs are built on; unset, ORIGIN (docs/guides/deployment.md).
+      BASE_IRI: ${BASE_IRI:-}
       # adapter-node's default is 512K; uploads go up to 25 MB (documents).
       BODY_SIZE_LIMIT: ${BODY_SIZE_LIMIT:-26M}
       # Client address from the reverse proxy's header — set in production
@@ -119,6 +121,9 @@ services:
       DATABASE_URL: postgres://app_user:${APP_DB_PASSWORD}@postgres:5432/${POSTGRES_DB}
       # The container always listens on 3030; MCP_PORT only picks the host port.
       MCP_PORT: 3030
+      # The same IRIs as the app's: BASE_IRI, else ORIGIN.
+      ORIGIN: ${ORIGIN}
+      BASE_IRI: ${BASE_IRI:-}
       ADDRESS_HEADER: ${ADDRESS_HEADER:-}
       XFF_DEPTH: ${XFF_DEPTH:-1}
       LOG_LEVEL: ${LOG_LEVEL:-}
