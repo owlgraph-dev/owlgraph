@@ -10,7 +10,7 @@
 import type postgres from 'postgres';
 import { db } from '#lib/platform/db.server.ts';
 import type { SessionUser } from '#lib/features/auth/server.ts';
-import { readableNodes } from '#lib/features/nodes/server.ts';
+import { readableNodes, readableOrigin } from '#lib/features/nodes/server.ts';
 import { CONTAINS } from '#lib/features/collections/server.ts';
 import { HEADLINE_OPTS } from './searchSnippet';
 import { regconfigCaseSql, searchRegconfigs } from './contentRegconfig';
@@ -43,7 +43,7 @@ function ftsTitleMatchingIds(term: string): postgres.Fragment {
  */
 export function memberTitleMatches(user: SessionUser | null, term: string): postgres.Fragment {
   return db`(select l.source_id from edges l join nodes m on m.id = l.target_id
-    where l.relationship_type = ${CONTAINS} and l.target_id in ${ftsTitleMatchingIds(term)} and ${readableNodes(user, 'm')})`;
+    where l.relationship_type = ${CONTAINS} and l.target_id in ${ftsTitleMatchingIds(term)} and ${readableNodes(user, 'm')} and ${readableOrigin(user, 'l')})`;
 }
 
 /** The highlighted title of the first readable member whose title matches; '' for none. */
@@ -51,7 +51,7 @@ export function memberTitleHeadline(alias: string, user: SessionUser | null, ter
   return db`coalesce((select ts_headline(${db.unsafe(regconfigCaseSql('m.locale'))}, m.title, ${contentTsquery(term)}, ${HEADLINE_OPTS})
     from edges l join nodes m on m.id = l.target_id
     where l.source_id = ${db.unsafe(alias)}.id and l.relationship_type = ${CONTAINS}
-      and l.target_id in ${ftsTitleMatchingIds(term)} and ${readableNodes(user, 'm')}
+      and l.target_id in ${ftsTitleMatchingIds(term)} and ${readableNodes(user, 'm')} and ${readableOrigin(user, 'l')}
     order by m.title limit 1), '')`;
 }
 

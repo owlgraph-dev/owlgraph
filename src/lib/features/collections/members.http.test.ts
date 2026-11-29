@@ -98,8 +98,10 @@ describe.skipIf(app.skipped)('a curated collection', () => {
     const agent = await connectAs('viewer');
     const got = jsonOf<{ members: unknown[] }>(await agent.callTool({ name: 'get_collection', arguments: { collectionId: c.id } }));
     expect(got.members[0]).toMatchObject({ id: p.id, label: 'Introduction', plugin: null, position: 1 });
-    const edges = jsonOf<{ node: { id: string }; properties: unknown[] }[]>(await agent.callTool({ name: 'get_relationships', arguments: { nodeId: c.id, direction: 'outgoing' } }));
-    expect(edges.find((e) => e.node.id === p.id)?.properties).toContainEqual(expect.objectContaining({ name: 'collection:label', value: 'Introduction' }));
+    const edges = jsonOf<{ node: { id: string }; statements: { origin: unknown; properties: unknown[] }[] }[]>(await agent.callTool({ name: 'get_relationships', arguments: { nodeId: c.id, direction: 'outgoing' } }));
+    expect(edges.find((e) => e.node.id === p.id)?.statements).toEqual([
+      { origin: { kind: 'direct' }, properties: expect.arrayContaining([expect.objectContaining({ name: 'collection:label', value: 'Introduction' })]) },
+    ]);
 
     expect((await label(c.id, p.id, { xx: 'no' })).status).toBe(400);
     expect((await body(await label(c.id, p.id, null))).members[0].label).toBeNull();

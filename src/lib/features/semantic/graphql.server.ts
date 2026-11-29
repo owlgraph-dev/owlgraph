@@ -6,7 +6,8 @@
 import { GraphQLError } from 'graphql';
 import { builder } from '#lib/features/query/graphql/builder.server.ts';
 import { can } from '#lib/features/auth/server.ts';
-import { getPropertySuggestions, listRelationshipTypes, listNodeClasses, listTags, type RelationshipType, type PropertySuggestionRow, type NodeClassListRow } from '#lib/features/semantic/server.ts';
+import { getPropertySuggestions, listRelationshipTypes, listNodeClasses, listTags, type RelationshipType, type PropertySuggestionRow, type NodeClassListRow, type NodePropertyValue } from '#lib/features/semantic/server.ts';
+import type { StatementOrigin } from '#lib/features/nodes/index.ts';
 import { locales, type Locale } from '#lib/paraglide/runtime.js';
 import { localize, hasText, type LocalizedText } from '#lib/platform/i18n/localizedText.ts';
 import { SUPPORTED_LOCALES } from '#lib/platform/i18n/siteLocales.ts';
@@ -104,11 +105,26 @@ const TagType = builder.objectRef<{ tag: string; count: number }>('Tag').impleme
   })
 });
 
-export const NodeProperty = builder.objectRef<{ name: string; value: string }>('NodeProperty').implement({
-  description: 'A single semantic property on a ContentNode.',
+const OriginKind = builder.enumType('StatementOriginKind', {
+  description: 'Where a statement comes from: DIRECT (stated through the API or the app) or BODY (stated by the body of a node, a page\'s content say).',
+  values: { DIRECT: { value: 'direct' }, BODY: { value: 'body' } } as const,
+});
+
+export const StatementOriginType = builder.objectRef<StatementOrigin>('StatementOrigin').implement({
+  description: 'Where a statement — a property value, a class of a node, a relationship — comes from. A statement made from two origins carries both.',
+  fields: (t) => ({
+    kind: t.field({ type: OriginKind, resolve: (o) => o.kind }),
+    nodeId: t.id({ nullable: true, description: 'BODY: the node whose body states it.', resolve: (o) => (o.kind === 'body' ? o.nodeId : null) }),
+    plugin: t.string({ nullable: true, description: 'BODY: the plugin its kind of body comes from; null for a kind the core holds itself.', resolve: (o) => (o.kind === 'body' ? o.plugin : null) }),
+  }),
+});
+
+export const NodeProperty = builder.objectRef<NodePropertyValue>('NodeProperty').implement({
+  description: 'A single semantic property value on a ContentNode, once, with every origin it is stated from.',
   fields: (t) => ({
     name: t.exposeString('name'),
-    value: t.exposeString('value')
+    value: t.exposeString('value'),
+    origins: t.field({ type: [StatementOriginType], resolve: (p) => p.origins }),
   })
 });
 

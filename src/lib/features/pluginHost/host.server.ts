@@ -294,7 +294,8 @@ export function createPluginHost(pluginId: string, ctx: HostContext): PluginHost
             if (existing) return { id: existing, created: false };
             const doc = await newDocument(sql, collection.row);
             await copySecret(sql, collection.row.id, doc.id);
-            await addMember(sql, collection.row.id, doc.id);
+            // The collection's body, its plugin's, states the membership.
+            await addMember(sql, collection.row.id, doc.id, { kind: 'body', nodeId: collection.row.id, plugin: pluginId });
             return { id: doc.id, created: true };
           });
         } else {

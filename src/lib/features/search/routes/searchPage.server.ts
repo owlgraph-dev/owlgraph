@@ -32,7 +32,7 @@ export const load = async ({ url, locals }: ServerLoadEvent) => {
   const ids = items.map((i) => i.id);
   const [tags, descriptions, extras, spaceNames, defaultSpace] = await Promise.all([
     getTagsForNodes(ids),
-    getPropertyByLocalName(ids, DESCRIPTION_NAMES),
+    getPropertyByLocalName(ids, DESCRIPTION_NAMES, locals.user),
     searchCardExtras(ids),
     resolveSpaceLabels([...new Set(items.map((i) => i.spaceId))]),
     getDefaultSpace(),

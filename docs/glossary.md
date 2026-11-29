@@ -253,6 +253,13 @@ absent — a NULL column, a missing key — and takes what is above it, rather
 than a value beside a flag saying whether it is set
 ([decision 0004](adr/0004-null-means-inherit.md)).
 
+### Origin
+
+Where a statement comes from: stated directly, or by a node's body — that
+node, and the plugin its kind of body comes from
+([semantic-layer.md](architecture/semantic-layer.md#where-a-statement-comes-from)).
+See [Statement](#statement).
+
 ### Override set
 
 A map of CSS property to value that a capability's emitter returns. A block
@@ -364,6 +371,13 @@ Stored and emitted only where it makes a difference: a tier's value only
 where it changes what the tier above gives, a block's value only where it
 differs from the default
 ([Emission hygiene](architecture/blocks/capabilities.md#emission-hygiene)).
+
+### Statement
+
+One fact the graph holds: a property value, a relationship, a class a node
+states. Each has one [origin](#origin), and is read only by whoever may read
+every node it rests on
+([authorization.md](architecture/authorization.md#what-a-statement-rests-on)).
 
 ### Substitute-then-sanitize
 

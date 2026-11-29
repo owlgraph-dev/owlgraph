@@ -35,7 +35,7 @@ const nodeHit = (overrides: Record<string, unknown> = {}) => ({
   updatedAt: '2026-01-02T00:00:00.000Z',
   spaceId: 'ns-1',
   createdBy: 'user-1',
-  classes: [{ id: 'class-1', slug: 'work-package', name: 'Work package', kind: 'domain' as const }],
+  classes: [{ id: 'class-1', slug: 'work-package', name: 'Work package', origins: [{ kind: 'direct' as const }] }],
   externalUrl: null,
   locale: 'en',
   ...overrides
@@ -134,7 +134,7 @@ describe('resolveQueryBlocks()', () => {
         }
       ]
     });
-    expect(mockedGetNodeProperties).toHaveBeenCalledWith('p1');
+    expect(mockedGetNodeProperties).toHaveBeenCalledWith('p1', null);
     expect(mockedResolveSpaceLabels).toHaveBeenCalledWith(['ns-1']);
     expect(mockedResolveUserLabels).toHaveBeenCalledWith(['user-1']);
   });
@@ -143,8 +143,8 @@ describe('resolveQueryBlocks()', () => {
     mockedGetNodes.mockResolvedValue([
       nodeHit({
         classes: [
-          { id: 'class-1', slug: 'report', name: 'Report', kind: 'domain' },
-          { id: 'class-2', slug: 'work-package', name: 'Work package', kind: 'domain' },
+          { id: 'class-1', slug: 'report', name: 'Report', origins: [{ kind: 'direct' as const }] },
+          { id: 'class-2', slug: 'work-package', name: 'Work package', origins: [{ kind: 'direct' as const }] },
         ],
       }),
     ]);

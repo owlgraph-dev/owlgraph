@@ -2,7 +2,7 @@
 status: in-progress
 issue:
 adrs: ['0001', '0002', '0020', '0021', '0024', '0026', '0027', '0028']
-updated: 2026-11-28
+updated: 2026-11-29
 ---
 
 # 006. The semantic layer
@@ -278,3 +278,10 @@ None blocks the work.
 
 - 006.9 is proven for the classes a node states. Nothing is inferred yet, so
   no class is marked as inferred.
+- 006.24 is proven for property values and relationships. No body states a
+  class, so every class statement is direct and rests on no node but the one
+  it is about. Search matches a document or a collection by its values as
+  the node itself, for whoever may read the node: each of them is direct so
+  far.
+- 006.30: a body goes only with its node so far, and that is what is
+  proven: deleting the node removes what its body stated.

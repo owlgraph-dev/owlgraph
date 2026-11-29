@@ -151,7 +151,8 @@ export async function renameCollection(id: string, changes: { title?: string; sl
 export async function refreshCollectionSearchMeta(id: string, sql: TxSql = db): Promise<void> {
   await sql`
     update collections c set search_meta = trim(concat_ws(' ',
-      (select string_agg(p.value, ' ' order by p.name, p.value) from node_properties p where p.node_id = c.id),
+      -- A value stated from two origins is one word of the node's.
+      (select string_agg(p.value, ' ' order by p.name, p.value) from (select distinct name, value from node_properties where node_id = c.id) p),
       (select string_agg(t.tag, ' ' order by t.tag) from node_tags t where t.node_id = c.id),
       c.source_search
     ))

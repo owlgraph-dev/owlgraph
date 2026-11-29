@@ -62,12 +62,15 @@ space + slug to a node and dispatches on that field.
 
 Every reference between content — the `quickLink` block, inline `pageLink`/
 `docLink` marks — resolves to a row in one unified **`edges`** table of
-`source_id -> target_id` node edges, regenerated from a page's content on
-every save (`syncEdges` in the graph feature's `graph.server.ts`, called from
-the page persist transaction; see
+`source_id -> target_id` node edges, untyped or of a relationship type, with
+properties of its own (`edge_properties`). What a page's content links is
+stated by the page's body and regenerated from it on every save (`syncEdges`
+in the graph feature's `graph.server.ts`, called from the page persist
+transaction); a relationship can also be stated directly. Every edge, value
+and class statement records which of the two it is
+([semantic-layer.md](semantic-layer.md#where-a-statement-comes-from); see
 [dynamic-rendering.md](dynamic-rendering.md) for how the knowledge graph and
-the incoming edges read it back out). This is the foundation a future typed
-relationship model (edge type + properties) extends, not something built yet.
+the incoming edges read it back out).
 
 ## The page-as-document model
 

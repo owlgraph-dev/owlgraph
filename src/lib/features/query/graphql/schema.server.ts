@@ -7,7 +7,7 @@
 // below, which fixes the printed schema the MCP `schema` tool hands to agents.
 import { getNodeProperties } from '#lib/features/semantic/server.ts';
 import { builder, BodyKindEnum, type GraphQLContext } from './builder.server';
-import { NodeProperty, registerSemanticQueryFields, LocaleType } from '#lib/features/semantic/graphql.server.ts';
+import { NodeProperty, StatementOriginType, registerSemanticQueryFields, LocaleType } from '#lib/features/semantic/graphql.server.ts';
 import { registerSearchQueryFields } from '#lib/features/search/graphql.server.ts';
 import { registerPageNodeFields } from '#lib/features/pages/graphql.server.ts';
 import { getNodes, type ContentNodeHit } from './nodes.server';
@@ -199,6 +199,7 @@ const NodeClassOfNode = builder.objectRef<NodeClassRef>('NodeClassOfNode').imple
     name: t.exposeString('name', {
       description: "The class's label, resolved for the request's interface language (the viewer's chosen language, else Accept-Language among the enabled languages, else the site default language), else its slug.",
     }),
+    origins: t.field({ type: [StatementOriginType], description: 'Where the node\'s statement of this class comes from.', resolve: (c) => c.origins }),
   }),
 });
 
@@ -231,8 +232,8 @@ const ContentNode = builder.objectRef<ContentNodeHit>('ContentNode').implement({
     }),
     properties: t.field({
       type: [NodeProperty],
-      description: "This node's full property set (not just the properties referenced in the filter).",
-      resolve: async (n) => (await getNodeProperties(n.id)).map((a) => ({ name: a.name, value: a.value }))
+      description: "This node's full property set (not just the properties referenced in the filter), each value once with its origins; one stated by a body you may not read is left out.",
+      resolve: async (n, _args, ctx) => getNodeProperties(n.id, ctx.user)
     })
   })
 });

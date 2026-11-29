@@ -20,7 +20,10 @@ import { databaseName } from '#tests/e2e/testDb.ts';
 
 const MIGRATIONS = path.resolve(import.meta.dirname, '..', '..', '..', 'migrations');
 const BODIES = '0005_node_bodies.sql';
-const BEFORE = readdirSync(MIGRATIONS).filter((f) => /^\d{4}_.*\.sql$/.test(f) && f < BODIES).sort();
+const ALL = readdirSync(MIGRATIONS).filter((f) => /^\d{4}_.*\.sql$/.test(f)).sort();
+const BEFORE = ALL.filter((f) => f < BODIES);
+// 0005 and every migration after it, as an upgrading instance runs them: the app's code reads the schema they leave.
+const UPGRADE = ALL.filter((f) => f >= BODIES);
 
 const clone = databaseName(process.env.DATABASE_URL!);
 const runUrl = urlFor(process.env.DATABASE_URL!, clone.replace(/_int_c\d+_[a-z0-9]+$/, ''));
@@ -186,8 +189,8 @@ beforeAll(async () => {
   before.values = await valuesOf();
   before.edges = await edgesOf();
 
-  copyFileSync(path.join(MIGRATIONS, BODIES), path.join(dir, BODIES));
-  expect((await runMigrations(sql, dir)).applied).toEqual([BODIES]);
+  for (const file of UPGRADE) copyFileSync(path.join(MIGRATIONS, file), path.join(dir, file));
+  expect((await runMigrations(sql, dir)).applied).toEqual(UPGRADE);
   // From here on the app's modules read the migrated instance; loaded here, so no test waits on them.
   process.env.DATABASE_URL = tempUrl;
   app = {

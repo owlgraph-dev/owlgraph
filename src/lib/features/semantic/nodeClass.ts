@@ -5,6 +5,8 @@
 // Identifiers say nodeClass, clear of the `class` keyword; "class" is the
 // user-facing term.
 
+import type { StatementOrigin } from '#lib/features/nodes/index.ts';
+
 export interface NodeClassOption {
   id: string;
   slug: string;
@@ -24,11 +26,13 @@ export interface ClassFieldGroup {
   from: { classId: string | null; label: string };
 }
 
-// A class a node has, as every surface names it: in the request's language.
+// A class a node has, as every surface names it: in the request's language,
+// with where the node's statement of it comes from.
 export interface NodeClassRef {
   id: string;
   slug: string;
   name: string;
+  origins: StatementOrigin[];
 }
 
 // The node's classes in the order of their names, their chains' groups and its

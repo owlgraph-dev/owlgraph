@@ -3,11 +3,14 @@
 // This file is part of owlgraph. See LICENSE and PLUGIN-EXCEPTION.md.
 
 // Property values, groups and definitions; compiling a filter over them is
-// features/query/filterSql.server.ts's. A value comes from a page's content
-// (source='inline') or is set on any node directly (source='manual').
+// features/query/filterSql.server.ts's. A value is a statement with an origin
+// (docs/adr/0024-a-statement-records-its-origin.md): stated by a page's
+// content, its body (origin_node_id the page), or set on a node directly (no
+// origin). The same value from both is two rows, read as one.
 import { db, type TxSql } from '#lib/platform/db.server.ts';
 import { timed } from '#lib/platform/logger.server.ts';
-import { readableNodes } from '#lib/features/nodes/server.ts';
+import { readableNodes, readableOrigin } from '#lib/features/nodes/server.ts';
+import { distinctOrigins, originOf, type StatementOrigin } from '#lib/features/nodes/index.ts';
 import type { LocalizedText } from '#lib/platform/i18n/localizedText.ts';
 import { localizedJson, parseLocalizedText } from '#lib/platform/i18n/localizedText.server.ts';
 import { PARAMETER_GROUP, isParameterName } from './propertyGroups';
@@ -35,7 +38,8 @@ export function collectProperties(node: JsonNode | null | undefined, out: { name
   for (const child of node.content ?? []) collectProperties(child, out);
 }
 
-// The page's inline rows, regenerated from its content, the source of truth.
+// What the page's body states, regenerated from its content; a value set on
+// the page directly stays.
 export function syncProperties(...args: Parameters<typeof syncPropertiesImpl>): ReturnType<typeof syncPropertiesImpl> {
   return timed('semantic.sync_properties', () => syncPropertiesImpl(...args)) as ReturnType<typeof syncPropertiesImpl>;
 }
@@ -50,31 +54,53 @@ async function syncPropertiesImpl(sql: TxSql, pageId: string, doc: JsonNode) {
     seen.add(key);
     return true;
   });
-  await sql`delete from node_properties where node_id = ${pageId} and source = 'inline'`;
+  await sql`delete from node_properties where origin_node_id = ${pageId}`;
   for (const r of rows) {
-    await sql`insert into node_properties (node_id, name, value, source) values (${pageId}, ${r.name}, ${r.value}, 'inline')`;
+    await sql`insert into node_properties (node_id, name, value, origin_node_id) values (${pageId}, ${r.name}, ${r.value}, ${pageId})`;
   }
 }
 
-export async function getNodeProperties(id: string) {
-  return db`select name, value, source from node_properties where node_id = ${id} order by source, name, value`;
+/** A value of a node, with every origin it has. */
+export interface NodePropertyValue {
+  name: string;
+  value: string;
+  origins: StatementOrigin[];
+}
+
+// Every value of the node the viewer may read, each once with all its origins:
+// one stated by a body they may not read is left out.
+export async function getNodeProperties(id: string, user: { id: string; role: string } | null): Promise<NodePropertyValue[]> {
+  const rows = await db<{ name: string; value: string; origin_node_id: string | null; origin_plugin: string | null }[]>`
+    select pp.name, pp.value, pp.origin_node_id, pp.origin_plugin from node_properties pp
+    where pp.node_id = ${id} and ${readableOrigin(user, 'pp')}
+    order by pp.name, pp.value`;
+  const byKey = new Map<string, NodePropertyValue>();
+  for (const r of rows) {
+    const key = JSON.stringify([r.name, r.value]);
+    const found = byKey.get(key) ?? { name: r.name, value: r.value, origins: [] };
+    found.origins.push(originOf(r));
+    byKey.set(key, found);
+  }
+  return [...byKey.values()].map((v) => ({ ...v, origins: distinctOrigins(v.origins) }));
 }
 
 // Per node, the first non-empty property whose local name is one of
 // `localNames`, earlier names first, whatever group carries it.
-export async function getPropertyByLocalName(ids: string[], localNames: string[]): Promise<Map<string, string>> {
+export async function getPropertyByLocalName(ids: string[], localNames: string[], user: { id: string; role: string } | null): Promise<Map<string, string>> {
   if (!ids.length || !localNames.length) return new Map();
   const rows = await db<{ node_id: string; value: string }[]>`
-    select distinct on (node_id) node_id, value from node_properties
-    where node_id = any(${ids}::uuid[]) and regexp_replace(name, '^.*:', '') = any(${localNames}::text[]) and btrim(value) <> ''
-    order by node_id, array_position(${localNames}::text[], regexp_replace(name, '^.*:', '')), name`;
+    select distinct on (pp.node_id) pp.node_id, pp.value from node_properties pp
+    where pp.node_id = any(${ids}::uuid[]) and regexp_replace(pp.name, '^.*:', '') = any(${localNames}::text[]) and btrim(pp.value) <> ''
+      and ${readableOrigin(user, 'pp')}
+    order by pp.node_id, array_position(${localNames}::text[], regexp_replace(pp.name, '^.*:', '')), pp.name`;
   return new Map(rows.map((r) => [r.node_id, r.value]));
 }
 
-// Beside the inline rows, so queries see both, but managed apart from the content sync.
+// The node's direct values, set on it rather than stated by its body: queries
+// see both, but these are managed apart from the content sync.
 export async function getManualProperties(id: string): Promise<{ name: string; value: string }[]> {
   const rows = await db<{ name: string; value: string }[]>`
-    select name, value from node_properties where node_id = ${id} and source = 'manual' order by name, value`;
+    select name, value from node_properties where node_id = ${id} and origin_node_id is null order by name, value`;
   return rows.map((r) => ({ name: r.name, value: r.value }));
 }
 
@@ -93,36 +119,32 @@ export async function setManualProperties(id: string, props: unknown): Promise<{
     clean.push({ name, value });
   }
   await db.begin(async (sql) => {
-    await sql`delete from node_properties where node_id = ${id} and source = 'manual'`;
+    await sql`delete from node_properties where node_id = ${id} and origin_node_id is null`;
     for (const a of clean) {
-      await sql`insert into node_properties (node_id, name, value, source) values (${id}, ${a.name}, ${a.value}, 'manual')`;
+      await sql`insert into node_properties (node_id, name, value) values (${id}, ${a.name}, ${a.value})`;
     }
   });
   return clean;
 }
 
-// Not viewer-scoped: the caller filters the rows to what the viewer may read.
-export async function findPagesByProperty(name: string, value?: string) {
-  if (value !== undefined && value !== null && value !== '') {
-    return db`
-      select p.id, n.slug, n.title, pp.value
-      from node_properties pp join pages p on p.id = pp.node_id join nodes n on n.id = p.id
-      where pp.name = ${name} and pp.value = ${value}
-      order by n.title`;
-  }
+// The caller filters the pages to those the viewer may read; a value stated
+// by a body the viewer may not read is left out here. A value stated twice is one row.
+export async function findPagesByProperty(name: string, value: string | undefined, user: { id: string; role: string } | null) {
+  const matches = value !== undefined && value !== null && value !== '' ? db`and pp.value = ${value}` : db``;
   return db`
-    select p.id, n.slug, n.title, pp.value
+    select distinct p.id, n.slug, n.title, pp.value
     from node_properties pp join pages p on p.id = pp.node_id join nodes n on n.id = p.id
-    where pp.name = ${name}
-    order by n.title`;
+    where pp.name = ${name} ${matches} and ${readableOrigin(user, 'pp')}
+    order by n.title, pp.value`;
 }
 
-// Names on nodes the user may read, counted there: a name only hidden content
-// carries is neither named nor counted, as with the tag catalog.
+// Names on nodes the user may read, counted there, a value stated twice once:
+// a name only hidden content carries is neither named nor counted, as with the
+// tag catalog.
 export async function listPropertyNames(user: { id: string; role: string } | null): Promise<{ name: string; count: number }[]> {
   return db<{ name: string; count: number }[]>`
-    select p.name, count(*)::int as count from node_properties p join nodes n on n.id = p.node_id
-    where ${readableNodes(user, 'n')}
+    select p.name, count(distinct (p.node_id, p.value))::int as count from node_properties p join nodes n on n.id = p.node_id
+    where ${readableNodes(user, 'n')} and ${readableOrigin(user, 'p')}
     group by p.name order by p.name`;
 }
 
@@ -258,7 +280,7 @@ export async function getPropertySuggestions(user: { id: string; role: string } 
   const defs = await db<PropertySuggestionRow[]>`select name, label, datatype from property_definitions`;
   const used = await db<{ name: string }[]>`
     select distinct p.name from node_properties p join nodes n on n.id = p.node_id
-    where ${readableNodes(user, 'n')}`;
+    where ${readableNodes(user, 'n')} and ${readableOrigin(user, 'p')}`;
   const map = new Map<string, PropertySuggestionRow>();
   for (const d of defs) map.set(d.name, { name: d.name, label: d.label, datatype: d.datatype });
   for (const u of used) if (!map.has(u.name)) map.set(u.name, { name: u.name, label: {}, datatype: '' });

@@ -5,12 +5,15 @@
 // Compiles a NodeFilter tree into a boolean SQL fragment, and the list query
 // built on it. Callers must have run validateFilterShape and
 // validateFilterOperators (nodeFilter.ts): the tree is assumed valid here.
+// Every condition on a statement — a value, a relationship, a class — counts
+// only statements the viewer may read: a relationship's other end and the
+// body that stated a statement included (docs/adr/0024-a-statement-records-its-origin.md).
 import type postgres from 'postgres';
 import { timed } from '#lib/platform/logger.server.ts';
 import { db } from '#lib/platform/db.server.ts';
 import { labelCache } from '#lib/platform/i18n/localizedText.ts';
 import type { SessionUser } from '#lib/features/auth/server.ts';
-import { readableNodes, spaceJoin, spaceSlugColumn } from '#lib/features/nodes/server.ts';
+import { readableNodes, readableOrigin, spaceJoin, spaceSlugColumn } from '#lib/features/nodes/server.ts';
 import { collectionHeadline, containsSnippet, documentHeadline, ftsMatches, ftsMatchingIds, ftsRank, memberTitleHeadline, memberTitleMatches, pageHeadline } from '#lib/features/search/server.ts';
 import {
   INTRINSIC_FIELD_CATEGORY,
@@ -32,17 +35,21 @@ function castLiteral(v: string, datatype: string): string | number | Date {
   return v;
 }
 
+/** Who the filter runs for: every statement it counts must be theirs to read. */
+type Viewer = SessionUser | null;
+
 // A correlated EXISTS per leaf, so several conditions on one property combine,
 // which a JOIN can't. prop_safe_numeric/prop_safe_date drop a non-conforming
 // stored value from the comparison instead of failing the query.
 // `alias` goes into SQL unguarded: a literal in the calling code, never request
 // input. Required, not defaulted: a forgotten alias would compile and silently
 // match nothing.
-function leafFragment(cond: PropertyConditionInput, datatype: string, alias: string): postgres.Fragment {
+function leafFragment(cond: PropertyConditionInput, datatype: string, alias: string, viewer: Viewer): postgres.Fragment {
   const row = db.unsafe(`${alias}.id`);
+  const readable = readableOrigin(viewer, 'pp');
   // A name prefix ("core:" selects a whole group), never a value comparison.
   if (cond.operator === 'startsWith') {
-    return db`exists (select 1 from node_properties pp where pp.node_id = ${row} and position(${cond.name} in pp.name) = 1)`;
+    return db`exists (select 1 from node_properties pp where pp.node_id = ${row} and position(${cond.name} in pp.name) = 1 and ${readable})`;
   }
 
   const col =
@@ -84,7 +91,7 @@ function leafFragment(cond: PropertyConditionInput, datatype: string, alias: str
       break;
   }
 
-  const exists = db`exists (select 1 from node_properties pp where pp.node_id = ${row} and pp.name = ${cond.name} ${pred})`;
+  const exists = db`exists (select 1 from node_properties pp where pp.node_id = ${row} and pp.name = ${cond.name} ${pred} and ${readable})`;
   return cond.operator === 'notExists' ? db`not ${exists}` : exists;
 }
 
@@ -137,7 +144,9 @@ export function edgePropertyPredicate(cond: PropertyConditionInput, datatype: st
   return cond.operator === 'notExists' ? db`not ${exists}` : exists;
 }
 
-function edgeLeafFragment(cond: EdgeConditionInput, datatypes: Map<string, string>, alias: string): postgres.Fragment {
+// A relationship counts when the viewer may read the node at its other end and
+// the body that stated it, as everywhere a relationship is read.
+function edgeLeafFragment(cond: EdgeConditionInput, datatypes: Map<string, string>, alias: string, viewer: Viewer): postgres.Fragment {
   const row = db.unsafe(`${alias}.id`);
   const dirPred =
     cond.direction === 'outgoing'
@@ -146,7 +155,10 @@ function edgeLeafFragment(cond: EdgeConditionInput, datatypes: Map<string, strin
         ? db`l.target_id = ${row}`
         : db`(l.source_id = ${row} or l.target_id = ${row})`;
   const propertyPred = cond.property ? db`and (${edgePropertyPredicate(cond.property, datatypes.get(cond.property.name) ?? 'text')})` : db``;
-  return db`exists (select 1 from edges l where ${dirPred} and l.relationship_type = ${cond.type} ${propertyPred})`;
+  return db`exists (
+    select 1 from edges l join nodes other_end on other_end.id = (case when l.source_id = ${row} then l.target_id else l.source_id end)
+    where ${dirPred} and l.relationship_type = ${cond.type} ${propertyPred}
+      and ${readableNodes(viewer, 'other_end')} and ${readableOrigin(viewer, 'l')})`;
 }
 
 // A fixed whitelist, read into SQL unquoted; values are always parameters. A
@@ -185,22 +197,23 @@ function classSubtreeFragment(ids: string[]): postgres.Fragment {
 // X" asks whether one of them is X or a class below it, "exactly" whether one
 // is X itself, "is not" whether none is, and exists whether it has one at all
 // (docs/architecture/semantic-layer.md, "Querying by class").
-function classLeafFragment(cond: IntrinsicConditionInput): postgres.Fragment {
+function classLeafFragment(cond: IntrinsicConditionInput, viewer: Viewer): postgres.Fragment {
+  const readable = readableOrigin(viewer, 's');
   if (cond.operator === 'exists' || cond.operator === 'notExists') {
-    const any = db`exists (select 1 from node_class_statements s where s.node_id = n.id)`;
+    const any = db`exists (select 1 from node_class_statements s where s.node_id = n.id and ${readable})`;
     return cond.operator === 'notExists' ? db`not ${any}` : any;
   }
   const ids = cond.operator === 'in' ? cond.values! : [cond.value!];
   const among = cond.classMatch === 'exact' ? db`s.class_id = any(${ids}::uuid[])` : db`s.class_id in ${classSubtreeFragment(ids)}`;
-  const has = db`exists (select 1 from node_class_statements s where s.node_id = n.id and ${among})`;
+  const has = db`exists (select 1 from node_class_statements s where s.node_id = n.id and ${among} and ${readable})`;
   return cond.operator === 'neq' ? db`not ${has}` : has;
 }
 
 // Reads the alias `n` whatever filterFragment's alias: every caller selects
 // `from nodes n`. body and externalUrl may be null, so neq is null-safe: a node
 // without one is different.
-function intrinsicLeafFragment(cond: IntrinsicConditionInput): postgres.Fragment {
-  if (cond.field === 'classId') return classLeafFragment(cond);
+function intrinsicLeafFragment(cond: IntrinsicConditionInput, viewer: Viewer): postgres.Fragment {
+  if (cond.field === 'classId') return classLeafFragment(cond, viewer);
   const col = db.unsafe(INTRINSIC_EXPR[cond.field]);
   switch (cond.operator) {
     case 'exists':
@@ -257,20 +270,20 @@ function tagLeafFragment(cond: TagConditionInput, alias: string): postgres.Fragm
 
 // Every child is wrapped in parens, the first included: AND binds tighter than
 // OR and would silently change what a nested tree matches.
-export function filterFragment(node: NodeFilterInput, datatypes: Map<string, string>, alias: string): postgres.Fragment {
-  if (node.property) return leafFragment(node.property, datatypes.get(node.property.name) ?? 'text', alias);
-  if (node.edge) return edgeLeafFragment(node.edge, datatypes, alias);
-  if (node.intrinsic) return intrinsicLeafFragment(node.intrinsic);
+export function filterFragment(node: NodeFilterInput, datatypes: Map<string, string>, alias: string, viewer: Viewer): postgres.Fragment {
+  if (node.property) return leafFragment(node.property, datatypes.get(node.property.name) ?? 'text', alias, viewer);
+  if (node.edge) return edgeLeafFragment(node.edge, datatypes, alias, viewer);
+  if (node.intrinsic) return intrinsicLeafFragment(node.intrinsic, viewer);
   if (node.tag) return tagLeafFragment(node.tag, alias);
   const glue = node.and ? db`and` : db`or`;
-  const kids = (node.and ?? node.or)!.map((c) => db`(${filterFragment(c, datatypes, alias)})`);
+  const kids = (node.and ?? node.or)!.map((c) => db`(${filterFragment(c, datatypes, alias, viewer)})`);
   return kids.reduce((acc, frag) => db`${acc} ${glue} ${frag}`);
 }
 
 // A property sorts by its safe-cast value, NULLs last either way, so unset
 // values don't crowd either end. updated_at desc, then the id, break every
 // tie, so offset paging neither skips nor repeats a row.
-function orderByFragment(orderBy: ListOrder, datatype: string): postgres.Fragment {
+function orderByFragment(orderBy: ListOrder, datatype: string, viewer: Viewer): postgres.Fragment {
   const ties = db`n.updated_at desc, n.id`;
   if (!orderBy) return ties;
   if (orderBy === 'relevance') return db`rank desc, ${ties}`;
@@ -286,7 +299,7 @@ function orderByFragment(orderBy: ListOrder, datatype: string): postgres.Fragmen
       : datatype === 'date'
         ? db`prop_safe_date(pp.value)`
         : db`pp.value`;
-  return db`(select ${valueExpr} from node_properties pp where pp.node_id = n.id and pp.name = ${orderBy.name} limit 1) ${dir} nulls last, ${ties}`;
+  return db`(select ${valueExpr} from node_properties pp where pp.node_id = n.id and pp.name = ${orderBy.name} and ${readableOrigin(viewer, 'pp')} limit 1) ${dir} nulls last, ${ties}`;
 }
 
 /** How a list is ordered: a field or property, by relevance to the
@@ -336,7 +349,7 @@ function listFromWhere(
   datatypes: Map<string, string>,
   opts: Pick<FindNodesOpts, 'scope' | 'text'>
 ): postgres.Fragment {
-  const tree = filter ? filterFragment(filter, datatypes, 'n') : db`true`;
+  const tree = filter ? filterFragment(filter, datatypes, 'n', user) : db`true`;
   const scope = opts.scope === 'page' ? db`p.id is not null` : db`true`;
   // Over every node, a collection is found by a member's title too, for this viewer (memberTitleMatches).
   const text = !opts.text
@@ -382,7 +395,7 @@ async function findNodesByFilterImpl(
     select n.id, n.slug, ${db.unsafe(spaceSlugColumn())}, n.title, n.created_at, n.updated_at, n.body, n.space_id, n.created_by,
            ${db.unsafe(nodeClassesColumn())}, n.locale, ${externalUrl}, ${textColumns(user, opts.scope, opts.text)}
     ${listFromWhere(user, filter, datatypes, opts)}
-    order by ${orderByFragment(orderBy, sortDatatype)} limit ${opts.first} offset ${opts.offset}`;
+    order by ${orderByFragment(orderBy, sortDatatype, user)} limit ${opts.first} offset ${opts.offset}`;
   const label = labelCache();
   return rows.map(({ classes, member_snippet, ...r }) => ({
     ...r,

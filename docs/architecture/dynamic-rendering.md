@@ -209,7 +209,12 @@ already used for page-link href resolution (`linkSlugMap`).
 Query execution runs under the **current viewer's** permissions, exactly
 like any other read — see [authorization.md](authorization.md). A query
 block never returns pages/documents the viewer couldn't otherwise read,
-regardless of who authored the query.
+regardless of who authored the query. A condition on a statement — a value,
+a relationship, a class — counts only the statements the viewer may read,
+the node at a relationship's other end and the node whose body stated it
+included ([authorization.md](authorization.md#what-a-statement-rests-on)),
+and a traversal walks only those. A statement made from two origins is one
+fact: it matches once and is walked once.
 
 ## The GraphQL API
 
@@ -260,7 +265,10 @@ renders in ([theming.md](theming.md#content-scheme)), and `externalUrl`, a
 link document's external address (null otherwise; `url` stays the node's own
 page). The name sits beside the id because the `nodeClasses` catalogue that
 would resolve it is restricted to schema readers, while the names of a
-node's own classes are visible to anyone who can read the node.
+node's own classes are visible to anyone who can read the node. Its
+`properties` are its values, each once with the `origins` it is stated from,
+and each class carries its statement's `origins` too
+([semantic-layer.md](semantic-layer.md#where-a-statement-comes-from)).
 
 The `nodes` query's `id` is a node id (see
 [architecture/overview.md](overview.md#the-node-model)). Properties and tags are
