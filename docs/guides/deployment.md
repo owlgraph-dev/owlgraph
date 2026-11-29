@@ -333,7 +333,8 @@ complete the moment `migrate` exits `0`:
 
 - one **default space** (no URL prefix), access level `internal`;
 - the instance's **own vocabulary**, and the **`core` and `documents`
-  vocabularies** with the document properties;
+  vocabularies** with the document properties, which the document kind of
+  body's **shape** offers every document;
 - **nine paragraph styles** — one default per element (p, h1–h6) plus the
   Display and Label looks (`docs/architecture/typography.md`);
 - **five page layouts** — Standard (protected), Two columns, Main and side

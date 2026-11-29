@@ -23,8 +23,8 @@ import { describeCollectionSource, enabledPlugins } from '#lib/features/pluginHo
 // Labels arrive resolved for the request's locale (docs/architecture/languages.md).
 import { getManualProperties, listPropertySuggestionOptions, listVocabularyOptions } from '#lib/features/semantic/server.ts';
 // nodeClasses is every class: the class picker and the query builder offer all of them.
-import { listNodeClassOptions, getNodeClassFields } from '#lib/features/semantic/server.ts';
-import type { ClassFields } from '#lib/features/semantic/index.ts';
+import { listNodeClassOptions, getNodeFields } from '#lib/features/semantic/server.ts';
+import type { NodeFields } from '#lib/features/semantic/index.ts';
 import { listUsers } from '#lib/features/auth/server.ts';
 import { latestVersionId } from '#lib/features/pages/server.ts';
 import { getContentSchemeDefault } from '#lib/features/content/server.ts';
@@ -35,9 +35,9 @@ import type { ServerLoadEvent } from '@sveltejs/kit';
 type Params = { space?: string; slug: string };
 
 /** The node's classes for its editor: their fields, and the ids its class picker reads. */
-async function classesOf(nodeId: string): Promise<{ classFields: ClassFields | null; nodeClassIds: string[] }> {
-  const classFields = await getNodeClassFields(nodeId);
-  return { classFields, nodeClassIds: classFields?.classes.map((c) => c.id) ?? [] };
+async function classesOf(nodeId: string, user: App.Locals['user']): Promise<{ nodeFields: NodeFields | null; nodeClassIds: string[] }> {
+  const nodeFields = await getNodeFields(nodeId, user);
+  return { nodeFields, nodeClassIds: nodeFields?.classes.map((c) => c.id) ?? [] };
 }
 
 // A viewer, who changes no node, is sent home before any lookup, whatever the
@@ -73,7 +73,7 @@ export const load = async ({ params, locals }: ServerLoadEvent<Params>) => {
       propSuggestions: await listPropertySuggestionOptions(locals.user),
       vocabularies: await listVocabularyOptions(),
       tagSuggestions: (await listTags(locals.user)).map((t) => t.tag),
-      ...(await classesOf(doc.id)),
+      ...(await classesOf(doc.id, locals.user)),
       locale: doc.locale,
       localeSuggestion: doc.detected_locale,
       nodeClasses: await listNodeClassOptions(),
@@ -114,7 +114,7 @@ export const load = async ({ params, locals }: ServerLoadEvent<Params>) => {
       propSuggestions: await listPropertySuggestionOptions(locals.user),
       vocabularies: await listVocabularyOptions(),
       tagSuggestions: (await listTags(locals.user)).map((t) => t.tag),
-      ...(await classesOf(collection.id)),
+      ...(await classesOf(collection.id, locals.user)),
       locale: collection.locale,
       nodeClasses: await listNodeClassOptions(),
       visibility: collection.visibility,
@@ -164,7 +164,7 @@ export const load = async ({ params, locals }: ServerLoadEvent<Params>) => {
     propSuggestions: await listPropertySuggestionOptions(locals.user),
     vocabularies: await listVocabularyOptions(),
     tagSuggestions: (await listTags(locals.user)).map((t) => t.tag),
-    ...(await classesOf(page.id)),
+    ...(await classesOf(page.id, locals.user)),
     locale: page.locale,
     nodeClasses: await listNodeClassOptions(),
     visibility: page.visibility,

@@ -118,7 +118,7 @@ export async function deleteSpace(request: APIRequestContext, id: string): Promi
 /** A class under `parent` (another class, by key), or at the top. Returns its id. */
 export async function createClass(
   request: APIRequestContext,
-  cls: { slug: string; label: string; parent?: string; fieldsVocabulary?: string }
+  cls: { slug: string; label: string; parent?: string }
 ): Promise<string> {
   const parentId = cls.parent ? await classId(cls.parent) : '';
   const result = await formAction(request, '/settings/schema/classes?/save', {
@@ -126,7 +126,6 @@ export async function createClass(
     // Localized text: one input per locale, English required (docs/architecture/languages.md).
     'label.en': cls.label,
     parentId,
-    fieldsVocabulary: cls.fieldsVocabulary ?? '',
   });
   expect(result.type, `create class ${cls.slug}`).toBe('success');
   return classId(cls.slug);

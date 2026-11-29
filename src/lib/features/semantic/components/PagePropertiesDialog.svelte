@@ -6,17 +6,18 @@
 <script lang="ts">
   // A non-dismissable Dialog: an outside click must not lose multi-field edits.
   // Every change commits at once, so there is no draft to cancel and "Done" only
-  // closes. The class's slots start collapsed: marking a property in the content
-  // is the preferred way (docs/architecture/semantic-layer.md).
+  // closes. The fields its shapes offer start collapsed: marking a property in
+  // the content is the preferred way (docs/architecture/semantic-layer.md).
   import { Dialog, Input, Button, Combobox, Accordion, AccordionItem, Alert, Select } from '#lib/design-system/index.ts';
   import Icon from '#lib/design-system/Icon.svelte';
   import NodeClassField from './NodeClassField.svelte';
   import { NodeLocaleField } from '#lib/features/nodes/components.ts';
   import ClassFieldsPanel from './ClassFieldsPanel.svelte';
   import * as m from '#lib/paraglide/messages.js';
-  import { classPropertySlots, type PropertyDefinitionLike } from '../classFields';
+  import { classPropertySlots } from '../classFields';
+  import type { NodeField } from '../shapes';
   import { DEFAULT_PROPERTY_VOCABULARY, localNameOf, prefixFromKey, prefixOf, termName, vocabularyKey } from '../vocabulary';
-  import type { NodeClassOption, ClassFieldGroup } from '../nodeClass';
+  import type { NodeClassOption } from '../nodeClass';
 
   let {
     pageProperties = [],
@@ -29,8 +30,7 @@
     onSetNodeClasses,
     locale,
     onSetLocale,
-    classDefinitions = [],
-    classGroups = [],
+    fields = [],
     showClassSlots = true,
     open = $bindable(false),
   }: {
@@ -47,18 +47,18 @@
     // The content language (docs/architecture/languages.md); without onSetLocale, no selector.
     locale?: string;
     onSetLocale?: (locale: string) => Promise<{ ok: boolean; error?: string }>;
-    // The class chain's definitions and their groups, nearest first.
-    classDefinitions?: PropertyDefinitionLike[];
-    classGroups?: ClassFieldGroup[];
-    // Off in the document editor, whose canvas shows the slots already.
+    // The fields the node's shapes offer, in order.
+    fields?: NodeField[];
+    // Off in the document editor, whose canvas shows the fields already.
     showClassSlots?: boolean;
     open?: boolean;
   } = $props();
 
-  const model = $derived(classPropertySlots(classDefinitions, manualProperties, pageProperties));
+  const propertyFields = $derived(fields.filter((f) => f.kind === 'property'));
+  const model = $derived(classPropertySlots(propertyFields, manualProperties, pageProperties));
   const slots = $derived(showClassSlots ? model.slots : []);
   const conflictFor = $derived(new Map(model.conflicts.map((c) => [c.name, c])));
-  const definitionNames = $derived(new Set(classDefinitions.map((d) => d.name)));
+  const definitionNames = $derived(new Set(propertyFields.map((d) => d.name)));
 
   // Collapsed by default; collapses again whenever the class changes.
   let classFieldsOpen = $state<string[]>([]);
@@ -87,7 +87,7 @@
     const name = termName(prefixFromKey(newPropNamespace), localName);
     newPropName = '';
     newPropValue = '';
-    // A class definition typed by hand sets its slot instead of duplicating it.
+    // A shape's property typed by hand sets its slot instead of duplicating it.
     if (definitionNames.has(name)) {
       setSlot(name, value);
       return;
@@ -105,7 +105,7 @@
   function labelOf(name: string): string {
     return propLabels.get(name) ?? name;
   }
-  // Without the prefix, which the select carries; class definitions have a
+  // Without the prefix, which the select carries; a shape's properties have a
   // slot already, so they aren't suggested.
   const propNameOptions = $derived(
     propSuggestions
@@ -122,11 +122,11 @@
     <NodeLocaleField {locale} {onSetLocale} />
   {/if}
 
-  {#if slots.length > 0}
+  {#if showClassSlots && fields.length > 0}
     <Accordion bind:value={classFieldsOpen} class="class-fields-accordion">
-      <AccordionItem value="class-fields" size="sm" title={m.editor_properties_class_fields_title({ count: slots.length })}>
+      <AccordionItem value="class-fields" size="sm" title={m.editor_properties_class_fields_title({ count: fields.length })}>
         <p class="prop-hint class-fields-hint">{m.editor_properties_class_fields_hint()}</p>
-        <ClassFieldsPanel heading={false} layout="stack" {slots} groups={classGroups} ownClassIds={nodeClassIds} onSetField={setSlot} />
+        <ClassFieldsPanel heading={false} layout="stack" {slots} {fields} values={[...manualProperties, ...pageProperties]} onSetField={setSlot} />
       </AccordionItem>
     </Accordion>
   {/if}

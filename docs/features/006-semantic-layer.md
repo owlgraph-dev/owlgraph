@@ -281,6 +281,8 @@ None blocks the work.
   one: such a name keeps working without its vocabulary.
 - 006.9 is proven for the classes a node states. Nothing is inferred yet, so
   no class is marked as inferred.
+- 006.14 is proven for the classes a node states and their ancestors.
+  Nothing is inferred yet, so no inferred class offers fields.
 - 006.24 is proven for property values and relationships. No body states a
   class, so every class statement is direct and rests on no node but the one
   it is about. Search matches a document or a collection by its values as

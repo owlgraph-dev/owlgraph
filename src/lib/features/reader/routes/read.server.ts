@@ -18,17 +18,18 @@ import { resolveNodeView } from '#lib/features/pluginHost/server.ts';
 import { renderPage } from '#lib/features/reader/server.ts';
 import { pluginLabel } from '#lib/plugins/index.ts';
 import { getManualProperties } from '#lib/features/semantic/server.ts';
-import { getNodeClassFields } from '#lib/features/semantic/server.ts';
-import type { ClassFields } from '#lib/features/semantic/index.ts';
+import { getNodeFields } from '#lib/features/semantic/server.ts';
+import type { NodeFields } from '#lib/features/semantic/index.ts';
 import type { NodeHeaderView } from '#lib/features/nodes/index.ts';
 import * as m from '#lib/paraglide/messages.js';
 import type { ServerLoadEvent } from '@sveltejs/kit';
 
 type Params = { space?: string; slug: string };
 
-/** The set class fields, in definition order: short ones as rows, long ones as sections. */
-function classProperties(classFields: ClassFields | null, values: readonly { name: string; value: string }[]): NodeHeaderView['properties'] {
-  const set = (classFields?.definitions ?? [])
+/** The set property fields, in their shapes' order: short ones as rows, long ones as sections. */
+function classProperties(nodeFields: NodeFields | null, values: readonly { name: string; value: string }[]): NodeHeaderView['properties'] {
+  const set = (nodeFields?.fields ?? [])
+    .filter((d) => d.kind === 'property')
     .map((d) => ({ name: d.name, label: d.label, datatype: d.datatype, value: values.find((v) => v.name === d.name)?.value ?? '' }))
     .filter((p) => p.value !== '');
   const plain = ({ name, label, value }: { name: string; label: string; value: string }) => ({ name, label, value });
@@ -96,11 +97,11 @@ export const load = async ({ params, locals, url }: ServerLoadEvent<Params>) => 
     if (!collection) notFound();
     if (!(await userCanReadCollection(locals.user, collection))) unreadable(locals.user, collection, path);
     const canEdit = await userCanWriteCollection(locals.user, collection);
-    const [members, tags, manualProperties, classFields, relationships, source] = await Promise.all([
+    const [members, tags, manualProperties, nodeFields, relationships, source] = await Promise.all([
       membersOf(collection.id, locals.user),
       getNodeTags(collection.id),
       getManualProperties(collection.id),
-      getNodeClassFields(collection.id),
+      getNodeFields(collection.id, locals.user),
       // Its members are its body, so outgoing `contains` is left out here.
       relationshipGroups(locals.user, collection.id, { membership: CONTAINS }),
       // For this viewer, from what the integration already holds.
@@ -111,10 +112,10 @@ export const load = async ({ params, locals, url }: ServerLoadEvent<Params>) => 
       title: collection.title,
       locale: collection.locale,
       kind: bodyLabel('collection'),
-      classes: (classFields?.classes ?? []).map((c) => ({ label: c.label, href: c.overviewPath })),
+      classes: (nodeFields?.classes ?? []).map((c) => ({ label: c.label, href: c.overviewPath })),
       source: collection.plugin ? { label: source?.label ?? pluginLabel(collection.plugin), readsVia: source?.readsVia ?? null } : null,
       visibility: effectiveVisibility(collection),
-      properties: classProperties(classFields, manualProperties),
+      properties: classProperties(nodeFields, manualProperties),
       tags,
       // Counted after pruning: a mirrored source's entries beside the documents made of them.
       contains: collection.plugin
@@ -145,7 +146,7 @@ export const load = async ({ params, locals, url }: ServerLoadEvent<Params>) => 
       canEdit: await userCanWriteDocument(locals.user, doc),
       tags: await getNodeTags(doc.id),
       manualProperties: await getManualProperties(doc.id),
-      classFields: await getNodeClassFields(doc.id),
+      nodeFields: await getNodeFields(doc.id, locals.user),
     };
   }
 
@@ -154,10 +155,10 @@ export const load = async ({ params, locals, url }: ServerLoadEvent<Params>) => 
   const bare = await getNode(node.id);
   if (!bare) notFound();
   if (!(await userCanReadNode(locals.user, bare))) unreadable(locals.user, bare, path);
-  const [tags, manualProperties, classFields, relationships] = await Promise.all([
+  const [tags, manualProperties, nodeFields, relationships] = await Promise.all([
     getNodeTags(bare.id),
     getManualProperties(bare.id),
-    getNodeClassFields(bare.id),
+    getNodeFields(bare.id, locals.user),
     relationshipGroups(locals.user, bare.id),
   ]);
   const header: NodeHeaderView = {
@@ -165,10 +166,10 @@ export const load = async ({ params, locals, url }: ServerLoadEvent<Params>) => 
     title: bare.title,
     locale: bare.locale,
     kind: bodyLabel(null),
-    classes: (classFields?.classes ?? []).map((c) => ({ label: c.label, href: c.overviewPath })),
+    classes: (nodeFields?.classes ?? []).map((c) => ({ label: c.label, href: c.overviewPath })),
     source: null,
     visibility: effectiveVisibility(bare),
-    properties: classProperties(classFields, manualProperties),
+    properties: classProperties(nodeFields, manualProperties),
     tags,
     contains: null,
     relationships,

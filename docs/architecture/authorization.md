@@ -352,6 +352,12 @@ node a caller may not read is not found, one they read and may not change is
 forbidden, and a node at the other end they may not read is not found
 either. A statement a body made changes only through that body.
 
+What a node lacks against its shapes is reported only to whoever may change
+it, and counted from what they may read: a value, or a node a relationship
+leads to, that they may not read counts as absent
+([semantic-layer.md](semantic-layer.md#shapes)). Nothing is refused for it.
+The shapes themselves are schema, read by whoever may read the schema.
+
 ## What a page embeds
 
 A collection or document block shows its node as the page's **reader** may

@@ -15,7 +15,7 @@
   import { AccessControlPanel } from '#lib/features/nodes/components.ts';
   import { PagePropertiesDialog } from '#lib/features/semantic/components.ts';
   import * as m from '#lib/paraglide/messages.js';
-  import type { NodeClassOption, ClassFieldGroup } from '#lib/features/semantic/index.ts';
+  import type { NodeClassOption, NodeField } from '#lib/features/semantic/index.ts';
 
   let {
     title = '',
@@ -33,8 +33,7 @@
     onSetManualProperties,
     propSuggestions = [],
     vocabularies = [],
-    classDefinitions = [],
-    classGroups = [],
+    fields = [],
     visibility,
     spaceAccessLevel,
     spaceMembers = [],
@@ -64,8 +63,7 @@
     onSetManualProperties?: (props: { name: string; value: string }[]) => void;
     propSuggestions?: { name: string; label: string; datatype: string }[];
     vocabularies?: { prefix: string; label: string; description: string }[];
-    classDefinitions?: { name: string; label: string; datatype: string }[];
-    classGroups?: ClassFieldGroup[];
+    fields?: NodeField[];
     visibility: string | null;
     spaceAccessLevel: string;
     spaceMembers?: { id: string; name: string; email: string }[];
@@ -136,7 +134,7 @@
   onClose={() => (accessOpen = false)}
 />
 
-<PagePropertiesDialog bind:open={propertiesOpen} {pageProperties} {manualProperties} {onSetManualProperties} {propSuggestions} {vocabularies} {nodeClassIds} {nodeClasses} {onSetNodeClasses} {locale} {onSetLocale} {classDefinitions} {classGroups} />
+<PagePropertiesDialog bind:open={propertiesOpen} {pageProperties} {manualProperties} {onSetManualProperties} {propSuggestions} {vocabularies} {nodeClassIds} {nodeClasses} {onSetNodeClasses} {locale} {onSetLocale} {fields} />
 
 <style>
   .m-head-row {

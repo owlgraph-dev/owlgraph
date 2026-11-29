@@ -6,7 +6,7 @@
 <script lang="ts">
   import { Button } from '#lib/design-system/index.ts';
   import * as m from '#lib/paraglide/messages.js';
-  import type { ClassFields } from '#lib/features/semantic/index.ts';
+  import type { NodeFields } from '#lib/features/semantic/index.ts';
   import { bodyLabel } from '#lib/features/nodes/index.ts';
   import OpenExternalButton from './OpenExternalButton.svelte';
   import { externalHost, type DocumentSource } from '../externalUrl';
@@ -16,7 +16,7 @@
     doc,
     tags,
     manualProperties,
-    classFields,
+    nodeFields,
   }: {
     doc: {
       id: string;
@@ -33,8 +33,8 @@
     };
     tags: string[];
     manualProperties: { name: string; value: string }[];
-    // Its group's definitions decide which properties render as metadata here.
-    classFields: ClassFields | null;
+    // Its shapes' property fields decide which properties render as metadata here.
+    nodeFields: NodeFields | null;
   } = $props();
 
   function visibilityLabel(v: string): string {
@@ -44,7 +44,8 @@
   }
 
   const classProperties = $derived(
-    (classFields?.definitions ?? [])
+    (nodeFields?.fields ?? [])
+      .filter((d) => d.kind === 'property')
       .map((d) => ({ name: d.name, label: d.label, datatype: d.datatype, value: manualProperties.find((p) => p.name === d.name)?.value ?? '' }))
       .filter((p) => p.value !== '')
   );
@@ -56,10 +57,10 @@
   <!-- The title and field values are in the content language, the labels in the interface's (docs/architecture/languages.md). -->
   <h1 lang={doc.locale}>{doc.title}</h1>
   <dl class="meta">
-    {#if classFields && classFields.classes.length > 0}
-      <dt>{classFields.classes.length > 1 ? m.document_classes_label() : m.document_class_label()}</dt>
+    {#if nodeFields && nodeFields.classes.length > 0}
+      <dt>{nodeFields.classes.length > 1 ? m.document_classes_label() : m.document_class_label()}</dt>
       <dd class="class-badges">
-        {#each classFields.classes as cls (cls.id)}
+        {#each nodeFields.classes as cls (cls.id)}
           {#if cls.overviewPath}
             <a class="class-badge" href={cls.overviewPath}>{cls.label}</a>
           {:else}

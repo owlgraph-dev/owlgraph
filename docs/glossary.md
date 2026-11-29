@@ -335,6 +335,14 @@ A **settings section** is one page of Settings
 ([settings.md](architecture/settings.md)). A **block settings section** is
 one group of rows in the block settings panel.
 
+### Shape
+
+The fields a class's nodes, or a kind of body's, should carry: properties and
+relationship types, each required or not, with how many values it may have,
+in an order. A node is offered every shape's fields that applies to it, and
+what it lacks is reported, never refused
+([semantic-layer.md](architecture/semantic-layer.md#shapes)).
+
 ### Share link
 
 An address that opens one page to anyone who has it, signed out too, while

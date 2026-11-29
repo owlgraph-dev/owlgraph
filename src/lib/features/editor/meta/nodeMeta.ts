@@ -5,7 +5,7 @@
 // The prop contract for editing a node's metadata, shared by every editor
 // shell. State props come from the edit route's load; action props are wired
 // to the typed API clients (features/nodes/client.ts and friends).
-import type { NodeClassOption, ClassFields } from '#lib/features/semantic/index.ts';
+import type { NodeClassOption, NodeFields } from '#lib/features/semantic/index.ts';
 import type { ContentScheme } from '#lib/features/content/index.ts';
 import type { DocumentSource } from '#lib/features/documents/index.ts';
 import type { CollectionMember } from '#lib/features/collections/index.ts';
@@ -28,7 +28,7 @@ export interface NodeMetaState {
   // The class's accumulated definitions render as first-class fields.
   nodeClassIds?: string[];
   nodeClasses?: NodeClassOption[];
-  classFields?: ClassFields | null;
+  nodeFields?: NodeFields | null;
   // The content language (docs/architecture/languages.md).
   locale?: string;
   // A document only: the language detected in its text, offered until the

@@ -7,8 +7,6 @@
 export type NodeClassTreeRow = {
   id: string;
   parent_id: string | null;
-  // The vocabulary whose properties are its nodes' fields; '' is the instance's own.
-  fields_vocabulary: string | null;
 };
 
 /** Every class directly followed by its subtree, siblings by `compare`. A row
@@ -40,8 +38,8 @@ export function orderClassTree<T extends { id: string; parent_id: string | null 
   return out;
 }
 
-/** The chain above `id`: parent, grandparent, …, root (nearest first). */
-function ancestorsOf<T extends NodeClassTreeRow>(classes: readonly T[], id: string | null): T[] {
+/** The chain from `id` up: the class itself, its parent, …, the class at the top (nearest first). */
+export function ancestorsOf<T extends NodeClassTreeRow>(classes: readonly T[], id: string | null): T[] {
   const byId = new Map(classes.map((c) => [c.id, c]));
   const out: T[] = [];
   let cur = id ? byId.get(id) : undefined;
@@ -69,15 +67,3 @@ export function subtreeOf(classes: readonly NodeClassTreeRow[], id: string): Set
   return out;
 }
 
-/** The vocabularies a class's nodes get fields from through its ancestors, nearest first. */
-export function inheritedFieldVocabularies(classes: readonly NodeClassTreeRow[], parentId: string | null): string[] {
-  const seen = new Set<string>();
-  const out: string[] = [];
-  for (const a of ancestorsOf(classes, parentId)) {
-    if (a.fields_vocabulary !== null && !seen.has(a.fields_vocabulary)) {
-      seen.add(a.fields_vocabulary);
-      out.push(a.fields_vocabulary);
-    }
-  }
-  return out;
-}

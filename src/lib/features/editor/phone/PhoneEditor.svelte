@@ -11,7 +11,7 @@
   import type { PageEditorProps } from '../meta/nodeMeta';
   import { createPageEditing, reportLockLost } from '../session/pageEditing.svelte';
   import { editTier, STRUCTURAL_BLOCK_TYPES, canvasTier } from '#lib/features/content/index.ts';
-  import type { ClassFields, NodeClassOption } from '#lib/features/semantic/index.ts';
+  import type { NodeFields, NodeClassOption } from '#lib/features/semantic/index.ts';
   import { Alert } from '#lib/design-system/index.ts';
   import EditorCanvas from '../shared/EditorCanvas.svelte';
   import { CanvasScheme } from '../shared/canvasScheme.svelte';
@@ -47,7 +47,7 @@
     onSetNodeClasses,
     locale,
     onSetLocale,
-    classFields = null,
+    nodeFields = null,
     visibility = null,
     spaceAccessLevel,
     spaceMembers = [],
@@ -145,8 +145,7 @@
       onSetManualProperties={meta.commitManualProperties}
       {propSuggestions}
       {vocabularies}
-      classDefinitions={classFields?.definitions ?? []}
-      classGroups={classFields?.groups ?? []}
+      fields={nodeFields?.fields ?? []}
       visibility={meta.visibility}
       {spaceAccessLevel}
       {spaceMembers}

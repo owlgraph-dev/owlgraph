@@ -163,7 +163,7 @@
           nodeClassIds: data.nodeClassIds,
           locale: data.locale,
           nodeClasses: data.nodeClasses,
-          classFields: data.classFields,
+          nodeFields: data.nodeFields,
           visibility: data.visibility,
           spaceAccessLevel: data.spaceAccessLevel,
           spaceMembers: data.spaceMembers,
@@ -205,7 +205,7 @@
     locale={data.locale}
     localeSuggestion={data.localeSuggestion}
     nodeClasses={data.nodeClasses}
-    classFields={data.classFields}
+    nodeFields={data.nodeFields}
     onReplaceFile={replaceFile}
     onSetLink={setLink}
     visibility={data.visibility}
@@ -236,7 +236,7 @@
     nodeClassIds={data.nodeClassIds}
     locale={data.locale}
     nodeClasses={data.nodeClasses}
-    classFields={data.classFields}
+    nodeFields={data.nodeFields}
     visibility={data.visibility}
     spaceAccessLevel={data.spaceAccessLevel}
     spaceMembers={data.spaceMembers}

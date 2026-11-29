@@ -6,7 +6,7 @@
 import { GraphQLError } from 'graphql';
 import { builder } from '#lib/features/query/graphql/builder.server.ts';
 import { can } from '#lib/features/auth/server.ts';
-import { getPropertySuggestions, listRelationshipTypes, listNodeClasses, listTags, listVocabularies, type RelationshipType, type PropertySuggestionRow, type NodeClassListRow, type NodePropertyValue, type VocabularyRow } from '#lib/features/semantic/server.ts';
+import { getPropertySuggestions, listRelationshipTypes, listNodeClasses, listTags, listVocabularies, getShape, type RelationshipType, type PropertySuggestionRow, type NodeClassListRow, type NodePropertyValue, type VocabularyRow, type ShapeFieldRow } from '#lib/features/semantic/server.ts';
 import type { StatementOrigin } from '#lib/features/nodes/index.ts';
 import { locales, type Locale } from '#lib/paraglide/runtime.js';
 import { localize, hasText, type LocalizedText } from '#lib/platform/i18n/localizedText.ts';
@@ -98,6 +98,22 @@ const RelationshipTypeType = builder.objectRef<RelationshipType>('RelationshipTy
   })
 });
 
+const FieldKindType = builder.enumType('FieldKind', {
+  description: 'What a shape field is: a PROPERTY (a value of a datatype) or a RELATIONSHIP (to another node).',
+  values: { PROPERTY: { value: 'property' }, RELATIONSHIP: { value: 'relationship' } } as const,
+});
+
+const ShapeFieldType = builder.objectRef<ShapeFieldRow>('ShapeField').implement({
+  description:
+    "A field of a shape: a property or a relationship type its nodes should carry. A node that lacks a required field, or holds more values than maxCount, is saved all the same; the MCP get_node_fields tool reports it to whoever may change the node.",
+  fields: (t) => ({
+    name: t.exposeString('term', { description: "The property's name or the relationship type's slug." }),
+    kind: t.field({ type: FieldKindType, resolve: (f) => f.kind }),
+    required: t.exposeBoolean('required'),
+    maxCount: t.exposeInt('maxCount', { nullable: true, description: 'At most this many values; null for any number.' }),
+  }),
+});
+
 // Global vocabulary, so no viewer scoping.
 const NodeClassType = builder.objectRef<NodeClassListRow>('NodeClass').implement({
   description: 'A class in the single-parent class hierarchy (managed under Settings, see /settings/schema/classes): what a node is, never what it holds. A class has one parent or none. A node has any number of classes, or none, whatever its kind of body (see ContentNode.classes). Filter by a class with an IntrinsicCondition on CLASS_ID using the class\'s `id`: it matches a node when one of its classes does.',
@@ -115,6 +131,11 @@ const NodeClassType = builder.objectRef<NodeClassListRow>('NodeClass').implement
     }),
     descriptions: t.field({ type: [LocalizedStringType], resolve: (c) => translations(c.description) }),
     parentId: t.exposeID('parent_id', { nullable: true, description: 'The parent class; null for a class at the top.' }),
+    fields: t.field({
+      type: [ShapeFieldType],
+      description: "The class's shape, in order: what its nodes and its subclasses' nodes should carry. A node is offered the fields of all its classes, their ancestors and its kind of body, each once.",
+      resolve: (c) => getShape({ classId: c.id }),
+    }),
   })
 });
 

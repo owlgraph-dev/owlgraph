@@ -12,4 +12,5 @@ export * from './nodeClass';
 export * from './nodeClassTree';
 export * from './propertyDatatypes';
 export * from './relationshipTypeCatalog';
+export * from './shapes';
 export * from './vocabulary';

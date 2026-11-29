@@ -37,7 +37,7 @@
     doc={data.doc}
     tags={data.tags}
     manualProperties={data.manualProperties}
-    classFields={data.classFields}
+    nodeFields={data.nodeFields}
   />
 
 {:else if data.kind === 'collection'}

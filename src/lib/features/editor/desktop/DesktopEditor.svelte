@@ -58,7 +58,7 @@
     onSetNodeClasses,
     locale,
     onSetLocale,
-    classFields = null,
+    nodeFields = null,
     visibility = null,
     spaceAccessLevel,
     spaceMembers = [],
@@ -315,7 +315,7 @@
   {onSetNodeClasses}
   {locale}
   {onSetLocale}
-  {classFields}
+  {nodeFields}
 />
 </div>
 

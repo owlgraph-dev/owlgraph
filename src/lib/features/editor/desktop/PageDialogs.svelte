@@ -41,7 +41,7 @@
     onSetNodeClasses,
     locale,
     onSetLocale,
-    classFields = null,
+    nodeFields = null,
   }: {
     core: EditorCore;
     meta: MetaMirror;
@@ -69,7 +69,7 @@
     | 'onSetNodeClasses'
     | 'locale'
     | 'onSetLocale'
-    | 'classFields'
+    | 'nodeFields'
   > = $props();
 </script>
 
@@ -122,6 +122,5 @@
   {onSetNodeClasses}
   {locale}
   {onSetLocale}
-  classDefinitions={classFields?.definitions ?? []}
-  classGroups={classFields?.groups ?? []}
+  fields={nodeFields?.fields ?? []}
 />

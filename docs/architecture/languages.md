@@ -150,9 +150,8 @@ The data layer returns the stored `LocalizedText`; every surface resolves it
 before the data leaves the server:
 
 - loaders get resolved lists (`listNodeClassOptions`,
-  `listPropertyGroupOptions`, `listPropertySuggestionOptions`,
-  `getNodeClassFields` — the document editor's and read view's field labels
-  come from the last one);
+  `listVocabularyOptions`, `listPropertySuggestionOptions`, `getNodeFields`
+  — the editors' and read views' field labels come from the last one);
 - `/api/relationship-types` resolves labels and inverse labels;
 - the graph's and the query layer's view models (edge labels, edge property
   labels, a result's class name) resolve with `labelCache()`, once per

@@ -38,7 +38,7 @@ and `src/mcp/server.ts` composes them; the full set is the one
 |---|---|
 | pages | `list_pages`, `create_page`, `get_page`, `get_page_html`, `append_block`, `update_block`, `delete_block`, `move_block`, `set_cell`, `style_grid`, `set_page_layout`, `set_page_locale`, `set_page_content_scheme` |
 | graph | `get_edges`, `get_incoming_edges`, `get_relationships`, `set_relationship`, `remove_relationship`, `traverse` ([semantic-layer.md](semantic-layer.md#where-a-statement-comes-from)) |
-| semantic | `get_node_properties`, `get_node_tags`, `set_node_tags`, `list_tags`, `list_property_names`, `list_property_definitions`, `find_pages_by_property`, `find_pages_by_tag`, `schema` |
+| semantic | `get_node_fields`, `get_node_properties`, `get_node_tags`, `set_node_tags`, `list_tags`, `list_property_names`, `list_property_definitions`, `find_pages_by_property`, `find_pages_by_tag`, `schema` |
 | search | `search` |
 | documents | `list_documents`, `get_document`, `get_document_text`, `create_document_link` ([documents.md](documents.md#mcp)) |
 | collections | `get_collection` ([semantic-layer.md](semantic-layer.md#collections)) |

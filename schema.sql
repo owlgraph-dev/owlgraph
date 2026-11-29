@@ -129,18 +129,6 @@ CREATE TABLE public.assets (
 
 
 --
--- Name: body_field_vocabularies; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.body_field_vocabularies (
-    body text NOT NULL,
-    vocabulary text NOT NULL,
-    "position" integer NOT NULL,
-    CONSTRAINT body_field_vocabularies_body_check CHECK ((body = ANY (ARRAY['page'::text, 'document'::text, 'collection'::text])))
-);
-
-
---
 -- Name: collections; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -374,7 +362,6 @@ CREATE TABLE public.node_classes (
     slug text NOT NULL,
     label jsonb DEFAULT '{}'::jsonb NOT NULL,
     description jsonb DEFAULT '{}'::jsonb NOT NULL,
-    fields_vocabulary text,
     overview_node_id uuid,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
@@ -645,6 +632,26 @@ CREATE TABLE public.sessions (
 
 
 --
+-- Name: shape_fields; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.shape_fields (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    class_id uuid,
+    body text,
+    property_name text,
+    relationship_type text,
+    required boolean DEFAULT false NOT NULL,
+    max_count integer,
+    "position" integer NOT NULL,
+    CONSTRAINT shape_fields_body_check CHECK (((body IS NULL) OR (body = ANY (ARRAY['page'::text, 'document'::text, 'collection'::text])))),
+    CONSTRAINT shape_fields_max_count_check CHECK (((max_count IS NULL) OR (max_count >= 1))),
+    CONSTRAINT shape_fields_target_check CHECK (((class_id IS NULL) <> (body IS NULL))),
+    CONSTRAINT shape_fields_term_check CHECK (((property_name IS NULL) <> (relationship_type IS NULL)))
+);
+
+
+--
 -- Name: share_links; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -842,14 +849,6 @@ ALTER TABLE ONLY public.asset_variants
 
 ALTER TABLE ONLY public.assets
     ADD CONSTRAINT assets_pkey PRIMARY KEY (id);
-
-
---
--- Name: body_field_vocabularies body_field_vocabularies_pkey; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.body_field_vocabularies
-    ADD CONSTRAINT body_field_vocabularies_pkey PRIMARY KEY (body, vocabulary);
 
 
 --
@@ -1090,6 +1089,14 @@ ALTER TABLE ONLY public.relationship_types
 
 ALTER TABLE ONLY public.sessions
     ADD CONSTRAINT sessions_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: shape_fields shape_fields_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.shape_fields
+    ADD CONSTRAINT shape_fields_pkey PRIMARY KEY (id);
 
 
 --
@@ -1493,6 +1500,20 @@ CREATE INDEX sessions_user_idx ON public.sessions USING btree (user_id);
 
 
 --
+-- Name: shape_fields_class_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX shape_fields_class_idx ON public.shape_fields USING btree (class_id) WHERE (class_id IS NOT NULL);
+
+
+--
+-- Name: shape_fields_target_term_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX shape_fields_target_term_idx ON public.shape_fields USING btree (COALESCE((class_id)::text, body), COALESCE(property_name, ''::text), COALESCE(relationship_type, ''::text));
+
+
+--
 -- Name: share_links_node_idx; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -1579,14 +1600,6 @@ ALTER TABLE ONLY public.assets
 
 ALTER TABLE ONLY public.assets
     ADD CONSTRAINT assets_owner_user_id_fkey FOREIGN KEY (owner_user_id) REFERENCES public.users(id) ON DELETE CASCADE;
-
-
---
--- Name: body_field_vocabularies body_field_vocabularies_vocabulary_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.body_field_vocabularies
-    ADD CONSTRAINT body_field_vocabularies_vocabulary_fkey FOREIGN KEY (vocabulary) REFERENCES public.vocabularies(prefix) ON DELETE RESTRICT;
 
 
 --
@@ -1739,14 +1752,6 @@ ALTER TABLE ONLY public.node_class_statements
 
 ALTER TABLE ONLY public.node_class_statements
     ADD CONSTRAINT node_class_statements_origin_node_fkey FOREIGN KEY (origin_node_id) REFERENCES public.nodes(id) ON DELETE CASCADE;
-
-
---
--- Name: node_classes node_classes_fields_vocabulary_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.node_classes
-    ADD CONSTRAINT node_classes_fields_vocabulary_fkey FOREIGN KEY (fields_vocabulary) REFERENCES public.vocabularies(prefix) ON DELETE RESTRICT;
 
 
 --
@@ -1947,6 +1952,30 @@ ALTER TABLE ONLY public.relationship_types
 
 ALTER TABLE ONLY public.sessions
     ADD CONSTRAINT sessions_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE CASCADE;
+
+
+--
+-- Name: shape_fields shape_fields_class_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.shape_fields
+    ADD CONSTRAINT shape_fields_class_fkey FOREIGN KEY (class_id) REFERENCES public.node_classes(id) ON DELETE CASCADE;
+
+
+--
+-- Name: shape_fields shape_fields_property_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.shape_fields
+    ADD CONSTRAINT shape_fields_property_fkey FOREIGN KEY (property_name) REFERENCES public.property_definitions(name) ON DELETE CASCADE;
+
+
+--
+-- Name: shape_fields shape_fields_relationship_type_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.shape_fields
+    ADD CONSTRAINT shape_fields_relationship_type_fkey FOREIGN KEY (relationship_type) REFERENCES public.relationship_types(slug) ON DELETE CASCADE;
 
 
 --

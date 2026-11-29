@@ -12,7 +12,7 @@ import { traversalQueryShape } from './nodeFilterSchema.server';
 import { can } from '#lib/features/auth/server.ts';
 import { traverse } from '#lib/features/query/server.ts';
 import { schema } from '#lib/features/query/server.ts';
-import { getPropertySuggestions, listRelationshipTypes, listNodeClasses, listTags, listVocabularies } from '#lib/features/semantic/server.ts';
+import { getPropertySuggestions, listRelationshipTypes, listNodeClasses, listTags, listVocabularies, listShapes } from '#lib/features/semantic/server.ts';
 import { localize, hasText } from '#lib/platform/i18n/localizedText.ts';
 
 export function registerQueryTools({ user, tool }: ToolRegistry): void {
@@ -99,8 +99,11 @@ export function registerQueryTools({ user, tool }: ToolRegistry): void {
           )}`
         : '\n\n# Relationship type catalog: omitted (requires editor/admin role)';
       // Global vocabulary, gated like the property catalogue: both are semantic schema.
-      out += can(user, 'property:read')
-        ? `\n\n# Class catalog (filter by class with intrinsic field "classId" = id, which matches a node when one of its classes does; a node has any number of classes, or none)\n${JSON.stringify(
+      const shapes = can(user, 'property:read') ? await listShapes() : null;
+      const shapeOf = (fields: { term: string; kind: string; required: boolean; maxCount: number | null }[]) =>
+        fields.map((f) => ({ name: f.term, kind: f.kind, required: f.required, maxCount: f.maxCount }));
+      out += shapes
+        ? `\n\n# Class catalog (filter by class with intrinsic field "classId" = id, which matches a node when one of its classes does; a node has any number of classes, or none; \`fields\` is the class's shape — what its nodes and its subclasses' nodes should carry, in order; get_node_fields reports a node against it)\n${JSON.stringify(
             (await listNodeClasses()).map((c) => ({
               id: c.id,
               slug: c.slug,
@@ -110,7 +113,12 @@ export function registerQueryTools({ user, tool }: ToolRegistry): void {
               descriptions: c.description,
               parentId: c.parent_id,
               depth: c.depth,
+              fields: shapeOf(shapes.classes[c.id] ?? []),
             })),
+            null,
+            2
+          )}\n\n# Shapes of the kinds of body (offered on every node of that kind, after its classes' fields)\n${JSON.stringify(
+            Object.fromEntries(Object.entries(shapes.bodies).map(([body, fields]) => [body, shapeOf(fields)])),
             null,
             2
           )}`
