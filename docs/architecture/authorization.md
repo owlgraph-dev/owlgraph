@@ -347,6 +347,14 @@ viewer may not read is absent for them: a node's values and relationships
 leave it out, no filter matches by it, no traversal walks it, the graph draws
 no edge of it and no count takes it. Admins read every statement.
 
+What is inferred from a statement holds for a viewer only if they may read
+that statement ([semantic-layer.md](semantic-layer.md#inference)): a
+relationship read under a parent type or an inverse name rests on the nodes
+the stated relationship rests on, and a class inferred by subclass on the
+node's own classes. The order a picker offers terms in is drawn from the
+classes of the nodes the asker may read, so a node they may not read has no
+class for them.
+
 Stating a relationship directly is a write on the node it starts from: the
 node a caller may not read is not found, one they read and may not change is
 forbidden, and a node at the other end they may not read is not found

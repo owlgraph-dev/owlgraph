@@ -4,11 +4,20 @@
 
 // Route adapter for /graph, re-exported by src/routes/graph/+page.server.ts.
 import { getGraph } from '#lib/features/graph/server.ts';
-import { listNodeClassOptions } from '#lib/features/semantic/server.ts';
+import { listNodeClassOptions, listRelationshipTypes } from '#lib/features/semantic/server.ts';
+import { can } from '#lib/features/auth/server.ts';
+import { localize } from '#lib/platform/i18n/localizedText.ts';
 import type { ServerLoadEvent } from '@sveltejs/kit';
 
 export const load = async ({ locals }: ServerLoadEvent) => {
-  // The viewer's spaces come from the root layout's data.
-  const [graph, classOptions] = await Promise.all([getGraph(locals.user), listNodeClassOptions()]);
-  return { ...graph, classOptions };
+  // The viewer's spaces come from the root layout's data. The schema is read by
+  // whoever may read it (docs/features/006-semantic-layer.md, criterion 27),
+  // as /api/relationship-types serves it.
+  const [graph, classOptions, types] = await Promise.all([
+    getGraph(locals.user),
+    listNodeClassOptions(),
+    can(locals.user, 'relationship:read') ? listRelationshipTypes() : [],
+  ]);
+  const relationshipTypeOptions = types.map((t) => ({ slug: t.slug, label: localize(t.label, t.slug), parent: t.parent_slug }));
+  return { ...graph, classOptions, relationshipTypeOptions };
 };

@@ -45,6 +45,14 @@ and `src/mcp/server.ts` composes them; the full set is the one
 | query | `graphql` ([dynamic-rendering.md](dynamic-rendering.md)) |
 | site | `list_paragraph_styles`, `list_custom_styles`, `list_brand_colors`, `list_page_layout_presets` |
 
+What the tools return of a node's classes and relationships includes what
+is inferred, each saying whether it is stated or inferred; `traverse` and
+`get_relationships` take `inference: false` for what is stated alone, and
+both take a relationship type's inverse name to read its edges from their
+other end ([semantic-layer.md](semantic-layer.md#inference)). The `schema`
+catalogues and `list_property_definitions` give each term's parent, inverse
+name, domain and range.
+
 ## The tools' schemas
 
 A tool's arguments are a zod shape, which the SDK hands an agent as JSON

@@ -576,13 +576,18 @@ CREATE TABLE public.property_definitions (
     description jsonb DEFAULT '{}'::jsonb NOT NULL,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     vocabulary text NOT NULL,
+    parent_name text,
+    domain_class_id uuid,
+    domain_infers boolean DEFAULT false NOT NULL,
     CONSTRAINT property_definitions_description_object_check CHECK ((jsonb_typeof(description) = 'object'::text)),
+    CONSTRAINT property_definitions_domain_infers_check CHECK (((NOT domain_infers) OR (domain_class_id IS NOT NULL))),
     CONSTRAINT property_definitions_label_object_check CHECK ((jsonb_typeof(label) = 'object'::text)),
     CONSTRAINT property_definitions_name_matches_vocabulary_check CHECK (
 CASE
     WHEN (vocabulary = ''::text) THEN (POSITION((':'::text) IN (name)) = 0)
     ELSE (starts_with(name, (vocabulary || ':'::text)) AND (length(name) > (length(vocabulary) + 1)))
-END)
+END),
+    CONSTRAINT property_definitions_parent_not_self_check CHECK (((parent_name IS NULL) OR (parent_name <> name)))
 );
 
 
@@ -608,9 +613,24 @@ CREATE TABLE public.relationship_types (
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     vocabulary text DEFAULT ''::text NOT NULL,
+    parent_slug text,
+    inverse_name text,
+    domain_class_id uuid,
+    domain_infers boolean DEFAULT false NOT NULL,
+    range_class_id uuid,
+    range_infers boolean DEFAULT false NOT NULL,
     CONSTRAINT relationship_types_description_object_check CHECK ((jsonb_typeof(description) = 'object'::text)),
+    CONSTRAINT relationship_types_domain_infers_check CHECK (((NOT domain_infers) OR (domain_class_id IS NOT NULL))),
     CONSTRAINT relationship_types_inverse_label_object_check CHECK (((inverse_label IS NULL) OR (jsonb_typeof(inverse_label) = 'object'::text))),
+    CONSTRAINT relationship_types_inverse_matches_vocabulary_check CHECK (((inverse_name IS NULL) OR
+CASE
+    WHEN (vocabulary = ''::text) THEN (POSITION((':'::text) IN (inverse_name)) = 0)
+    ELSE (starts_with(inverse_name, (vocabulary || ':'::text)) AND (length(inverse_name) > (length(vocabulary) + 1)))
+END)),
+    CONSTRAINT relationship_types_inverse_not_self_check CHECK (((inverse_name IS NULL) OR (inverse_name <> slug))),
     CONSTRAINT relationship_types_label_object_check CHECK ((jsonb_typeof(label) = 'object'::text)),
+    CONSTRAINT relationship_types_parent_not_self_check CHECK (((parent_slug IS NULL) OR (parent_slug <> slug))),
+    CONSTRAINT relationship_types_range_infers_check CHECK (((NOT range_infers) OR (range_class_id IS NOT NULL))),
     CONSTRAINT relationship_types_slug_matches_vocabulary_check CHECK (
 CASE
     WHEN (vocabulary = ''::text) THEN (POSITION((':'::text) IN (slug)) = 0)
@@ -1076,6 +1096,14 @@ ALTER TABLE ONLY public.relationship_type_properties
 
 
 --
+-- Name: relationship_types relationship_types_inverse_name_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.relationship_types
+    ADD CONSTRAINT relationship_types_inverse_name_key UNIQUE (inverse_name);
+
+
+--
 -- Name: relationship_types relationship_types_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1486,10 +1514,24 @@ CREATE UNIQUE INDEX paragraph_styles_default_idx ON public.paragraph_styles USIN
 
 
 --
+-- Name: property_definitions_parent_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX property_definitions_parent_idx ON public.property_definitions USING btree (parent_name) WHERE (parent_name IS NOT NULL);
+
+
+--
 -- Name: relationship_type_properties_property_idx; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX relationship_type_properties_property_idx ON public.relationship_type_properties USING btree (property_name);
+
+
+--
+-- Name: relationship_types_parent_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX relationship_types_parent_idx ON public.relationship_types USING btree (parent_slug) WHERE (parent_slug IS NOT NULL);
 
 
 --
@@ -1915,6 +1957,22 @@ ALTER TABLE ONLY public.paragraph_styles
 
 
 --
+-- Name: property_definitions property_definitions_domain_class_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.property_definitions
+    ADD CONSTRAINT property_definitions_domain_class_fkey FOREIGN KEY (domain_class_id) REFERENCES public.node_classes(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: property_definitions property_definitions_parent_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.property_definitions
+    ADD CONSTRAINT property_definitions_parent_fkey FOREIGN KEY (parent_name) REFERENCES public.property_definitions(name) ON DELETE RESTRICT;
+
+
+--
 -- Name: property_definitions property_definitions_vocabulary_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1936,6 +1994,30 @@ ALTER TABLE ONLY public.relationship_type_properties
 
 ALTER TABLE ONLY public.relationship_type_properties
     ADD CONSTRAINT relationship_type_properties_relationship_type_slug_fkey FOREIGN KEY (relationship_type_slug) REFERENCES public.relationship_types(slug) ON DELETE CASCADE;
+
+
+--
+-- Name: relationship_types relationship_types_domain_class_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.relationship_types
+    ADD CONSTRAINT relationship_types_domain_class_fkey FOREIGN KEY (domain_class_id) REFERENCES public.node_classes(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: relationship_types relationship_types_parent_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.relationship_types
+    ADD CONSTRAINT relationship_types_parent_fkey FOREIGN KEY (parent_slug) REFERENCES public.relationship_types(slug) ON DELETE RESTRICT;
+
+
+--
+-- Name: relationship_types relationship_types_range_class_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.relationship_types
+    ADD CONSTRAINT relationship_types_range_class_fkey FOREIGN KEY (range_class_id) REFERENCES public.node_classes(id) ON DELETE RESTRICT;
 
 
 --

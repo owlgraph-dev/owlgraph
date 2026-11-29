@@ -3,6 +3,7 @@
 // This file is part of owlgraph. See LICENSE and PLUGIN-EXCEPTION.md.
 
 // Server-only: every module here is a *.server.ts file, so a client import fails the build.
+export * from './inference.server';
 export * from './nodeClasses.server';
 export * from './properties.server';
 export * from './relationships.server';

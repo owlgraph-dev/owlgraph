@@ -12,7 +12,7 @@ import { userOf, type Role } from '#tests/integration/users.ts';
 const seed = inject('seed');
 
 type ClassRow = { id: string; slug: string; label: string; parentId: string | null };
-type Hit = { title: string; classes: { id: string; name: string }[] };
+type Hit = { title: string; classes: { id: string; name: string; inferred: boolean }[] };
 
 let parentId = '';
 let childId = '';
@@ -34,7 +34,7 @@ beforeAll(async () => {
 async function nodesAs(role: Role, filter: unknown): Promise<Hit[]> {
   const res = await graphql({
     schema,
-    source: 'query($filter: NodeFilter!) { nodes(filter: $filter) { title classes { id name } } }',
+    source: 'query($filter: NodeFilter!) { nodes(filter: $filter) { title classes { id name inferred } } }',
     variableValues: { filter },
     contextValue: { user: await userOf(role) },
   });
@@ -82,12 +82,16 @@ describe('querying by class', () => {
     expect(plain).not.toContain(seed.restrictedTitle);
   });
 
-  it('each result carries every class it has, by id and name in the order of their names, a page with none an empty list', async () => {
+  it('each result carries every class it has, by id and name: those it states in the order of their names, then those it is of by subclass, marked inferred; a page with none an empty list', async () => {
     const byTitle = new Map((await nodesAs('viewer', { intrinsic: { field: 'BODY', operator: 'EQ', value: 'page' } })).map((n) => [n.title, n.classes]));
-    expect(byTitle.get(classed.title)).toEqual([{ id: childId, name: 'Q Child' }]);
+    expect(byTitle.get(classed.title)).toEqual([
+      { id: childId, name: 'Q Child', inferred: false },
+      { id: parentId, name: 'Q Parent', inferred: true },
+    ]);
     expect(byTitle.get(twice.title)).toEqual([
-      { id: childId, name: 'Q Child' },
-      { id: otherId, name: 'Q Other' },
+      { id: childId, name: 'Q Child', inferred: false },
+      { id: otherId, name: 'Q Other', inferred: false },
+      { id: parentId, name: 'Q Parent', inferred: true },
     ]);
     expect(byTitle.get(seed.publicTitle)).toEqual([]);
   });

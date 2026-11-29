@@ -89,6 +89,54 @@ template's parameters appear in no list of the schema.
 without a definition is text. A value that names a node is a relationship,
 never a property.
 
+## A term's relations
+
+A property and a relationship type relate to other terms as RDFS and OWL
+relate them
+([decision 0021](../adr/0021-the-semantic-layer-follows-rdfs-and-owl-and-a-class-has-a-shape.md)),
+each relation a column of the term
+(`src/lib/features/semantic/properties.server.ts`,
+`src/lib/features/semantic/relationships.server.ts`):
+
+- **A parent** of its own kind (`rdfs:subPropertyOf`): a property's
+  `parent_name`, a relationship type's `parent_slug`. A term is never its
+  own ancestor, and one that other terms sit below is not deleted. A
+  statement made with a term holds for each of its ancestors — a deadline is
+  a date ([Inference](#inference)).
+- **An inverse name** (`owl:inverseOf`), for a relationship type: its name
+  read from the node it ends at — `authored-by` for `authored`. It is a name
+  of the type's vocabulary that no other term has, and never the type's own.
+  The edge is still stored once, in the direction it was stated; the inverse
+  name is how a query or an agent asks for it from the other end. The
+  inverse **label** names it on the target's page with or without one.
+- **A domain**, for both, and **a range**, for a relationship type: the
+  class of the node that has the value or starts the relationship, and the
+  class of the node the relationship ends at. Each is declared as a
+  **suggestion**, the default, or as an **inference**. A suggestion decides
+  what a picker offers first and nothing else: no statement is refused for
+  it, and nothing follows from it. Declared as an inference, a domain or a
+  range is marked so in the schema and orders the pickers as a suggestion
+  does; no query infers a class from it. A class that a term names as its
+  domain or range is not deleted.
+
+**What a picker offers first.** The editor's property pickers — the
+properties dialog and the toolbar's — offer first the properties whose
+domain is a class the node has or one above it, reordering as its classes
+change (`src/lib/features/semantic/termSuggestions.ts`). A quick link's
+relationship picker offers first the types whose domain and range fit the
+classes of the page and of the node it points at, asked of
+`/api/relationship-types?node=&target=`, which marks them `suggested`; a
+node the asker may not read has no class for them, so the order tells
+nothing of it. Every term stays on offer.
+
+**Managing them.** The forms under Settings → Semantic schema → Properties
+and Relationship types set a term's parent — the picker offers every term
+of the kind but the term itself and those below it — its domain and, for a
+relationship type, its range, each from the class tree, with whether it
+infers, and a relationship type's inverse name, typed without the prefix.
+Both catalogues show each term's parent, the relationship types' its
+inverse name beside its inverse label.
+
 ## Where a statement comes from
 
 A **statement** is one fact the graph holds: a property value, a
@@ -144,7 +192,9 @@ document, a collection and a node without a body take the same classes.
 Giving a class and taking one away never deletes a property value or a
 relationship: a class only decides which fields are offered. Everything that
 reads a node's classes reads a set — the node header, a query's conditions
-and results, the API, the agents' tools — and copes with an empty one. Where
+and results, the API, the agents' tools — and copes with an empty one. The
+set is the classes it states and, after them, those it is of by subclass,
+marked inferred ([Inference](#inference)). Where
 a node with no class is named by what it is — its header, a search card, a
 document's page — its kind of body stands in ("Page"), and a node without a
 body is a "Node".
@@ -235,8 +285,10 @@ viewer by the read route:
 
 - where it sits — its space, then its title — and its title, in the
   node's language;
-- what it is, where its source is and who may read it: its classes (each a
-  link to the class's overview page when it has one), the integration that mirrors
+- what it is, where its source is and who may read it: its classes — those
+  it states, then those it is of by subclass, each in a neutral badge titled
+  with the stated classes it follows from — each a link to the class's
+  overview page when it has one, the integration that mirrors
   its source with how it can be read ("Nextcloud · Share") — the integration
   says so ([plugins.md](plugins.md#node-views)) — and its effective
   visibility;
@@ -247,7 +299,8 @@ viewer by the read route:
   other end readable, as everywhere — grouped by relationship type and
   direction and named from the node's side: a type's label going out, its
   inverse label coming in ("is in"), else the label marked incoming; untyped
-  links coming in are "Referenced by". A collection's own `contains` edges
+  links coming in are "Referenced by". An edge counts under each type above
+  its own too, marked "inferred" there ([Inference](#inference)). A collection's own `contains` edges
   are its members, the body below, not relationships; coming in, `contains`
   counts from a collection only. A group lists its first ten by title and
   says how many more there are;
@@ -370,11 +423,13 @@ tree, since classes are global vocabulary); the stored value is the class
 id, so a filter in a query block survives a class being renamed. The
 `nodeClasses` GraphQL query (and the MCP `schema` catalogue) resolve names
 to ids for API clients and expose each class's `parentId`. In the other
-direction, every query result carries its node's `classes` — each with its
-id, slug and name, in the order of their names — and a query template can
-bind them through the `class` mapping source, their names joined by a comma,
-empty for a node with none (see
+direction, every query result in the API and the agents' tools carries its
+node's `classes` — each with its id, slug and name, those it states in the
+order of their names, then those it is of by subclass, marked inferred — and
+a query template can bind the classes it states through the `class` mapping
+source, their names joined by a comma, empty for a node with none (see
 [dynamic-rendering.md](dynamic-rendering.md#authoring-the-query-builder)).
+A query block's rendered results name the stated classes alone.
 
 The class condition is **polymorphic by default** (RDFS subclass
 entailment): "is a X" matches X and every class below it. The opt-out is the
@@ -455,6 +510,59 @@ everything in a class is a page with a query block filtering by that class.
 A class may optionally point at such a page (`overview_node_id`,
 `on delete set null`) purely as a convenience link — sugar over the query
 mechanism, not a primitive of its own.
+
+## Inference
+
+What a node is and holds is more than what is stated of it: owlgraph infers
+by **subclass**, by a **term's parent** and by an **inverse name**
+([decision 0021](../adr/0021-the-semantic-layer-follows-rdfs-and-owl-and-a-class-has-a-shape.md)).
+Inference happens when a query runs
+(`src/lib/features/semantic/inference.server.ts`): each expansion is a
+recursive rewrite of the query over the schema's small tables, and nothing
+inferred is stored. A change to the schema — a class's or a term's parent,
+an inverse name — changes what follows at the next read, with no node
+touched, and removing a statement removes at once whatever followed from it
+alone.
+
+- **By subclass.** A node of a class is also of each of the class's
+  ancestors. A class condition finds the nodes of its subclasses
+  ([Querying by class](#querying-by-class)), and a node's classes are those
+  it states and, after them, those it is of by subclass, each marked
+  inferred with the stated classes it follows from.
+- **By a term's parent.** A value stated with a property counts as a value
+  of each of the property's ancestors, and a relationship stated with a type
+  as one of each of the type's ancestors: a condition on `date` finds a
+  `deadline`, a step along `related` walks a `cites` edge.
+- **By an inverse name.** A relationship asked for by its type's inverse
+  name is the type's edge read from its other end: from the book,
+  `authored-by` finds the writer from whom `authored` finds the book. The
+  types below that type read backwards under it too.
+
+Domains and ranges are no part of it: no query infers a class from one.
+
+**It counts wherever a statement does** — in a condition, a traversal step,
+a count, a node's classes and relationships, and a shape: a node is offered
+the fields of the classes it is of by subclass, and a value of a property
+below a field's property fills that field. Every answer says which is
+which: in the API and the agents' tools a node's classes carry `inferred`
+and `inferredFrom`, and its relationships `inferred`, with each statement
+saying the type it was made with (`statedAs`) and whether it is read
+backwards. On a node's page an inferred class is a neutral badge and an
+inferred relationship is marked "inferred".
+
+**Stated alone.** The GraphQL `nodes` and `traverse` queries and the MCP
+`traverse` and `get_relationships` tools take `inference: false` (default
+`true`): a condition or a step then finds what is stated with the very term
+it names, a class condition only the nodes that state the class, a node's
+classes are those it states, and an inverse name finds nothing — reading an
+edge backwards is itself an inference. A name is checked all the same: one
+that names no term is refused either way.
+
+**For the viewer.** Inference reads only what the viewer may read. A
+relationship inferred from a stated one rests on the nodes that statement
+rests on ([authorization.md](authorization.md#what-a-statement-rests-on)),
+and a class inferred by subclass on the node's own classes, which whoever
+may read the node may read.
 
 ## Labels
 

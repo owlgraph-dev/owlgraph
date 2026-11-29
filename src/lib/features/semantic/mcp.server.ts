@@ -37,7 +37,7 @@ export function registerSemanticTools({ user, tool, pageTool }: ToolRegistry): v
     {
       title: 'Get node fields',
       description:
-        "The fields a node's shapes offer it — its classes' (and their ancestors') and its kind of body's — in order, each once: `name`, `kind` ('property' or 'relationship'), `label`, `datatype`, `required`, `maxCount` (null: any number), `from` (the class or kind of body whose shape names it), and what it holds: a property's `values`, a relationship's `related` nodes (outgoing; id, title, url). When you may change the node, `report` lists what falls short — a required field with no value ('missing'), or more values than allowed ('too_many'); a node that falls short is saved all the same. Counted from what you may read. Works for any node: a page, a document, a collection or one without a body.",
+        "The node's `classes` — those it states, then those it is of by subclass (`inferred: true`, with `inferredFrom`, the ids of the stated classes they follow from) — and the fields its shapes offer it — its classes' (and their ancestors') and its kind of body's — in order, each once: `name`, `kind` ('property' or 'relationship'), `label`, `datatype`, `required`, `maxCount` (null: any number), `from` (the class or kind of body whose shape names it), and what it holds: a property's `values`, a relationship's `related` nodes (outgoing; id, title, url). When you may change the node, `report` lists what falls short — a required field with no value ('missing'), or more values than allowed ('too_many'); a node that falls short is saved all the same. Counted from what you may read. Works for any node: a page, a document, a collection or one without a body.",
       inputSchema: { nodeId: z.string() },
     },
     'page:read',
@@ -46,7 +46,10 @@ export function registerSemanticTools({ user, tool, pageTool }: ToolRegistry): v
       if (!node || !(await userCanReadNode(user, node))) return errText('Node not found');
       const [fields, values, report] = await Promise.all([getNodeFields(node.id, user), getNodeProperties(node.id, user), getNodeFieldReport(node.id, user)]);
       const out = {
-        classes: (fields?.classes ?? []).map((c) => ({ id: c.id, slug: c.slug, name: c.label })),
+        classes: [
+          ...(fields?.classes ?? []).map((c) => ({ id: c.id, slug: c.slug, name: c.label, inferred: false })),
+          ...(fields?.inferredClasses ?? []).map((c) => ({ id: c.id, slug: c.slug, name: c.label, inferred: true, inferredFrom: c.from.map((f) => f.id) })),
+        ],
         fields: (fields?.fields ?? []).map((f) => ({
           name: f.name,
           kind: f.kind,
@@ -122,7 +125,7 @@ export function registerSemanticTools({ user, tool, pageTool }: ToolRegistry): v
     {
       title: 'List property definitions',
       description:
-        "List the centrally-defined semantic properties (name, vocabulary, human label, datatype, description). A name is its vocabulary's prefix and its own (`core:deadline`), or bare in the instance's own vocabulary (`vocabulary` empty). Consult this to use consistent property names and the expected datatype when annotating pages. `label`/`description` are resolved for your request's interface language (your language preference, else Accept-Language among the enabled languages, else the site default language); `labels`/`descriptions` hold every translation. Annotate with the name, never a label.",
+        "List the centrally-defined semantic properties (name, vocabulary, human label, datatype, description, parent, domain). A name is its vocabulary's prefix and its own (`core:deadline`), or bare in the instance's own vocabulary (`vocabulary` empty). `parent` is the property above it: a value of this one counts as a value of the parent too, so a condition on the parent finds it (unless a query asks for what is stated alone, inference: false). `domainClassId` is the class of whatever has it — a suggestion of where it belongs, which refuses nothing, unless `domainInfers`. Consult this to use consistent property names and the expected datatype when annotating pages. `label`/`description` are resolved for your request's interface language (your language preference, else Accept-Language among the enabled languages, else the site default language); `labels`/`descriptions` hold every translation. Annotate with the name, never a label.",
       inputSchema: {},
     },
     'property:read',
@@ -137,6 +140,9 @@ export function registerSemanticTools({ user, tool, pageTool }: ToolRegistry): v
             datatype: d.datatype,
             description: localize(d.description, ''),
             descriptions: d.description,
+            parent: d.parent_name,
+            domainClassId: d.domain_class_id,
+            domainInfers: d.domain_infers,
           })),
           null,
           2

@@ -19,6 +19,8 @@ export interface RelatedNodeView {
   body: BodyKind | null;
   title: string;
   href: string;
+  /** Related only by inference: a relationship stated with a type below the group's. */
+  inferred?: boolean;
 }
 
 /** One group of a node's relationships: one type, one direction — or the untyped links to it. */
@@ -43,8 +45,8 @@ export interface NodeHeaderView {
   locale: string;
   /** Its kind of body by name, "Node" for none: what it is when it has no class. */
   kind: string;
-  /** Every class it has, each with its overview page when it has one. */
-  classes: { label: string; href: string | null }[];
+  /** Every class it has, each with its overview page when it has one: the stated ones, then those inferred, with what they follow from. */
+  classes: { label: string; href: string | null; inferredFrom?: string }[];
   /** The integration its source belongs to, and how the node can be read; null for a node of the core's own. */
   source: { label: string; readsVia: string | null } | null;
   /** Who may read it, as it holds now (an inherited visibility resolved). */

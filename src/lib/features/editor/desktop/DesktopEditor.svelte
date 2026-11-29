@@ -288,7 +288,7 @@
 {/if}
 </div>
 
-<BlockEditDialogs edit={blockEdit} {propSuggestions} {spaces} {users} {nodeClasses} {tagSuggestions} />
+<BlockEditDialogs edit={blockEdit} pageId={pageId ?? null} {propSuggestions} {spaces} {users} {nodeClasses} {tagSuggestions} />
 
 <PageDialogs
   {core}

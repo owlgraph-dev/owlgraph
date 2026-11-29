@@ -58,7 +58,7 @@ const EdgeDirectionType = builder.enumType('EdgeDirection', {
 const EdgeConditionInputType = builder.inputType('EdgeCondition', {
   description: 'A typed-edge condition: connected via a given relationship type, optionally narrowed by an edge property.',
   fields: (t) => ({
-    type: t.string({ required: true, description: 'A relationship_types slug.' }),
+    type: t.string({ required: true, description: "A relationship type's slug — matching the types below it too, unless the query sets inference: false — or its inverse name, which reads the type's edges from their other end." }),
     direction: t.field({ type: EdgeDirectionType, required: true }),
     property: t.field({ type: PropertyConditionInputType, required: false, description: "A condition on the edge's own property values (edge_properties)." })
   })
@@ -199,7 +199,9 @@ const NodeClassOfNode = builder.objectRef<NodeClassRef>('NodeClassOfNode').imple
     name: t.exposeString('name', {
       description: "The class's label, resolved for the request's interface language (the viewer's chosen language, else Accept-Language among the enabled languages, else the site default language), else its slug.",
     }),
-    origins: t.field({ type: [StatementOriginType], description: 'Where the node\'s statement of this class comes from.', resolve: (c) => c.origins }),
+    origins: t.field({ type: [StatementOriginType], description: 'Where the node\'s statement of this class comes from; empty for an inferred class.', resolve: (c) => c.origins }),
+    inferred: t.boolean({ description: 'True when the node does not state it but is of it by inference: a class above one it states.', resolve: (c) => !!c.inferredFrom }),
+    inferredFrom: t.idList({ description: 'For an inferred class, the ids of the stated classes it follows from; empty for a stated one.', resolve: (c) => c.inferredFrom ?? [] }),
   }),
 });
 
@@ -217,7 +219,7 @@ const ContentNode = builder.objectRef<ContentNodeHit>('ContentNode').implement({
     createdBy: t.exposeID('createdBy', { nullable: true }),
     classes: t.field({
       type: [NodeClassOfNode],
-      description: "Every class the node has, in the order of their names — a node has any number of them, or none. A condition on the intrinsic field classId matches a node when one of its classes does.",
+      description: "Every class the node has: those it states, in the order of their names, then — unless the query asked for what is stated alone (inference: false) — those it is of by inference, marked inferred. A node has any number of them, or none. A condition on the intrinsic field classId matches a node when one of its classes does.",
       resolve: (n) => n.classes,
     }),
     externalUrl: t.exposeString('externalUrl', {
@@ -252,14 +254,20 @@ builder.queryType({
           description: 'Maximum number of results (capped server-side).'
         }),
         offset: t.arg.int({ required: false, defaultValue: 0, description: 'Result offset for paging.' }),
-        orderBy: t.arg({ type: OrderByInputType, required: false })
+        orderBy: t.arg({ type: OrderByInputType, required: false }),
+        inference: t.arg.boolean({
+          required: false,
+          defaultValue: true,
+          description: 'True (the default): a condition or step on a term also finds what is stated with a term below it, a class condition the nodes of its subclasses, a relationship asked by an inverse name its edges read backwards, and the classes of each result include those it is of by subclass, marked inferred. False: what is stated alone.',
+        }),
       },
       resolve: (_root, args, ctx) =>
         getNodes(ctx.user, {
           filter: args.filter as NodeFilterInput,
           first: args.first,
           offset: args.offset,
-          orderBy: args.orderBy as OrderByInput | null
+          orderBy: args.orderBy as OrderByInput | null,
+          inference: args.inference,
         })
     }),
     traverse: t.field({
@@ -273,13 +281,19 @@ builder.queryType({
           defaultValue: 20,
           description: 'Maximum number of results (capped server-side).'
         }),
-        offset: t.arg.int({ required: false, defaultValue: 0, description: 'Result offset for paging.' })
+        offset: t.arg.int({ required: false, defaultValue: 0, description: 'Result offset for paging.' }),
+        inference: t.arg.boolean({
+          required: false,
+          defaultValue: true,
+          description: 'True (the default): a condition or step on a term also finds what is stated with a term below it, a class condition the nodes of its subclasses, a relationship asked by an inverse name its edges read backwards, and the classes of each result include those it is of by subclass, marked inferred. False: what is stated alone.',
+        }),
       },
       resolve: (_root, args, ctx) =>
         traverse(ctx.user, {
           query: args.query as TraversalQueryInput,
           first: args.first,
-          offset: args.offset
+          offset: args.offset,
+          inference: args.inference,
         })
     })
   })

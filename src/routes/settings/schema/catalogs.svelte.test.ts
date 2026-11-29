@@ -188,10 +188,10 @@ describe('the class catalog', () => {
 
 describe('the properties catalog', () => {
   type Row = PropertiesData['definitions'][number];
-  const STATUS: Row = { name: 'core:status', vocabulary: 'core', label: { en: 'Status', de: 'Status' }, datatype: 'text', description: {} };
+  const STATUS: Row = { name: 'core:status', vocabulary: 'core', label: { en: 'Status', de: 'Status' }, datatype: 'text', description: {}, parent_name: null, domain_class_id: null, domain_infers: false };
 
   it('keeps the modal open on a rejected save and shows the server’s error inside it', async () => {
-    const view = await render(PropertiesPage, { data: { definitions: [STATUS], vocabularies: [OWN, CORE, DOCUMENTS] } as unknown as PropertiesData, form: null });
+    const view = await render(PropertiesPage, { data: { definitions: [STATUS], vocabularies: [OWN, CORE, DOCUMENTS], classes: [] } as unknown as PropertiesData, form: null });
     const refusal = 'Invalid property name: not a valid name';
     forms.answer = () => ({ type: 'failure', status: 400, data: { error: { code: 'invalid_key', message: refusal } } });
     forms.applied = (result) => view.rerender({ form: result.type === 'failure' ? (result.data as { error: { code: string; message: string } }) : null });
@@ -210,6 +210,33 @@ describe('the properties catalog', () => {
     expect(lastPost().formData.get('label.en')).toBe('E2E label');
     await expect.element(dialog()).toBeVisible();
     await expect.element(dialog().getByRole('alert')).toMatchTextContent(refusal);
+  });
+
+  it('offers as a parent neither the property nor one below it, and posts its parent, its domain and whether the domain infers', async () => {
+    const PHASE: Row = { ...STATUS, name: 'core:phase', label: { en: 'Phase' }, parent_name: 'core:status' };
+    const OWNER: Row = { ...STATUS, name: 'core:owner', label: { en: 'Owner' } };
+    const REPORT = { id: 'c-report', slug: 'report', label: 'Report', description: '', parentId: null, depth: 0 };
+    await render(PropertiesPage, { data: { definitions: [STATUS, PHASE, OWNER], vocabularies: [OWN, CORE, DOCUMENTS], classes: [REPORT] } as unknown as PropertiesData, form: null });
+
+    // core:phase's row names core:status as its parent.
+    await rowOf('core:status').filter({ hasNotText: 'core:phase' }).getByRole('button', { name: 'Edit' }).click();
+    await expect.element(dialog().getByRole('heading', { name: 'Update property' })).toBeVisible();
+    const infers = dialog().getByRole('checkbox', { name: 'Infer: whatever has it is of this class' });
+    await expect.element(infers).toBeDisabled();
+
+    await dialog().getByRole('combobox', { name: 'Parent' }).click();
+    await expect.element(screen.getByRole('option', { name: /\(core:owner\)$/ })).toBeVisible();
+    await expect.element(screen.getByRole('option', { name: /\(core:status\)$/ })).not.toBeInTheDocument();
+    await expect.element(screen.getByRole('option', { name: /\(core:phase\)$/ })).not.toBeInTheDocument();
+    await screen.getByRole('option', { name: /\(core:owner\)$/ }).click();
+    await pick(dialog().getByRole('combobox', { name: 'Domain' }), /\(report\)$/);
+    await infers.click();
+    await dialog().getByRole('button', { name: 'Save' }).click();
+
+    await vi.waitFor(() => expect(forms.posts).toHaveLength(1));
+    expect(lastPost().formData.get('parent')).toBe('core:owner');
+    expect(lastPost().formData.get('domainClassId')).toBe(REPORT.id);
+    expect(lastPost().formData.get('domainInfers')).toBe('on');
   });
 });
 
@@ -344,8 +371,20 @@ describe('the relationship types catalog', () => {
   const AUTHOR = { name: 'documents:author', vocabulary: 'documents', label: { en: 'Author', de: 'Autor' }, datatype: 'text', description: {} };
   const STATUS = { name: 'core:status', vocabulary: 'core', label: { en: 'Status', de: 'Status' }, datatype: 'text', description: {} };
   const data = (relationshipTypes: Row[], typeProperties: Properties = {}) =>
-    ({ relationshipTypes, propertyDefinitions: [STATUS, AUTHOR], typeProperties, vocabularies: [OWN, CORE, DOCUMENTS] }) as unknown as RelationshipsData;
-  const type = (label: string): Row => ({ slug: 'e2e-rel-x', vocabulary: '', label: { en: label }, description: {}, inverse_label: null });
+    ({ relationshipTypes, propertyDefinitions: [STATUS, AUTHOR], typeProperties, vocabularies: [OWN, CORE, DOCUMENTS], classes: [] }) as unknown as RelationshipsData;
+  const type = (label: string): Row => ({
+    slug: 'e2e-rel-x',
+    vocabulary: '',
+    label: { en: label },
+    description: {},
+    inverse_label: null,
+    parent_slug: null,
+    inverse_name: null,
+    domain_class_id: null,
+    domain_infers: false,
+    range_class_id: null,
+    range_infers: false,
+  });
 
   it('posts its vocabulary, slug and label, locks both when editing, and its properties dialog commits a searched definition as a chip on Enter and posts it', async () => {
     let types: Row[] = [];

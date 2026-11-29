@@ -38,8 +38,10 @@ export class BlockEdit {
   // The named-style class picker (docs/architecture/custom-styles.md).
   classOpen = $state(false);
   classQuery = $state('');
-  // The card's stored edge, which its Edit dialog starts from.
+  // The card's stored edge, which its Edit dialog starts from, and the node it
+  // points at, if any.
   quickLink = $state<QuickLinkEdge | null>(null);
+  quickLinkTarget = $state<string | null>(null);
   queryDraft = $state<QueryDefinition | null>(null);
   queryParams = $state<TemplateParam[]>([]);
   /** Whether a dialog of this is open: the editor's Escape leaves it alone. */
@@ -77,6 +79,7 @@ export class BlockEdit {
     } else if (node.type.name === 'quickLink') {
       this.kind = 'quickLink';
       this.quickLink = { relationshipType: node.attrs.relationshipType ?? null, properties: node.attrs.properties ?? {} };
+      this.quickLinkTarget = node.attrs.targetPageId ?? node.attrs.targetDocId ?? null;
     } else {
       return;
     }
@@ -125,5 +128,6 @@ export class BlockEdit {
     this.classOpen = false;
     this.classQuery = '';
     this.quickLink = null;
+    this.quickLinkTarget = null;
   };
 }

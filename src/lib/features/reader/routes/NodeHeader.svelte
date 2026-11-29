@@ -40,13 +40,16 @@
   </div>
 
   <ul class="chips">
+    <!-- The classes it states, then those it is of by inference, marked with what they follow from. -->
     {#each view.classes as cls}
-      <li title={m.node_class()}>
+      {@const title = cls.inferredFrom ? m.node_class_inferred({ classes: cls.inferredFrom }) : m.node_class()}
+      <li {title} class:inferred={!!cls.inferredFrom}>
         {#if cls.href}
-          <a class="chip-link" href={cls.href}><Badge tone="accent">{cls.label}</Badge></a>
+          <a class="chip-link" href={cls.href}><Badge tone={cls.inferredFrom ? 'neutral' : 'accent'}>{cls.label}</Badge></a>
         {:else}
-          <Badge tone="accent">{cls.label}</Badge>
+          <Badge tone={cls.inferredFrom ? 'neutral' : 'accent'}>{cls.label}</Badge>
         {/if}
+        {#if cls.inferredFrom}<span class="sr-only">{m.node_class_inferred({ classes: cls.inferredFrom })}</span>{/if}
       </li>
     {/each}
     <!-- What it is, when no class says: its kind of body. -->
@@ -98,7 +101,7 @@
               <dd>
                 <ul class="related">
                   {#each group.nodes as node (node.id)}
-                    <li><a href={node.href}>{node.title}</a></li>
+                    <li><a href={node.href}>{node.title}</a>{#if node.inferred} <span class="inferred-mark">{m.node_relationship_inferred()}</span>{/if}</li>
                   {/each}
                   {#if group.total > group.nodes.length}
                     <li class="more">{m.node_relationships_more({ count: group.total - group.nodes.length })}</li>
@@ -132,4 +135,7 @@
   .related { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0 var(--ds-space-md); }
   .related a { display: inline-flex; align-items: center; min-height: var(--ds-target-min); overflow-wrap: anywhere; }
   .related .more { color: var(--ds-color-muted); }
+  .inferred-mark { color: var(--ds-color-muted); font-size: var(--ds-text-xs); }
+  /* Read out, not shown: the badge's title says it to a pointer. */
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 </style>

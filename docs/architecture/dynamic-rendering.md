@@ -249,7 +249,14 @@ polymorphically by default — a class and its subclasses — with
 `classMatch: EXACT` as the opt-out; a node's classes are a set, so no list is
 sorted by `classId`. The
 operators are described in
-[semantic-layer.md](semantic-layer.md#querying-by-class). The tag condition
+[semantic-layer.md](semantic-layer.md#querying-by-class). A property
+condition finds the values of the properties below the one it names, and an
+edge condition the relationships of the types below its type; an edge
+condition may name a type's inverse name instead, which reads the type's
+edges from their other end. The `nodes` and `traverse` queries take
+`inference: false` for what is stated alone: then each condition finds the
+very term it names, a class condition is exact, and an inverse name matches
+nothing ([semantic-layer.md](semantic-layer.md#inference)). The tag condition
 is a set predicate over a node's tags (many per node, uncontrolled
 vocabulary): `HAS` one tag (`value`), or `HAS_ANY` / `HAS_ALL` / `HAS_NONE`
 of a list (`values`); tags are matched case-insensitively, the same way the
@@ -336,7 +343,11 @@ A `TraversalQuery` is a **start** (explicit node ids, or a `NodeFilter`
 producing the start set) plus an ordered list of **steps**. Each step is an
 edge condition (relationship type + direction + optional edge-property
 condition — the same `EdgeCondition` a single-hop filter uses) with an
-optional target-node filter and a `repeat` count (default 1).
+optional target-node filter and a `repeat` count (default 1). A step walks
+the edges of the type it names and of every type below it, and a step by an
+inverse name walks the type's edges backwards — unless the query asks for
+what is stated alone, as a filter does
+([semantic-layer.md](semantic-layer.md#inference)).
 
 **`repeat` is a cumulative reachable set, not "exactly N hops away."** A
 step with `repeat: N` authz-checks and edge-matches candidates at every hop

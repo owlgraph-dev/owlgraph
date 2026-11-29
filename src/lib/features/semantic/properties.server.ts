@@ -21,6 +21,7 @@ import { isPropertyDatatype } from './propertyDatatypes';
 import { localizeSuggestion, type PropertySuggestion } from './localizeSchema';
 import { lockVocabulary } from './vocabularies.server';
 import { isUnknownType, type JsonNode } from '#lib/features/content/index.ts';
+import { isUuid } from '#lib/features/nodes/index.ts';
 import { CodedError } from '#lib/platform/codedError.ts';
 
 // A queryBlock's marks are template parameters, not facts about this page:
@@ -169,23 +170,35 @@ export interface PropertyDefinitionRow {
   label: LocalizedText;
   datatype: string;
   description: LocalizedText;
+  /** The property it sits below; a statement made with it holds for the parent too. */
+  parent_name: string | null;
+  /** The class it suggests, or with domain_infers infers, for whatever has it. */
+  domain_class_id: string | null;
+  domain_infers: boolean;
 }
 
+const DEFINITION_COLUMNS = 'name, vocabulary, label, datatype, description, parent_name, domain_class_id, domain_infers';
+
 export async function listPropertyDefinitions(): Promise<PropertyDefinitionRow[]> {
-  return db<PropertyDefinitionRow[]>`
-    select name, vocabulary, label, datatype, description from property_definitions order by name`;
+  return db<PropertyDefinitionRow[]>`select ${db.unsafe(DEFINITION_COLUMNS)} from property_definitions order by name`;
 }
 
 // The name is composed here, never taken from the caller: a mismatch would
 // meet the name-matches-vocabulary check as a raw SQL error. Within a
-// vocabulary a property and a relationship type never share a name: the
-// vocabulary's row is locked while one is made (vocabularies.server.ts).
+// vocabulary a property, a relationship type and an inverse never share a
+// name: the vocabulary's row is locked while one is made
+// (vocabularies.server.ts). A parent is another property, never one below
+// it; a domain is a class, declared as a suggestion or an inference. Left
+// out on a change, the parent and the domain stay as they are.
 export async function upsertPropertyDefinition(def: {
   localName: string;
   vocabulary: string;
   label?: LocalizedText;
   datatype?: string;
   description?: LocalizedText;
+  parent?: string | null;
+  domainClassId?: string | null;
+  domainInfers?: boolean;
 }): Promise<PropertyDefinitionRow> {
   const localName = String(def.localName ?? '').trim();
   const vocabulary = String(def.vocabulary ?? '').trim();
@@ -213,38 +226,70 @@ export async function upsertPropertyDefinition(def: {
     } else if (!isPropertyDatatype(datatype)) {
       throw new CodedError('invalid_datatype', `Unknown datatype "${datatype}".`);
     }
-    const [relationship] = await sql`select 1 from relationship_types where slug = ${name}`;
+    const [relationship] = await sql`select 1 from relationship_types where slug = ${name} or inverse_name = ${name}`;
     if (relationship) throw new CodedError('term_name_taken', 'A relationship type of that vocabulary has that name.');
+    const [existing] = await sql<PropertyDefinitionRow[]>`select ${sql.unsafe(DEFINITION_COLUMNS)} from property_definitions where name = ${name}`;
+    const parent = def.parent === undefined ? (existing?.parent_name ?? null) : String(def.parent ?? '').trim() || null;
+    const domain = def.domainClassId === undefined ? (existing?.domain_class_id ?? null) : String(def.domainClassId ?? '').trim() || null;
+    const domainInfers = domain !== null && (def.domainInfers === undefined ? (existing?.domain_infers ?? false) : def.domainInfers === true);
+    if (parent !== null) {
+      const [ok] = await sql`select 1 from property_definitions where name = ${parent}`;
+      const [cycle] = await sql`
+        with recursive down(name) as (
+          select ${name}::text
+          union
+          select d.name from property_definitions d join down on d.parent_name = down.name
+        )
+        select 1 from down where name = ${parent}`;
+      if (!ok || cycle) throw new CodedError('term_parent_invalid', 'A parent is another property, never itself or one below it.');
+    }
+    if (domain !== null) await assertClass(sql, domain);
     const [row] = await sql<PropertyDefinitionRow[]>`
-      insert into property_definitions (name, vocabulary, label, datatype, description)
-      values (${name}, ${vocabulary}, ${localizedJson(sql, label)}, ${datatype}, ${localizedJson(sql, description)})
+      insert into property_definitions (name, vocabulary, label, datatype, description, parent_name, domain_class_id, domain_infers)
+      values (${name}, ${vocabulary}, ${localizedJson(sql, label)}, ${datatype}, ${localizedJson(sql, description)}, ${parent}, ${domain}, ${domainInfers})
       on conflict (name) do update
-        set label = excluded.label, datatype = excluded.datatype, description = excluded.description
-      returning name, vocabulary, label, datatype, description`;
+        set label = excluded.label, datatype = excluded.datatype, description = excluded.description,
+            parent_name = excluded.parent_name, domain_class_id = excluded.domain_class_id, domain_infers = excluded.domain_infers
+      returning ${sql.unsafe(DEFINITION_COLUMNS)}`;
     return row;
   });
 }
 
-export async function deletePropertyDefinition(name: string) {
-  await db`delete from property_definitions where name = ${name}`;
+/** Refuses an id that names no class: a domain or a range is a class there is. */
+export async function assertClass(sql: TxSql, id: string): Promise<void> {
+  const [cls] = await sql`select 1 from node_classes where id = ${isUuid(id) ? id : null}`;
+  if (!cls) throw new CodedError('class_not_found', 'Unknown class');
 }
 
-// Every definition, plus names in use without one (no label, no datatype). A
-// name in use comes only from nodes the user may read.
+// A property another sits below is kept while it does.
+export async function deletePropertyDefinition(name: string) {
+  try {
+    await db`delete from property_definitions where name = ${name}`;
+  } catch (e) {
+    if ((e as { code?: string }).code === '23503') throw new CodedError('term_has_children', 'Cannot delete a term other terms sit below.');
+    throw e;
+  }
+}
+
+// Every definition, plus names in use without one (no label, no datatype, no
+// parent or domain). A name in use comes only from nodes the user may read.
 export interface PropertySuggestionRow {
   name: string;
   label: LocalizedText;
   datatype: string;
+  parent_name: string | null;
+  domain_class_id: string | null;
+  domain_infers: boolean;
 }
 
 export async function getPropertySuggestions(user: { id: string; role: string } | null): Promise<PropertySuggestionRow[]> {
-  const defs = await db<PropertySuggestionRow[]>`select name, label, datatype from property_definitions`;
+  const defs = await db<PropertySuggestionRow[]>`select name, label, datatype, parent_name, domain_class_id, domain_infers from property_definitions`;
   const used = await db<{ name: string }[]>`
     select distinct p.name from node_properties p join nodes n on n.id = p.node_id
     where ${readableNodes(user, 'n')} and ${readableOrigin(user, 'p')}`;
   const map = new Map<string, PropertySuggestionRow>();
-  for (const d of defs) map.set(d.name, { name: d.name, label: d.label, datatype: d.datatype });
-  for (const u of used) if (!map.has(u.name)) map.set(u.name, { name: u.name, label: {}, datatype: '' });
+  for (const d of defs) map.set(d.name, d);
+  for (const u of used) if (!map.has(u.name)) map.set(u.name, { name: u.name, label: {}, datatype: '', parent_name: null, domain_class_id: null, domain_infers: false });
   return [...map.values()].sort((a, b) => a.name.localeCompare(b.name));
 }
 

@@ -41,6 +41,8 @@ export interface NodeField {
   maxCount: number | null;
   /** The nearest shape that names it. */
   from: NodeFieldSource;
+  /** The names it counts: itself, and the terms below it (inference by a term's parent). */
+  names?: string[];
   /** A relationship field's nodes the reader may read, from the node; empty for a property. */
   related: { id: string; title: string; url: string }[];
   /** A property field's values the reader may read that another node's body states. */
@@ -50,6 +52,8 @@ export interface NodeField {
 /** A node's classes, in the order of their names, and the fields its shapes offer, in order. */
 export interface NodeFields {
   classes: (NodeClassOption & { overviewPath: string | null })[];
+  /** The classes it is of by inference: ancestors of those it states, each with the stated classes it follows from, by name. */
+  inferredClasses: (NodeClassOption & { overviewPath: string | null; from: { id: string; label: string }[] })[];
   fields: NodeField[];
 }
 
@@ -81,10 +85,11 @@ export function fieldSources(fields: readonly NodeField[]): NodeFieldSource[] {
 export function fieldShortfalls(fields: readonly NodeField[], values: readonly { name: string; value: string }[]): FieldShortfall[] {
   const out: FieldShortfall[] = [];
   for (const f of fields) {
+    const names = f.names ?? [f.name];
     const count =
       f.kind === 'relationship'
         ? f.related.length
-        : new Set([...values.filter((v) => v.name === f.name).map((v) => v.value), ...f.elsewhere].map((v) => v.trim()).filter(Boolean)).size;
+        : new Set([...values.filter((v) => names.includes(v.name)).map((v) => v.value), ...f.elsewhere].map((v) => v.trim()).filter(Boolean)).size;
     if (f.required && count === 0) out.push({ name: f.name, label: f.label, problem: 'missing', count, max: f.maxCount });
     else if (f.maxCount !== null && count > f.maxCount) out.push({ name: f.name, label: f.label, problem: 'too_many', count, max: f.maxCount });
   }

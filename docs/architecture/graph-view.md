@@ -137,7 +137,9 @@ semantic feature), and admits a node when any one of its classes passes; a
 kind filter admits no node without a body. An edge stays visible only when
 both endpoints do (the
 same rule the server applies to viewer access); a relationship-type filter
-never matches an untyped link. *Hide unconnected* then drops every
+never matches an untyped link, and admits the edges of every type below the
+one picked, as a query does — its picker offers the types on the loaded
+edges and every type above them (`withTermsBelow` in the semantic feature). *Hide unconnected* then drops every
 node without a visible edge — the one switch that clears orphan clutter
 without special-casing orphans anywhere in the layout.
 

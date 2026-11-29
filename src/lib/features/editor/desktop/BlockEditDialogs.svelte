@@ -17,6 +17,7 @@
 
   let {
     edit,
+    pageId = null,
     propSuggestions = [],
     spaces = [],
     users = [],
@@ -24,6 +25,8 @@
     tagSuggestions = [],
   }: {
     edit: BlockEdit;
+    /** The page being edited: where a quick link's edge starts. */
+    pageId?: string | null;
   } & Pick<PageEditorProps, 'propSuggestions' | 'spaces' | 'users' | 'nodeClasses' | 'tagSuggestions'> = $props();
 
   let htmlTextareaHost = $state<HTMLDivElement>();
@@ -104,7 +107,7 @@
 {/if}
 
 {#if edit.kind === 'quickLink' && edit.id && edit.quickLink}
-  <RelationshipDialog relationshipType={edit.quickLink.relationshipType} properties={edit.quickLink.properties} onSave={edit.saveQuickLink} onCancel={edit.cancel} />
+  <RelationshipDialog relationshipType={edit.quickLink.relationshipType} properties={edit.quickLink.properties} source={pageId} target={edit.quickLinkTarget} onSave={edit.saveQuickLink} onCancel={edit.cancel} />
 {/if}
 
 <QueryBuilderModal

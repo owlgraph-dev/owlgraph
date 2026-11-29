@@ -6,7 +6,7 @@ import { GraphQLError } from 'graphql';
 import type { SessionUser } from '#lib/features/auth/server.ts';
 import { getPropertyDatatypes } from '#lib/features/semantic/server.ts';
 import { findPagesByFilter, findNodesByFilter, countNodesByFilter, type NodeFilterRow } from '../filterSql.server';
-import { getExistingRelationshipTypeSlugs } from '#lib/features/semantic/server.ts';
+import { getExistingRelationshipNames, withInferredClasses } from '#lib/features/semantic/server.ts';
 import {
   validateFilterShape,
   validateFilterOperators,
@@ -47,6 +47,8 @@ export interface NodesArgs {
   first?: number | null;
   offset?: number | null;
   orderBy?: OrderByInput | null;
+  /** False: what is stated alone; each result's classes too. Default true. */
+  inference?: boolean | null;
 }
 
 /**
@@ -64,7 +66,7 @@ async function prepareFilter(filter: NodeFilterInput | null, orderBy: OrderByInp
 
   const edgeTypes = [...collectEdgeTypes(filter)];
   if (edgeTypes.length) {
-    const valid = await getExistingRelationshipTypeSlugs(edgeTypes);
+    const valid = await getExistingRelationshipNames(edgeTypes);
     const unknown = edgeTypes.find((t) => !valid.has(t));
     if (unknown) throw new GraphQLError(`unknown relationship type "${unknown}"`, { extensions: { code: 'BAD_USER_INPUT' } });
   }
@@ -93,11 +95,13 @@ function toContentNodeHit(n: NodeFilterRow): ContentNodeHit {
  * findPagesByFilter's SQL, outside the filter tree, so no filter shape bypasses it.
  */
 export async function getNodes(user: SessionUser | null, args: NodesArgs): Promise<ContentNodeHit[]> {
+  const inference = args.inference !== false;
   const datatypes = await prepareFilter(args.filter, args.orderBy);
   const first = clampFirst(args.first);
   const offset = clampOffset(args.offset);
-  const rows = await findPagesByFilter(user, args.filter, datatypes, { first, offset, orderBy: args.orderBy });
-  return rows.map(toContentNodeHit);
+  const rows = await findPagesByFilter(user, args.filter, datatypes, { first, offset, orderBy: args.orderBy, inference });
+  const hits = rows.map(toContentNodeHit);
+  return inference ? withInferredClasses(hits) : hits;
 }
 
 export interface ListNodesArgs {

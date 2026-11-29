@@ -5,7 +5,8 @@
 -->
 <script lang="ts">
   // A quick-link card's typed edge. Mounted fresh for each edit, so the draft
-  // starts from the card's stored values.
+  // starts from the card's stored values. The page it is on and the node it
+  // points at decide which types the picker offers first.
   import { untrack } from 'svelte';
   import { Button, Dialog } from '#lib/design-system/index.ts';
   import * as m from '#lib/paraglide/messages.js';
@@ -14,11 +15,15 @@
   let {
     relationshipType,
     properties,
+    source = null,
+    target = null,
     onSave,
     onCancel,
   }: {
     relationshipType: string | null;
     properties: Record<string, string>;
+    source?: string | null;
+    target?: string | null;
     onSave: (next: { relationshipType: string | null; properties: Record<string, string> }) => void;
     onCancel: () => void;
   } = $props();
@@ -31,6 +36,8 @@
   <RelationshipPicker
     relationshipType={draftType}
     properties={draftProperties}
+    {source}
+    {target}
     onUpdateAttr={(attr, value) => {
       if (attr === 'relationshipType') draftType = value as string | null;
       else if (attr === 'properties') draftProperties = value as Record<string, string>;

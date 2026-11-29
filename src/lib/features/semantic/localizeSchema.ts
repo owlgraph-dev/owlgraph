@@ -16,15 +16,17 @@ export function localizeVocabulary(v: { prefix: string; label: LocalizedText; de
   return { prefix: v.prefix, label: localize(v.label, v.prefix), description: localize(v.description, '') };
 }
 
-/** A property name the editor and the query builder offer, with its label. */
+/** A property name the editor and the query builder offer, with its label and
+ * the class it declares as its domain, which decides what a picker offers first. */
 export interface PropertySuggestion {
   name: string;
   label: string;
   datatype: string;
+  domainClassId?: string | null;
 }
 
-export function localizeSuggestion(s: { name: string; label: LocalizedText; datatype: string }): PropertySuggestion {
-  return { name: s.name, label: localize(s.label, s.name), datatype: s.datatype };
+export function localizeSuggestion(s: { name: string; label: LocalizedText; datatype: string; domain_class_id?: string | null }): PropertySuggestion {
+  return { name: s.name, label: localize(s.label, s.name), datatype: s.datatype, domainClassId: s.domain_class_id ?? null };
 }
 
 /** Any row keyed by a property name; every other field passes through. */

@@ -213,6 +213,9 @@ export async function deleteNodeClass(id: string): Promise<void> {
     if (isFkViolationOn(err, 'node_classes_parent_id_fkey')) {
       throw new CodedError('class_has_children', 'Cannot delete a class that still has subclasses.');
     }
+    if (isFkViolationOn(err, 'property_definitions_domain_class_fkey', 'relationship_types_domain_class_fkey', 'relationship_types_range_class_fkey')) {
+      throw new CodedError('class_named_by_term', 'Cannot delete a class a property or relationship type names as its domain or range.');
+    }
     throw e;
   }
 }
@@ -272,9 +275,65 @@ export function toClassRefs(stored: readonly StoredClassRef[], label = labelCach
     .sort((a, b) => compareLabels(a.name, b.name) || a.slug.localeCompare(b.slug));
 }
 
-/** Every class a node has, named in the request's language. */
-export async function getNodeClassRefs(nodeId: string): Promise<NodeClassRef[]> {
+/** Every class a node states, named in the request's language. */
+/** The classes a node states; with `inferred`, then those it is of by subclass. */
+export async function getNodeClassRefs(nodeId: string, opts: { inferred?: boolean } = {}): Promise<NodeClassRef[]> {
   const [row] = await db<{ classes: StoredClassRef[] }[]>`select ${db.unsafe(nodeClassesColumn())} from nodes n where n.id = ${nodeId}`;
-  return toClassRefs(row?.classes ?? []);
+  const classes = toClassRefs(row?.classes ?? []);
+  if (!opts.inferred) return classes;
+  const [withInferred] = await withInferredClasses([{ classes }]);
+  return withInferred.classes;
+}
+
+/**
+ * The classes of each of `ids` the viewer may read, each with every class above
+ * it (docs/features/006-semantic-layer.md, criterion 18). A node they may not
+ * read, or none at all, has no class for them.
+ */
+export async function classesOfReadableNodes(user: { id: string; role: string } | null, ids: readonly string[]): Promise<Map<string, Set<string>>> {
+  const out = new Map<string, Set<string>>(ids.map((id) => [id, new Set<string>()]));
+  const wanted = ids.filter((id) => isUuid(id));
+  if (wanted.length === 0) return out;
+  const rows = await db<{ node_id: string; id: string }[]>`
+    with recursive up(node_id, id) as (
+      select s.node_id, s.class_id from node_class_statements s join nodes n on n.id = s.node_id
+      where s.node_id = any(${wanted}::uuid[]) and ${readableNodes(user, 'n')}
+      union
+      select up.node_id, c.parent_id from up join node_classes c on c.id = up.id where c.parent_id is not null
+    )
+    select node_id, id from up`;
+  for (const r of rows) out.get(r.node_id)?.add(r.id);
+  return out;
+}
+
+/**
+ * Inference by subclass (docs/features/006-semantic-layer.md, criterion 18):
+ * each of `items`' stated classes, then every ancestor of them it does not
+ * state, marked inferred with the stated classes it follows from, in the order
+ * of their names. One walk of the class tree for all of them; nothing stored.
+ */
+export async function withInferredClasses<T extends { classes: NodeClassRef[] }>(items: T[]): Promise<T[]> {
+  const stated = [...new Set(items.flatMap((i) => i.classes.map((c) => c.id)))];
+  if (stated.length === 0) return items;
+  const rows = await db<{ start_id: string; id: string; slug: string; label: LocalizedText }[]>`
+    with recursive up(start_id, id) as (
+      select c.id, c.parent_id from node_classes c where c.id = any(${stated}::uuid[]) and c.parent_id is not null
+      union
+      select up.start_id, c.parent_id from up join node_classes c on c.id = up.id where c.parent_id is not null
+    )
+    select up.start_id, c.id, c.slug, c.label from up join node_classes c on c.id = up.id`;
+  const label = labelCache();
+  return items.map((item) => {
+    const own = new Set(item.classes.map((c) => c.id));
+    const inferred = new Map<string, NodeClassRef>();
+    for (const r of rows) {
+      if (!own.has(r.start_id) || own.has(r.id)) continue;
+      const ref = inferred.get(r.id) ?? { id: r.id, slug: r.slug, name: label(r.slug, r.label), origins: [], inferredFrom: [] };
+      if (!ref.inferredFrom!.includes(r.start_id)) ref.inferredFrom!.push(r.start_id);
+      inferred.set(r.id, ref);
+    }
+    const extra = [...inferred.values()].sort((a, b) => compareLabels(a.name, b.name) || a.slug.localeCompare(b.slug));
+    return extra.length ? { ...item, classes: [...item.classes, ...extra] } : item;
+  });
 }
 

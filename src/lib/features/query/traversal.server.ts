@@ -4,7 +4,9 @@
 
 // One hop at a time in TS, not one recursive query: per-step edge types,
 // directions and repeats would need SQL assembled at runtime. Every hop runs
-// through runOneHop(), so readableNodes applies at every step and repeat.
+// through runOneHop(), so readableNodes applies at every step and repeat. With
+// inference, a step by a type walks its subtypes' edges too, and a step by an
+// inverse name walks its type's edges backwards (semantic/inference.server.ts).
 import type postgres from 'postgres';
 import { logEvent, logger, timed } from '#lib/platform/logger.server.ts';
 import { db } from '#lib/platform/db.server.ts';
@@ -12,11 +14,11 @@ import { labelCache } from '#lib/platform/i18n/localizedText.ts';
 import type { SessionUser } from '#lib/features/auth/server.ts';
 import { readableNodes, readableOrigin, spaceJoin, spaceSlugColumn } from '#lib/features/nodes/server.ts';
 import { filterFragment, edgePropertyPredicate } from './filterSql.server';
-import type { EdgeConditionInput, EdgeDirection, NodeFilterInput } from './nodeFilter';
+import type { EdgeConditionInput, NodeFilterInput } from './nodeFilter';
 import type { TraversalStartInput, TraversalStepInput, TraversalQueryInput } from './traversal';
 import { MAX_HOP_CANDIDATES, MAX_STEP_ACCUMULATED, MAX_START_NODE_IDS } from './traversal';
 import { nodePath, type BodyKind } from '#lib/features/nodes/index.ts';
-import { nodeClassesColumn, toClassRefs, type StoredClassRef } from '#lib/features/semantic/server.ts';
+import { nodeClassesColumn, relationshipNameMatches, toClassRefs, type StoredClassRef } from '#lib/features/semantic/server.ts';
 import type { NodeClassRef } from '#lib/features/semantic/index.ts';
 
 // No result returns these yet; runOneHop keeps them for a path result.
@@ -24,12 +26,6 @@ export interface WalkedEdge {
   edgeId: string;
   sourceId: string; // the frontier-side endpoint this hop walked from
   targetId: string; // the candidate discovered
-}
-
-function hopDirectionPredicate(direction: EdgeDirection, frontierIds: string[]): postgres.Fragment {
-  if (direction === 'outgoing') return db`l.source_id = any(${frontierIds}::uuid[])`;
-  if (direction === 'incoming') return db`l.target_id = any(${frontierIds}::uuid[])`;
-  return db`(l.source_id = any(${frontierIds}::uuid[]) or l.target_id = any(${frontierIds}::uuid[]))`;
 }
 
 // No target filter here: a repeated step walks on through non-matching nodes.
@@ -40,12 +36,19 @@ async function runOneHop(
   frontierIds: string[],
   edge: EdgeConditionInput,
   datatypes: Map<string, string>,
-  visited: Set<string>
+  visited: Set<string>,
+  inference: boolean
 ): Promise<{ candidateIds: string[]; walkedEdges: WalkedEdge[] }> {
   if (frontierIds.length === 0) return { candidateIds: [], walkedEdges: [] };
-  const dirPred = hopDirectionPredicate(edge.direction, frontierIds);
+  const matches = relationshipNameMatches(
+    edge.type,
+    edge.direction,
+    inference,
+    db`l.source_id = any(${frontierIds}::uuid[])`,
+    db`l.target_id = any(${frontierIds}::uuid[])`
+  );
   const propPred = edge.property
-    ? db`and (${edgePropertyPredicate(edge.property, datatypes.get(edge.property.name) ?? 'text')})`
+    ? db`and (${edgePropertyPredicate(edge.property, datatypes.get(edge.property.name) ?? 'text', inference)})`
     : db``;
   const visitedArr = [...visited];
 
@@ -56,7 +59,7 @@ async function runOneHop(
         case when l.source_id = any(${frontierIds}::uuid[]) then l.source_id else l.target_id end as via_id,
         case when l.source_id = any(${frontierIds}::uuid[]) then l.target_id else l.source_id end as candidate_id
       from edges l
-      where l.relationship_type = ${edge.type} and (${dirPred}) ${propPred} and ${readableOrigin(user, 'l')}
+      where ${matches} ${propPred} and ${readableOrigin(user, 'l')}
     ) hop
     join nodes c on c.id = hop.candidate_id
     where not (hop.candidate_id = any(${visitedArr}::uuid[]))
@@ -85,12 +88,13 @@ async function applyTargetFilter(
   user: SessionUser | null,
   candidateIds: string[],
   targetFilter: NodeFilterInput,
-  datatypes: Map<string, string>
+  datatypes: Map<string, string>,
+  inference: boolean
 ): Promise<Set<string>> {
   if (candidateIds.length === 0) return new Set();
   const rows = await db<{ id: string }[]>`
     select n.id from nodes n
-    where n.id = any(${candidateIds}::uuid[]) and (${filterFragment(targetFilter, datatypes, 'n', user)})`;
+    where n.id = any(${candidateIds}::uuid[]) and (${filterFragment(targetFilter, datatypes, 'n', user, inference)})`;
   return new Set(rows.map((r) => r.id));
 }
 
@@ -101,7 +105,8 @@ async function runStep(
   walkFrontierIds: string[],
   step: TraversalStepInput,
   datatypes: Map<string, string>,
-  visited: Set<string>
+  visited: Set<string>,
+  inference: boolean
 ): Promise<string[]> {
   let currentWalk = walkFrontierIds;
   const stepOutput = new Set<string>();
@@ -109,12 +114,12 @@ async function runStep(
   for (let hop = 1; hop <= step.repeat; hop++) {
     if (currentWalk.length === 0 || stepOutput.size >= MAX_STEP_ACCUMULATED) break;
 
-    const { candidateIds } = await runOneHop(user, currentWalk, step.edge, datatypes, visited);
+    const { candidateIds } = await runOneHop(user, currentWalk, step.edge, datatypes, visited, inference);
     if (candidateIds.length === 0) break;
     for (const id of candidateIds) visited.add(id);
     currentWalk = candidateIds;
 
-    const passing = step.targetFilter ? await applyTargetFilter(user, candidateIds, step.targetFilter, datatypes) : new Set(candidateIds);
+    const passing = step.targetFilter ? await applyTargetFilter(user, candidateIds, step.targetFilter, datatypes, inference) : new Set(candidateIds);
     for (const id of passing) {
       if (stepOutput.size >= MAX_STEP_ACCUMULATED) {
         logEvent(logger, 'query.limit_hit', {
@@ -136,7 +141,8 @@ async function runStep(
 async function resolveStartIds(
   user: SessionUser | null,
   start: TraversalStartInput,
-  datatypes: Map<string, string>
+  datatypes: Map<string, string>,
+  inference: boolean
 ): Promise<string[]> {
   if (start.nodeIds) {
     if (start.nodeIds.length === 0) return [];
@@ -147,7 +153,7 @@ async function resolveStartIds(
   }
   const rows = await db<{ id: string }[]>`
     select n.id from nodes n
-    where (${filterFragment(start.filter!, datatypes, 'n', user)}) and ${readableNodes(user, 'n')}
+    where (${filterFragment(start.filter!, datatypes, 'n', user, inference)}) and ${readableNodes(user, 'n')}
     limit ${MAX_START_NODE_IDS}`;
   if (rows.length >= MAX_START_NODE_IDS) {
     logEvent(logger, 'query.limit_hit', {
@@ -170,13 +176,14 @@ export function traverseNodes(...args: Parameters<typeof traverseNodesImpl>): Re
 async function traverseNodesImpl(
   user: SessionUser | null,
   query: TraversalQueryInput,
-  datatypes: Map<string, string>
+  datatypes: Map<string, string>,
+  inference = true
 ): Promise<string[]> {
-  let frontier = await resolveStartIds(user, query.start, datatypes);
+  let frontier = await resolveStartIds(user, query.start, datatypes, inference);
   const visited = new Set(frontier);
   for (const step of query.steps) {
     if (frontier.length === 0) break;
-    frontier = await runStep(user, frontier, step, datatypes, visited);
+    frontier = await runStep(user, frontier, step, datatypes, visited, inference);
   }
   return frontier;
 }

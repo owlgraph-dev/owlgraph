@@ -129,6 +129,13 @@ Two things. A **document node** holds an uploaded file or an external link
 ([documents.md](architecture/documents.md)). A page's **document** is its
 content: the tree of blocks the editor edits and the renderer draws.
 
+### Domain, range
+
+The class of the node that has a property or starts a relationship (its
+domain), and of the node a relationship ends at (its range). Each is declared
+as a suggestion, which orders what a picker offers and nothing else, or as an
+inference ([semantic-layer.md](architecture/semantic-layer.md#a-terms-relations)).
+
 ### Edge
 
 A connection between two nodes in the graph: a link in a page's text, a typed
@@ -207,6 +214,22 @@ feature that runs the plugins' server halves
 capability hosts it, and its **kind pin** sets the values where it differs
 from its group ([Groups](architecture/blocks/capabilities.md#groups)).
 Otherwise a host is a machine, or another service's address.
+
+### Inference
+
+What follows from the statements by the schema, drawn when a query runs and
+never stored: a node of a class is of its ancestors, a statement made with a
+term holds for the term's ancestors, and a relationship reads from its other
+end under its inverse name. An inferred class or relationship counts
+wherever a stated one does and is marked as inferred
+([semantic-layer.md](architecture/semantic-layer.md#inference)).
+
+### Inverse name
+
+A relationship type's name read from the node it ends at — `authored-by` for
+`authored` — a term of its vocabulary that asks for the type's edges from
+their other end. The edge is stored once
+([semantic-layer.md](architecture/semantic-layer.md#a-terms-relations)).
 
 ### Island
 

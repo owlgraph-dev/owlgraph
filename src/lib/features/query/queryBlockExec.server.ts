@@ -105,7 +105,8 @@ async function runOne(user: SessionUser | null, attrs: QueryBlockAttrs, pageId: 
           body: n.body ?? '',
           spaceLabel: spaceLabels.get(n.spaceId) ?? '',
           creatorLabel: n.createdBy ? (creatorLabels.get(n.createdBy) ?? '') : '',
-          classLabel: n.classes.map((c) => c.name).join(', '),
+          // The classes it states: a rendered label shows no inferred class.
+          classLabel: n.classes.filter((c) => !c.inferredFrom).map((c) => c.name).join(', '),
           externalUrl: n.externalUrl ?? '',
           locale: n.locale,
           properties

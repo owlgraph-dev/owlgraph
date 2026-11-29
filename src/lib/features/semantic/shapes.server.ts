@@ -16,6 +16,7 @@ import { BODY_KINDS, bodyLabel, isUuid, nodePath, type BodyKind } from '#lib/fea
 import { getNode, readableNodes, readableOrigin, spaceJoin, spaceSlugColumn, userCanReadNode, userCanWriteNode } from '#lib/features/nodes/server.ts';
 import { MEMBERSHIP_RELATIONSHIP } from './membership';
 import { getNodeProperties } from './properties.server';
+import { propertiesBelow, relationshipTypesBelow } from './inference.server';
 import { toNodeClassOption, type NodeClassRow } from './nodeClasses.server';
 import { fieldShortfalls, type FieldKind, type FieldShortfall, type NodeField, type NodeFields, type NodeFieldSource, type ShapeFieldInput, type ShapeTarget } from './shapes';
 
@@ -168,6 +169,15 @@ export async function getNodeFields(nodeId: string, user: SessionUser | null): P
     }))
     .sort((a, b) => compareLabels(a.label, b.label) || a.slug.localeCompare(b.slug));
 
+  // Inference by subclass: every ancestor of a stated class it does not state.
+  const inferredClasses = [...new Map(chain.filter((c) => c.distance > 0 && !classes.some((own) => own.id === c.id)).map((c) => [c.id, c])).values()]
+    .map((c) => ({
+      ...toNodeClassOption(c, 0),
+      overviewPath: c.overview_slug ? nodePath(c.overview_space_slug, c.overview_slug) : null,
+      from: classes.filter((own) => chain.some((r) => r.start_id === own.id && r.id === c.id)).map((own) => ({ id: own.id, label: own.label })),
+    }))
+    .sort((a, b) => compareLabels(a.label, b.label) || a.slug.localeCompare(b.slug));
+
   const sources: (NodeFieldSource & { body: BodyKind | null })[] = [];
   for (const cls of classes) {
     for (const c of chain.filter((r) => r.start_id === cls.id)) {
@@ -206,16 +216,24 @@ export async function getNodeFields(nodeId: string, user: SessionUser | null): P
     }
   }
   if (classes.length === 0 && fields.length === 0) return null;
+  // Inference by a term's parent: a field counts what is stated with a term below it.
+  const [propertyNames, typeNames] = await Promise.all([
+    propertiesBelow(fields.filter((f) => f.kind === 'property').map((f) => f.name)),
+    relationshipTypesBelow(fields.filter((f) => f.kind === 'relationship').map((f) => f.name)),
+  ]);
+  for (const f of fields) f.names = (f.kind === 'property' ? propertyNames : typeNames).get(f.name) ?? [f.name];
   await fillValues(nodeId, user, fields);
-  return { classes, fields };
+  return { classes, inferredClasses, fields };
 }
 
 // A relationship field's readable nodes, from the node; a property field's
 // readable values stated by another node's body, which the editor's own
-// lists (page-wide values, the page's content) leave out.
+// lists (page-wide values, the page's content) leave out. Each over the
+// field's names: itself and the terms below it.
 async function fillValues(nodeId: string, user: SessionUser | null, fields: NodeField[]): Promise<void> {
-  const types = fields.filter((f) => f.kind === 'relationship').map((f) => f.name);
-  const names = fields.filter((f) => f.kind === 'property').map((f) => f.name);
+  const namesOf = (f: NodeField) => f.names ?? [f.name];
+  const types = [...new Set(fields.filter((f) => f.kind === 'relationship').flatMap(namesOf))];
+  const names = [...new Set(fields.filter((f) => f.kind === 'property').flatMap(namesOf))];
   const [related, elsewhere] = await Promise.all([
     types.length
       ? db<{ relationship_type: string; id: string; title: string; slug: string; space_slug: string | null }[]>`
@@ -232,11 +250,10 @@ async function fillValues(nodeId: string, user: SessionUser | null, fields: Node
       : Promise.resolve([]),
   ]);
   for (const f of fields) {
-    f.related = related
-      .filter((r) => r.relationship_type === f.name)
-      .map((r) => ({ id: r.id, title: r.title, url: nodePath(r.space_slug, r.slug) }))
+    const own = namesOf(f);
+    f.related = [...new Map(related.filter((r) => own.includes(r.relationship_type)).map((r) => [r.id, { id: r.id, title: r.title, url: nodePath(r.space_slug, r.slug) }])).values()]
       .sort((a, b) => compareLabels(a.title, b.title));
-    f.elsewhere = elsewhere.filter((v) => v.name === f.name).map((v) => v.value);
+    f.elsewhere = [...new Set(elsewhere.filter((v) => own.includes(v.name)).map((v) => v.value))];
   }
 }
 

@@ -10,6 +10,7 @@ import {
   getAllRelationshipTypeProperties,
   setRelationshipTypeProperties,
   listVocabularies,
+  listNodeClassOptions,
 } from '#lib/features/semantic/server.ts';
 import { listPropertyDefinitions } from '#lib/features/semantic/server.ts';
 import { termName } from '#lib/features/semantic/index.ts';
@@ -23,17 +24,19 @@ const audit = settingsAudit('schema.relationships', 'relationship:manage');
 
 export const load = async ({ locals }: ServerLoadEvent) => {
   requireAction(locals.user, 'relationship:manage', locals.log);
-  const [relationshipTypes, propertyDefinitions, typePropertiesMap, vocabularies] = await Promise.all([
+  const [relationshipTypes, propertyDefinitions, typePropertiesMap, vocabularies, classes] = await Promise.all([
     listRelationshipTypes(),
     listPropertyDefinitions(),
     getAllRelationshipTypeProperties(),
     listVocabularies(),
+    listNodeClassOptions(),
   ]);
   return {
     relationshipTypes,
     propertyDefinitions,
     typeProperties: Object.fromEntries(typePropertiesMap),
     vocabularies,
+    classes,
   };
 };
 
@@ -42,9 +45,17 @@ export const actions = {
     requireAction(locals.user, 'relationship:manage', locals.log);
     const f = await request.formData();
     try {
-      // Its full name: the vocabulary's prefix and its own.
+      // Its full name, and its inverse's: the vocabulary's prefix and their own.
+      const vocabulary = String(f.get('vocabulary') ?? '');
+      const inverse = String(f.get('inverseName') ?? '').trim();
       await upsertRelationshipType({
-        slug: termName(String(f.get('vocabulary') ?? ''), String(f.get('name') ?? '').trim()),
+        slug: termName(vocabulary, String(f.get('name') ?? '').trim()),
+        inverseName: inverse ? termName(vocabulary, inverse) : null,
+        parent: String(f.get('parent') ?? ''),
+        domainClassId: String(f.get('domainClassId') ?? ''),
+        domainInfers: f.get('domainInfers') === 'on',
+        rangeClassId: String(f.get('rangeClassId') ?? ''),
+        rangeInfers: f.get('rangeInfers') === 'on',
         label: localizedTextFromForm(f, 'label', { required: true, what: 'label' }),
         description: localizedTextFromForm(f, 'description', { required: false, what: 'description' }),
         inverseLabel: localizedTextFromForm(f, 'inverseLabel', { required: false, what: 'inverse label' }),
