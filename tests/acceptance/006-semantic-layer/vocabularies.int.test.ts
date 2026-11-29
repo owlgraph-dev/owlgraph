@@ -13,7 +13,7 @@ import {
   deletePropertyDefinition,
   deleteVocabulary,
   getManualProperties,
-  getNodeClassFields,
+  getNodeFields,
   getNodeProperties,
   getPropertySuggestions,
   listNodeClasses,
@@ -23,6 +23,7 @@ import {
   listVocabularies,
   setManualProperties,
   setNodeClasses,
+  setShape,
   updateVocabulary,
   upsertNodeClass,
   upsertPropertyDefinition,
@@ -170,7 +171,7 @@ describe('a vocabulary’s terms', () => {
 });
 
 describe('a name with no definition', () => {
-  it('006.4 keeps working: stored, shown and found by queries, valued as text, in no class’s fields, makes no vocabulary, and is listed and counted only from the nodes its reader may read', async () => {
+  it('006.4 keeps working: stored, shown and found by queries, valued as text, in no shape, makes no vocabulary, and is listed and counted only from the nodes its reader may read', async () => {
     const name = `adhoc${++made}:note`;
     const [open, hidden] = [await page(), await page('restricted')];
     await setManualProperties(open.id, [{ name, value: '10' }]);
@@ -183,12 +184,11 @@ describe('a name with no definition', () => {
     await expect(getNodes(admin, { filter: { property: { name, operator: 'gt', value: '9' } }, first: 50 })).rejects.toThrow(/operator/);
     expect(await vocabularyOf(name.split(':')[0])).toBeUndefined();
 
-    // A class whose fields are core's offers no core name without a definition.
-    const coreName = `core:adhoc${made}`;
-    const cls = await upsertNodeClass({ slug: `adhoc-class-${made}`, label: { en: 'Ad hoc' }, fieldsVocabulary: 'core' });
-    await setManualProperties(open.id, [{ name, value: '10' }, { name: coreName, value: 'x' }]);
+    // A shape names only a defined property, so the name is offered by none.
+    const cls = await upsertNodeClass({ slug: `adhoc-class-${made}`, label: { en: 'Ad hoc' } });
+    await expect(setShape({ classId: cls.id }, [{ term: name, required: true, maxCount: null }])).rejects.toMatchObject({ code: 'field_unknown' });
     await setNodeClasses(open.id, [cls.id]);
-    expect((await getNodeClassFields(open.id))!.definitions.map((d) => d.name)).not.toContain(coreName);
+    expect((await getNodeFields(open.id, admin))!.fields.map((d) => d.name)).not.toContain(name);
 
     // Listed and counted from what the reader may read.
     expect((await listPropertyNames(editorC)).find((p) => p.name === name)).toEqual({ name, count: 1 });

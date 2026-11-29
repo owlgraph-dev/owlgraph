@@ -17,8 +17,8 @@
   import { ClassFieldsPanel } from '#lib/features/semantic/components.ts';
   import DeleteDocumentModal from './DeleteDocumentModal.svelte';
   import DocumentSourcePanel from './DocumentSourcePanel.svelte';
-  import { classPropertySlots } from '#lib/features/semantic/index.ts';
-  import type { ClassFields, NodeClassOption } from '#lib/features/semantic/index.ts';
+  import { classPropertySlots, fieldSources } from '#lib/features/semantic/index.ts';
+  import type { NodeFields, NodeClassOption } from '#lib/features/semantic/index.ts';
   import { Alert, Button } from '#lib/design-system/index.ts';
   import { getLocale } from '#lib/paraglide/runtime.js';
   import { isSupportedLocale } from '#lib/platform/i18n/siteLocales.ts';
@@ -50,7 +50,7 @@
     onSetLocale,
     localeSuggestion = null,
     onDismissLocaleSuggestion,
-    classFields = null,
+    nodeFields = null,
     onRename,
     onReplaceFile,
     onSetLink,
@@ -85,10 +85,10 @@
     onSetManualProperties: (props) => onSetManualProperties?.(props) ?? Promise.resolve({ ok: false }),
   });
 
-  // The class's slots render in the canvas, so the dialog hides them. A
-  // document has no inline properties, so there are never conflicts.
-  const classDefinitions = $derived(classFields?.definitions ?? []);
-  const classSlots = $derived(classPropertySlots(classDefinitions, meta.manualProperties).slots);
+  // The fields render in the canvas, so the dialog hides them. A document has
+  // no inline properties, so there are never conflicts.
+  const offered = $derived(nodeFields?.fields ?? []);
+  const classSlots = $derived(classPropertySlots(offered.filter((f) => f.kind === 'property'), meta.manualProperties).slots);
 
   function setClassField(name: string, value: string) {
     const next = meta.manualProperties.filter((p) => p.name !== name);
@@ -132,12 +132,12 @@
         </div>
       {/if}
       <DocumentSourcePanel {documentId} {source} {plugin} {externalUrl} {filename} {mime} {size} onReplace={onReplaceFile} {onSetLink} />
-      {#if classFields && classFields.definitions.length > 0}
+      {#if nodeFields && nodeFields.fields.length > 0}
         <ClassFieldsPanel
-          groupLabel={classFields.groups.length === 1 ? classFields.groups[0].label : classFields.classes.map((c) => c.label).join(', ')}
+          groupLabel={fieldSources(nodeFields.fields).length === 1 ? fieldSources(nodeFields.fields)[0].label : nodeFields.classes.map((c) => c.label).join(', ')}
           slots={classSlots}
-          groups={classFields.groups}
-          ownClassIds={classFields.classes.map((c) => c.id)}
+          fields={nodeFields.fields}
+          values={meta.manualProperties}
           onSetField={setClassField}
         />
       {/if}
@@ -177,8 +177,7 @@
   {onSetNodeClasses}
   {locale}
   {onSetLocale}
-  {classDefinitions}
-  classGroups={classFields?.groups ?? []}
+  fields={offered}
   showClassSlots={false}
 />
 

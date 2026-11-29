@@ -13,7 +13,7 @@ The semantic layer is built from three primitives:
 |---|---|---|
 | **Property** | An attribute of a node, named `prefix:name` (e.g. `core:status`) | `property_definitions`, values in `node_properties` |
 | **Relationship** | A typed edge between two nodes | `relationship_types`, `edges.relationship_type`, `edge_properties` |
-| **Class** | What kinds of thing the node is — positions in the class hierarchy, each naming a vocabulary for its fields | `node_classes` (a single-parent tree), `node_class_statements` |
+| **Class** | What kinds of thing the node is — positions in the class hierarchy, each with a shape of the fields its nodes should carry | `node_classes` (a single-parent tree), `node_class_statements`, `shape_fields` |
 
 Each is a term of a [vocabulary](#vocabularies). Properties and
 relationships are documented where they are used
@@ -67,13 +67,12 @@ every term under it. Nothing answers at these addresses yet.
 a vocabulary under Settings → Semantic schema → Vocabularies and changes its
 label, description and IRI; the prefix never changes. A prefix that is
 taken, malformed or reserved is refused, and so is an IRI another
-vocabulary has. A vocabulary that holds a term, or gives a class or a kind
-of body its fields, or whose prefix a value on a node or an edge still uses,
-is not deleted; the instance's own never is. A term takes its vocabulary
+vocabulary has. A vocabulary that holds a term, or whose prefix a value on
+a node or an edge still uses, is not deleted; the instance's own never is. A term takes its vocabulary
 when it is made and keeps it.
 
 **A name with no definition** keeps working: it is stored, shown and found
-like any other, valued as text, and is in no class's fields. Its prefix
+like any other, valued as text, and belongs to no [shape](#shapes). Its prefix
 needs no vocabulary — writing the name makes none, and a name in a stored
 filter or template holds none — and it is listed and counted only from the
 nodes its reader may read (the property catalogue above).
@@ -262,21 +261,6 @@ by its label, in the reader's language, its own title below it — and one an
 integration mirrors shows that source's contents as the integration draws
 them, its members beside them as its linked documents.
 
-### Fields up the chain
-
-A class names a vocabulary for its fields; a node's fields are, for each of
-its classes, the properties of the class's vocabulary plus every ancestor's,
-walked nearest-first (own class, parent, …, the class at the top), and then
-those of its kind of body's vocabularies. An invoice under report shows the
-invoice fields and the report's; a document shows the `documents:` fields
-whatever its classes. Property identity is the full `prefix:name`, so two
-vocabularies never collide; the one genuine collision — the same vocabulary
-reached twice, at two levels, through two classes that share an ancestor, or
-by a class and the body — is resolved by taking it once, nearest-first along the classes in
-the order of their names and the body last, so a field is never shown twice
-(single inheritance keeps each chain linear, which is what makes "nearest"
-unambiguous).
-
 ### A node's body is not a class
 
 A node's **kind of body** (`page`, `document`, `collection`, or none) is its
@@ -294,8 +278,8 @@ of them, and reads "No class" when none is chosen. Assignment is an ordinary
 content write (`page:write` and the node check), transported as `classIds`
 in the node's `PATCH` body, every class the node is to have; an empty list
 leaves it none. Admins define classes (vocabulary and key, label,
-description, **parent**, the vocabulary of its fields, optional overview
-page) under `/settings/schema/classes`, gated by `class:manage` — the same
+description, **parent**, optional overview page) under
+`/settings/schema/classes`, gated by `class:manage` — the same
 schema-vs-content split as vocabularies and relationship types. The four
 schema catalogues (vocabularies, properties, relationship types, classes)
 form the "Semantic schema" group of the
@@ -303,49 +287,73 @@ Settings under `/settings/schema/*` (see [settings.md](settings.md)
 and [design-system/overview.md](design-system/overview.md), "Settings pages"), each section
 its own route with its own `:manage` permission — the set a future
 knowledge-manager role would hold. The catalogue is the tree itself: rows come depth-first,
-indented by level, each showing the vocabulary of its fields and how many
-it inherits from above; the parent picker offers none — the top — and every
+indented by level, each showing its shape's fields and how many it
+inherits from above; the parent picker offers none — the top — and every
 class but the class itself and its subtree. A class with subclasses, or one
 that nodes still carry, cannot be deleted; a class cannot be moved under
 itself or one of its subclasses.
 
-### Class fields
+### Shapes
 
-A class may name one vocabulary for its fields
-(`node_classes.fields_vocabulary`, nullable), and a kind of body gives its
-nodes the fields of the vocabularies `body_field_vocabularies` lists for it,
-which no setting changes: the document kind the `documents` vocabulary's. A
-node's **class fields** are the accumulated definitions of every vocabulary
-on the chains of its classes and of its kind of body, each vocabulary once
-(`getNodeClassFields` in `src/lib/features/semantic/nodeClasses.server.ts`,
-merged by `mergeChainDefinitions` in
-`src/lib/features/semantic/classFields.ts`). When more than one vocabulary
-contributes, the fields are captioned per vocabulary, naming where one
-comes from — an
-ancestor class, or the node's kind of body — when that is not one of the
-node's own classes. The definitions are *presets over the existing property
-mechanisms*, not a third store: the class turns each definition into a slot
-— a field prefilled from the node's page-wide value when one is set, blank
-otherwise (`classPropertySlots` in `src/lib/features/semantic/classFields.ts`) — shown in a
-collapsed **"class fields"** section of the properties dialog, right under
-the class selector and above the content-derived and page-wide lists.
-Collapsed, because marking a property in the content is the preferred way
-and a class may carry many definitions. A definition the content already
-asserts through a semantic mark (`{{{name:value}}}`, the preferred way to
-state a property) is content-derived and gets no slot: content has priority.
-If a stale page-wide value exists for such a definition, the content entry
-shows a warning with the page-wide value and a button to remove it; nothing
-is dropped automatically. Values are ordinary rows in `node_properties`; the
-classes only decide which names are offered as slots. Changing a node's
-classes never deletes values: former slots become ordinary page-wide entries
-again.
-The document editor additionally shows the same slots as a form in its
-canvas (metadata is a document's main content), and its dialog hides them so
-they never appear twice. A definition's description, when it has one, is the
-field's hint where the field is edited — `documents:source`, for instance,
-says it is the bibliographic source and not the document's link. A class
-that names no vocabulary for its fields is a pure type — useful for querying
-alone.
+A class's fields are a **shape**, in SHACL's sense
+([decision 0021](../adr/0021-the-semantic-layer-follows-rdfs-and-owl-and-a-class-has-a-shape.md)):
+the properties and relationship types its nodes should carry, each
+**required** or not, with **how many values** it may have (any number when
+unset) and its **place in the order** (`shape_fields`,
+`src/lib/features/semantic/shapes.server.ts`). A kind of body may have a
+shape too ([decision 0026](../adr/0026-a-node-has-at-most-one-body-named-by-its-kind.md)):
+every document shows the document fields by the document kind's. A field is
+a defined property or relationship type — a name with no definition belongs
+to no shape — named once in a shape; a collection's `contains` is its
+membership, never a field. Deleting a term takes it out of every shape that
+named it.
+
+**What a node is offered.** A node is offered the fields of every class it
+has, of each of their ancestors and of its kind of body: each class it
+states, in the order of their names, its own shape before its ancestors',
+nearest first, and then its kind of body's. A field several shapes name is
+offered once, where it is first met, with the strictest of them — required
+if one requires it, the lowest maximum. An invoice under report shows the
+invoice fields and the report's; a document shows the document fields
+whatever its classes. With more than one shape contributing, the fields are
+captioned by the class or kind of body each comes from.
+
+**What falls short.** A node that lacks a required field, or holds more
+values than a field allows, is saved all the same; a shape never refuses a
+save. What falls short is reported with the node to whoever may change it,
+from what they may read ([authorization.md](authorization.md#what-a-statement-rests-on)):
+a property's distinct values, a relationship's nodes, a value or a node they
+may not read counting as absent. The editor shows the report above the
+fields, updated as a value is typed; agents read it with `get_node_fields`
+([mcp.md](mcp.md)). Changing a shape changes what is offered and reported
+from then on; it changes no node and deletes no value.
+
+**In the editor.** A shape's properties are *presets over the existing
+property mechanisms*, not a third store: each becomes a slot — a field
+prefilled from the node's page-wide value when one is set, blank otherwise
+(`classPropertySlots` in `src/lib/features/semantic/classFields.ts`) — shown
+in a collapsed **Fields** section of the properties dialog, right under the
+class selector and above the content-derived and page-wide lists, a
+required one marked. Collapsed, because marking a property in the content is
+the preferred way and a shape may name many. A property the content already
+asserts through a semantic mark (`{{{name:value}}}`) is content-derived and
+gets no slot: content has priority. If a stale page-wide value exists for
+such a property, the content entry shows a warning with the page-wide value
+and a button to remove it; nothing is dropped automatically. A relationship
+field lists the nodes it leads to and is stated elsewhere — by a link in a
+page's content, or by an agent. Changing a node's classes never deletes
+values: former slots become ordinary page-wide entries again. The document
+and collection editors show the same fields as a form in their canvas, and
+their dialog hides them so they never appear twice. A field's description,
+when it has one, is its hint where it is edited — `documents:source`, for
+instance, says it is the bibliographic source and not the document's link.
+A class with an empty shape is a pure type — useful for querying alone.
+
+**Editing a shape.** Settings → Semantic schema → Classes opens a class's
+shape from its row (Fields), and below the classes, the shapes of the three
+kinds of body: the fields in order, moved by their handle, each with
+Required and At most, added by searching the defined properties and
+relationship types. The shapes are schema, edited under `class:manage`.
 
 ### Querying by class
 
@@ -395,13 +403,13 @@ is not offered (filter-only): a node's classes are a set, so an ordering by
 ### Documents are a consumer, not a special case
 
 Document metadata (author, source, description, abstract) is the
-`documents` vocabulary's properties, which the document kind of body gives
-every document. It reaches the document editor and read view through exactly the
-class fields above: a new document, uploaded or linked
+`documents` vocabulary's properties, which the document kind of body's shape
+offers every document. It reaches the document editor and read view through
+exactly the shapes above: a new document, uploaded or linked
 ([documents.md](documents.md)), has no class, and an editor may give it
-classes (say, an invoice and a report), each naming the vocabulary of its
-own metadata. Nothing in the field-rendering path knows about documents. The
-page and collection kinds give no fields.
+classes (say, an invoice and a report), each with its own shape. Nothing in
+the field-rendering path knows about documents. The page and collection
+kinds have empty shapes until a schema manager gives them fields.
 
 ### Tags coexist
 
@@ -411,7 +419,7 @@ Tags and classes are different things and both stay:
 |---|---|---|
 | Who defines it | anyone, ad hoc | admins |
 | Cardinality | many per node, or none | many per node, or none |
-| Implies structure | no | yes (the vocabulary of its fields, a place in the hierarchy) |
+| Implies structure | no | yes (a shape, a place in the hierarchy) |
 | Purpose | informal, cross-cutting labels ("interesting", "2024") | explicit typing |
 
 ### Querying by tag

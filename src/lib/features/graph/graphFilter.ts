@@ -36,7 +36,7 @@ export function activeFilterCount(f: GraphFilter): number {
 
 // Every picked class plus its subtree, over the parent links the server's recursive CTE follows.
 export function expandClassIds(classIds: ReadonlySet<string>, classOptions: readonly NodeClassOption[]): Set<string> {
-  const rows = classOptions.map((c) => ({ id: c.id, parent_id: c.parentId, fields_vocabulary: null }));
+  const rows = classOptions.map((c) => ({ id: c.id, parent_id: c.parentId }));
   const out = new Set<string>();
   for (const id of classIds) for (const d of subtreeOf(rows, id)) out.add(d);
   return out;

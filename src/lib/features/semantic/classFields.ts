@@ -2,9 +2,9 @@
 // Copyright (C) 2026 Alexander Rensch
 // This file is part of owlgraph. See LICENSE and PLUGIN-EXCEPTION.md.
 
-// A node's class fields: the definitions of the vocabularies its classes and
-// its kind of body name for their fields, until shapes take their place
-// (docs/architecture/semantic-layer.md, "Class fields").
+// A node's fields as the editor offers them: the properties its shapes name
+// (shapes.ts), each a slot over the node's page-wide values
+// (docs/architecture/semantic-layer.md, "Shapes").
 
 export interface PropertyDefinitionLike {
   name: string;
@@ -14,27 +14,13 @@ export interface PropertyDefinitionLike {
   description?: string;
 }
 
-// Only a vocabulary named at two levels collides; the nearer one wins, so a
-// node never shows a field twice. Order within a vocabulary is kept.
-export function mergeChainDefinitions<T extends PropertyDefinitionLike>(chain: { slug: string; definitions: T[] }[]): T[] {
-  const seen = new Set<string>();
-  const out: T[] = [];
-  for (const link of chain) {
-    for (const d of link.definitions) {
-      if (seen.has(d.name)) continue;
-      seen.add(d.name);
-      out.push(d);
-    }
-  }
-  return out;
-}
 export interface PropertyValue {
   name: string;
   value: string;
 }
-export interface ClassPropertySlot extends PropertyDefinitionLike {
+export type ClassPropertySlot<T extends PropertyDefinitionLike = PropertyDefinitionLike> = T & {
   value: string; // the node's page-wide (manual) value, '' when unset
-}
+};
 export interface ClassPropertyConflict {
   name: string;
   label: string;
@@ -42,18 +28,18 @@ export interface ClassPropertyConflict {
   manualValue: string;
 }
 
-// A class's definitions are presets over the manual properties
+// A shape's properties are presets over the manual properties
 // (docs/architecture/semantic-layer.md): each is a slot, except one the content asserts
 // inline, which wins. A stale manual value beside it is a conflict for the UI
 // to report; nothing is dropped here.
-export function classPropertySlots(
-  definitions: PropertyDefinitionLike[],
+export function classPropertySlots<T extends PropertyDefinitionLike>(
+  definitions: readonly T[],
   manual: PropertyValue[],
   inline: PropertyValue[] = []
-): { slots: ClassPropertySlot[]; conflicts: ClassPropertyConflict[]; free: PropertyValue[] } {
+): { slots: ClassPropertySlot<T>[]; conflicts: ClassPropertyConflict[]; free: PropertyValue[] } {
   const definitionNames = new Set(definitions.map((d) => d.name));
   const manualValue = (name: string) => manual.find((p) => p.name === name)?.value ?? '';
-  const slots: ClassPropertySlot[] = [];
+  const slots: ClassPropertySlot<T>[] = [];
   const conflicts: ClassPropertyConflict[] = [];
   for (const d of definitions) {
     const inlineValues = inline.filter((p) => p.name === d.name).map((p) => p.value);

@@ -28,6 +28,7 @@ const EXPECTED_TOOLS = [
   'get_document_text',
   'get_edges',
   'get_incoming_edges',
+  'get_node_fields',
   'get_node_properties',
   'get_node_tags',
   'get_page',

@@ -6,8 +6,10 @@
 // rows to the readable pages.
 import { z } from 'zod';
 import type { ToolRegistry } from '../../../mcp/registry';
-import { text } from '../../../mcp/registry';
+import { errText, text } from '../../../mcp/registry';
 import { readablePageIds } from '#lib/features/pages/server.ts';
+import { isUuid } from '#lib/features/nodes/index.ts';
+import { getNode, userCanReadNode } from '#lib/features/nodes/server.ts';
 import {
   getNodeTags,
   setNodeTags,
@@ -17,6 +19,8 @@ import {
   findPagesByProperty,
   listPropertyNames,
   listPropertyDefinitions,
+  getNodeFields,
+  getNodeFieldReport,
 } from '#lib/features/semantic/server.ts';
 import { localize } from '#lib/platform/i18n/localizedText.ts';
 
@@ -26,6 +30,37 @@ export function registerSemanticTools({ user, tool, pageTool }: ToolRegistry): v
     { title: 'Get node properties', description: "List a page's semantic property values, each once with its `origins`: {kind:'body', nodeId, plugin} for one its content states ({{{name:value}}} annotations), {kind:'direct'} for one set on the page itself.", inputSchema: { pageId: z.string() } },
     'read',
     async (page) => text(JSON.stringify(await getNodeProperties(page.id, user), null, 2))
+  );
+
+  tool(
+    'get_node_fields',
+    {
+      title: 'Get node fields',
+      description:
+        "The fields a node's shapes offer it — its classes' (and their ancestors') and its kind of body's — in order, each once: `name`, `kind` ('property' or 'relationship'), `label`, `datatype`, `required`, `maxCount` (null: any number), `from` (the class or kind of body whose shape names it), and what it holds: a property's `values`, a relationship's `related` nodes (outgoing; id, title, url). When you may change the node, `report` lists what falls short — a required field with no value ('missing'), or more values than allowed ('too_many'); a node that falls short is saved all the same. Counted from what you may read. Works for any node: a page, a document, a collection or one without a body.",
+      inputSchema: { nodeId: z.string() },
+    },
+    'page:read',
+    async ({ nodeId }) => {
+      const node = isUuid(nodeId) ? await getNode(nodeId) : null;
+      if (!node || !(await userCanReadNode(user, node))) return errText('Node not found');
+      const [fields, values, report] = await Promise.all([getNodeFields(node.id, user), getNodeProperties(node.id, user), getNodeFieldReport(node.id, user)]);
+      const out = {
+        classes: (fields?.classes ?? []).map((c) => ({ id: c.id, slug: c.slug, name: c.label })),
+        fields: (fields?.fields ?? []).map((f) => ({
+          name: f.name,
+          kind: f.kind,
+          label: f.label,
+          datatype: f.datatype || undefined,
+          required: f.required,
+          maxCount: f.maxCount,
+          from: f.from.classId ? { classId: f.from.classId, name: f.from.label } : { body: node.body, name: f.from.label },
+          ...(f.kind === 'property' ? { values: values.filter((v) => v.name === f.name).map((v) => v.value) } : { related: f.related }),
+        })),
+        ...(report ? { report } : {}),
+      };
+      return text(JSON.stringify(out, null, 2));
+    }
   );
 
   tool(

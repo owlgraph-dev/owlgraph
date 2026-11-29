@@ -85,13 +85,21 @@ const DOCUMENTS = vocabulary('documents', { en: 'Documents', de: 'Dokumente' });
 
 describe('the class catalog', () => {
   type Row = ClassesData['classes'][number];
-  const base = { vocabulary: '', description: {}, fields_vocabulary: null, overview_node_id: null, node_count: 0, overview_title: null, overview_path: null } as const;
+  const base = { vocabulary: '', description: {}, overview_node_id: null, node_count: 0, overview_title: null, overview_path: null } as const;
   const TOPIC: Row = { ...base, id: 'c-topic', slug: 'topic', label: { en: 'Topic', de: 'Thema' }, parent_id: null, parent_slug: null, depth: 0, node_count: 4 };
-  const REPORT: Row = { ...base, id: 'c-report', slug: 'report', label: { en: 'Report', de: 'Bericht' }, fields_vocabulary: 'documents', parent_id: null, parent_slug: null, depth: 0 };
-  const WORK_PACKAGE: Row = { ...base, id: 'c-work-package', slug: 'work-package', label: { en: 'Work package' }, fields_vocabulary: 'core', parent_id: 'c-topic', parent_slug: 'topic', depth: 1 };
-  const data = (classes: Row[]) => ({ classes, vocabularies: [OWN, CORE, DOCUMENTS] }) as unknown as ClassesData;
+  const REPORT: Row = { ...base, id: 'c-report', slug: 'report', label: { en: 'Report', de: 'Bericht' }, parent_id: null, parent_slug: null, depth: 0 };
+  const WORK_PACKAGE: Row = { ...base, id: 'c-work-package', slug: 'work-package', label: { en: 'Work package' }, parent_id: 'c-topic', parent_slug: 'topic', depth: 1 };
+  type Shapes = ClassesData['shapes'];
+  const AUTHOR_FIELD = { term: 'documents:author', kind: 'property' as const, label: { en: 'Author' }, required: false, maxCount: null };
+  const noShapes: Shapes = { classes: {}, bodies: { page: [], document: [AUTHOR_FIELD], collection: [] } };
+  const TERMS = [
+    { name: 'core:status', kind: 'property' as const, label: { en: 'Status' } },
+    { name: 'documents:author', kind: 'property' as const, label: { en: 'Author' } },
+    { name: 'cites', kind: 'relationship' as const, label: { en: 'Cites' } },
+  ];
+  const data = (classes: Row[], shapes: Shapes = noShapes) => ({ classes, vocabularies: [OWN, CORE, DOCUMENTS], shapes, terms: TERMS }) as unknown as ClassesData;
 
-  it('posts a new class’s vocabulary, key, English label, parent and fields vocabulary to the save action, and its row’s Delete posts its id', async () => {
+  it('posts a new class’s vocabulary, key, English label and parent to the save action, and its row’s Delete posts its id', async () => {
     const view = await render(ClassesPage, { data: data([REPORT, TOPIC]), form: null });
     // The save reloads the catalogue: the class is listed under its parent.
     forms.applied = (result) => view.rerender({ data: data([REPORT, TOPIC, WORK_PACKAGE]), form: result.type === 'success' ? { saved: true } : null });
@@ -101,7 +109,6 @@ describe('the class catalog', () => {
     await dialog().getByLabelText('Key', { exact: true }).fill('work-package');
     await dialog().getByRole('textbox', { name: 'Label English', exact: true }).fill('Work package');
     await pick(dialog().getByRole('combobox', { name: 'Parent' }), /\(topic\)$/);
-    await pick(dialog().getByRole('combobox', { name: 'Fields from vocabulary (optional)' }), /\(core\)$/);
     await dialog().getByRole('button', { name: 'Save' }).click();
 
     await vi.waitFor(() => expect(forms.posts).toHaveLength(1));
@@ -112,18 +119,59 @@ describe('the class catalog', () => {
     expect(save.formData.get('slug')).toBe('work-package');
     expect(save.formData.get('label.en')).toBe('Work package');
     expect(save.formData.get('parentId')).toBe(TOPIC.id);
-    expect(save.formData.get('fieldsVocabulary')).toBe('core');
+    expect(save.formData.has('fieldsVocabulary')).toBe(false);
     await expect.element(dialog()).not.toBeInTheDocument();
 
     const row = rowOf('work-package');
     await expect.element(row).toMatchTextContent('Work package');
-    await expect.element(row).toMatchTextContent('core');
+    await expect.element(row).toMatchTextContent('No fields');
     const remove = row.getByRole('button', { name: 'Delete' });
     await expect.element(remove).toBeEnabled();
     await remove.click();
     await vi.waitFor(() => expect(forms.posts).toHaveLength(2));
     expect(lastPost().action).toBe('?/delete');
     expect(lastPost().formData.get('id')).toBe(WORK_PACKAGE.id);
+  });
+
+  it('edits a class’s shape in its Fields dialog — a field added by search, required, limited and moved — and posts it whole; a kind of body’s the same way', async () => {
+    const shapes: Shapes = { ...noShapes, classes: { [TOPIC.id]: [{ term: 'core:status', kind: 'property', label: { en: 'Status' }, required: false, maxCount: null }] } };
+    const view = await render(ClassesPage, { data: data([TOPIC, WORK_PACKAGE], shapes), form: null });
+    forms.applied = () => view.rerender({ form: { shapeSaved: true } } as never);
+
+    // The subclass gets its parent's field from above.
+    await expect.element(rowOf('work-package')).toMatchTextContent('+1 inherited');
+    await expect.element(rowOf('topic')).toMatchTextContent('Status');
+    await rowOf('topic').getByRole('button', { name: 'Fields', exact: true }).click();
+    await expect.element(dialog().getByRole('heading', { name: 'Fields of Topic' })).toBeVisible();
+    const search = dialog().getByPlaceholder('Add a property or relationship type…');
+    await search.fill('cites');
+    await userEvent.keyboard('{Enter}');
+    await expect.element(dialog().getByText('Cites (cites)')).toBeVisible();
+    await dialog().getByRole('checkbox', { name: 'Required' }).nth(1).click();
+    await dialog().getByRole('spinbutton', { name: 'At most: Cites (cites)' }).fill('2');
+    await userEvent.keyboard('{Tab}');
+    // The relationship first, by the keyboard on its handle.
+    (dialog().getByRole('button', { name: 'Move Cites (cites)', exact: true }).element() as HTMLElement).focus();
+    await userEvent.keyboard('{ArrowUp}');
+    await dialog().getByRole('button', { name: 'Save' }).click();
+    await vi.waitFor(() => expect(forms.posts).toHaveLength(1));
+    expect(lastPost().action).toBe('?/setShape');
+    expect(lastPost().formData.get('classId')).toBe(TOPIC.id);
+    expect(JSON.parse(String(lastPost().formData.get('fields')))).toEqual([
+      { term: 'cites', required: true, maxCount: 2 },
+      { term: 'core:status', required: false, maxCount: null },
+    ]);
+    await expect.element(dialog()).not.toBeInTheDocument();
+
+    // The document kind's shape, from its own row.
+    const documentRow = screen.getByRole('table', { name: 'Kinds of body' }).getByRole('row').filter({ hasText: 'Document' });
+    await expect.element(documentRow).toMatchTextContent('Author');
+    await documentRow.getByRole('button', { name: 'Fields', exact: true }).click();
+    await dialog().getByRole('button', { name: 'Remove Author (documents:author)' }).click();
+    await dialog().getByRole('button', { name: 'Save' }).click();
+    await vi.waitFor(() => expect(forms.posts).toHaveLength(2));
+    expect(lastPost().formData.get('body')).toBe('document');
+    expect(JSON.parse(String(lastPost().formData.get('fields')))).toEqual([]);
   });
 
   it('places a class with no parent at the top', async () => {

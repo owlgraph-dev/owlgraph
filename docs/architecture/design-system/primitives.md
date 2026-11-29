@@ -694,7 +694,7 @@ library: the one gesture is a handle's vertical drag, which needs none.
 `Accordion` (`src/lib/design-system/Accordion.svelte` +
 `AccordionItem.svelte`) wraps bits-ui's Accordion `type="multiple"` only —
 its consumers (`QueryBuilderModal.svelte`'s pipeline sections,
-`PagePropertiesDialog.svelte`'s class fields) need sections open
+`PagePropertiesDialog.svelte`'s fields) need sections open
 independently, not the mutually-exclusive single-open behavior
 `type="single"` gives. `AccordionItem` flattens Item+Header+Trigger+Content
 into one titled-section component, the same "don't expose raw sub-parts

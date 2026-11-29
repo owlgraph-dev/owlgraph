@@ -33,7 +33,7 @@ that leads out of the settings, is gated by a view action
 | Semantic schema | Vocabularies | `/settings/schema/vocabularies` | `vocabulary:manage` |
 | Semantic schema | Properties | `/settings/schema/properties` | `property:manage` |
 | Semantic schema | Relationship types | `/settings/schema/relationships` | `relationship:manage` |
-| Semantic schema | Classes | `/settings/schema/classes` | `class:manage` |
+| Semantic schema | Classes, with their shapes and the kinds of body's | `/settings/schema/classes` | `class:manage` |
 | Access | Users | `/settings/users` | `user:manage` |
 | Integrations | one section per plugin that declares settings, under its own name | `/settings/integrations/<id>` | `integration:manage` |
 

@@ -224,12 +224,12 @@ describe('an instance that upgrades', () => {
     expect(await edgesOf()).toEqual(before.edges);
 
     // What the document type class gave every document, its kind of body gives: the plain one is offered the documents fields.
-    const plain = await app.getNodeClassFields(id(4));
+    const plain = await app.getNodeFields(id(4), null);
     expect(plain?.classes).toEqual([]);
-    expect(plain?.definitions.map((d) => d.name)).toEqual(expect.arrayContaining(['documents:author', 'documents:source', 'documents:description', 'documents:abstract']));
-    const invoice = await app.getNodeClassFields(id(5));
+    expect(plain?.fields.map((d) => d.name)).toEqual(expect.arrayContaining(['documents:author', 'documents:source', 'documents:description', 'documents:abstract']));
+    const invoice = await app.getNodeFields(id(5), null);
     expect(invoice?.classes.map((c) => c.slug)).toEqual(['invoice']);
-    expect(invoice?.definitions.map((d) => d.name)).toContain('documents:author');
+    expect(invoice?.fields.map((d) => d.name)).toContain('documents:author');
   });
 
   it('006.35 every filter and template rewritten from a type class to the kind of body, at any depth, in a page and in its stored versions', async () => {

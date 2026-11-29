@@ -12,16 +12,14 @@
 // "Non-goals").
 import { db, type TxSql } from '#lib/platform/db.server.ts';
 import { isUuid } from '#lib/features/nodes/index.ts';
-import { readableNodes, type BodyKind } from '#lib/features/nodes/server.ts';
-import { bodyLabel, distinctOrigins, originOf, type OriginColumns } from '#lib/features/nodes/index.ts';
+import { readableNodes } from '#lib/features/nodes/server.ts';
+import { distinctOrigins, originOf, type OriginColumns } from '#lib/features/nodes/index.ts';
 import { labelCache, localize, compareLabels, type LocalizedText } from '#lib/platform/i18n/localizedText.ts';
 import { localizedJson, parseLocalizedText } from '#lib/platform/i18n/localizedText.server.ts';
 import { PARAMETER_PREFIX, TERM_NAME_RE, prefixOf } from './vocabulary';
-import { mergeChainDefinitions } from './classFields';
 import { orderClassTree } from './nodeClassTree';
-import { localizeDefinition } from './localizeSchema';
 import { nodePath } from '#lib/features/nodes/index.ts';
-import type { ClassFields, ClassFieldGroup, NodeClassOption, NodeClassRef } from './nodeClass';
+import type { NodeClassOption, NodeClassRef } from './nodeClass';
 import { CodedError } from '#lib/platform/codedError.ts';
 
 // label and description are stored LocalizedText; each channel resolves them (docs/architecture/languages.md).
@@ -32,8 +30,6 @@ export interface NodeClassRow {
   vocabulary: string;
   label: LocalizedText;
   description: LocalizedText;
-  /** The vocabulary whose properties are its nodes' fields, null for none; '' is the instance's own. */
-  fields_vocabulary: string | null;
   overview_node_id: string | null;
   parent_id: string | null; // null for a class at the top
 }
@@ -46,7 +42,7 @@ export interface NodeClassListRow extends NodeClassRow {
   depth: number; // a class at the top 0, its subclasses 1, …
 }
 
-const CLASS_COLUMNS = 'c.id, c.slug, c.vocabulary, c.label, c.description, c.fields_vocabulary, c.overview_node_id, c.parent_id';
+const CLASS_COLUMNS = 'c.id, c.slug, c.vocabulary, c.label, c.description, c.overview_node_id, c.parent_id';
 // Same list without the alias — for an INSERT's `returning`, which has none.
 const CLASS_COLUMNS_BARE = CLASS_COLUMNS.replaceAll('c.', '');
 
@@ -134,11 +130,7 @@ function isFkViolationOn(err: { code?: string; constraint_name?: string }, ...co
   return err.code === '23503' && !!err.constraint_name && constraints.includes(err.constraint_name);
 }
 
-async function validateClassRefs(sql: TxSql, fieldsVocabulary: string | null, overviewNodeId: string | null, parentId: string | null): Promise<void> {
-  if (fieldsVocabulary !== null) {
-    const [v] = await sql`select 1 from vocabularies where prefix = ${fieldsVocabulary}`;
-    if (!v) throw new CodedError('vocabulary_not_found', 'Unknown vocabulary');
-  }
+async function validateClassRefs(sql: TxSql, overviewNodeId: string | null, parentId: string | null): Promise<void> {
   if (overviewNodeId) {
     const [n] = await sql`select 1 from nodes where id = ${overviewNodeId}`;
     if (!n) throw new CodedError('node_not_found', 'Unknown overview page');
@@ -151,14 +143,13 @@ async function validateClassRefs(sql: TxSql, fieldsVocabulary: string | null, ov
 
 // Creates a class, or changes one. `parentId` places it: under that class, or
 // at the top when empty. Left out on a change, the class stays where it is.
-// Its vocabulary is its slug's prefix and never changes; its name may.
-// `fieldsVocabulary` null gives its nodes no fields of it.
+// Its vocabulary is its slug's prefix and never changes; its name may. Its
+// fields are its shape's (shapes.server.ts).
 export async function upsertNodeClass(def: {
   id?: string | null;
   slug: string;
   label?: LocalizedText;
   description?: LocalizedText;
-  fieldsVocabulary?: string | null;
   overviewNodeId?: string | null;
   parentId?: string | null;
 }): Promise<NodeClassRow> {
@@ -172,13 +163,12 @@ export async function upsertNodeClass(def: {
   }
   const label = localizedJson(db, parseLocalizedText(def.label));
   const description = localizedJson(db, parseLocalizedText(def.description));
-  const fieldsVocabulary = def.fieldsVocabulary === undefined || def.fieldsVocabulary === null ? null : String(def.fieldsVocabulary).trim();
   const overviewNodeId = String(def.overviewNodeId ?? '').trim() || null;
   const parentId = def.parentId === undefined ? undefined : String(def.parentId ?? '').trim() || null;
 
   try {
     return await db.begin(async (sql) => {
-      await validateClassRefs(sql, fieldsVocabulary, overviewNodeId, parentId ?? null);
+      await validateClassRefs(sql, overviewNodeId, parentId ?? null);
 
       if (def.id) {
         const [existing] = await sql<NodeClassRow[]>`select ${sql.unsafe(CLASS_COLUMNS)} from node_classes c where c.id = ${def.id} for update`;
@@ -190,7 +180,7 @@ export async function upsertNodeClass(def: {
         }
         const [row] = await sql<NodeClassRow[]>`
           update node_classes c set slug = ${slug}, label = ${label}, description = ${description},
-            fields_vocabulary = ${fieldsVocabulary}, overview_node_id = ${overviewNodeId}, parent_id = ${parent}, updated_at = now()
+            overview_node_id = ${overviewNodeId}, parent_id = ${parent}, updated_at = now()
           where c.id = ${def.id}
           returning ${sql.unsafe(CLASS_COLUMNS)}`;
         return row;
@@ -199,8 +189,8 @@ export async function upsertNodeClass(def: {
       const [v] = await sql`select 1 from vocabularies where prefix = ${vocabulary}`;
       if (!v) throw new CodedError('vocabulary_not_found', 'That vocabulary does not exist.');
       const [row] = await sql<NodeClassRow[]>`
-        insert into node_classes (slug, vocabulary, label, description, fields_vocabulary, overview_node_id, parent_id)
-        values (${slug}, ${vocabulary}, ${label}, ${description}, ${fieldsVocabulary}, ${overviewNodeId}, ${parentId ?? null})
+        insert into node_classes (slug, vocabulary, label, description, overview_node_id, parent_id)
+        values (${slug}, ${vocabulary}, ${label}, ${description}, ${overviewNodeId}, ${parentId ?? null})
         returning ${sql.unsafe(CLASS_COLUMNS_BARE)}`;
       return row;
     });
@@ -230,7 +220,7 @@ export async function deleteNodeClass(id: string): Promise<void> {
 // Replaces the node's direct classes with `classIds`, each once: any class,
 // whatever the node's body, and an empty list leaves it none. An ordinary node write,
 // gated by the caller, not by class:manage. Property values and relationships
-// stay: a class only changes which fields are offered
+// stay: a class only changes which fields its shape offers
 // (docs/features/006-semantic-layer.md, criteria 6 and 7).
 export async function setNodeClasses(id: string, classIds: readonly string[]): Promise<NodeClassRow[]> {
   const ids = [...new Set(classIds)];
@@ -288,65 +278,3 @@ export async function getNodeClassRefs(nodeId: string): Promise<NodeClassRef[]> 
   return toClassRefs(row?.classes ?? []);
 }
 
-// The vocabularies a kind of body gives its nodes fields from, nearest first
-// (body_field_vocabularies), which no setting changes.
-async function bodyFieldVocabularies(body: BodyKind | null): Promise<{ slug: string; label: LocalizedText | null }[]> {
-  if (!body) return [];
-  return db<{ slug: string; label: LocalizedText | null }[]>`
-    select b.vocabulary as slug, v.label from body_field_vocabularies b
-    left join vocabularies v on v.prefix = b.vocabulary
-    where b.body = ${body} order by b.position, b.vocabulary`;
-}
-
-// The union of the fields of every vocabulary on the chains of the node's
-// classes, each class's own first and then its ancestors', and then its kind
-// of body's, a vocabulary once, the nearer winning
-// (docs/architecture/semantic-layer.md). Null for a node that gets fields
-// from neither. Labels are resolved here, for the request's locale.
-export async function getNodeClassFields(nodeId: string): Promise<ClassFields | null> {
-  const [node] = await db<{ body: BodyKind | null }[]>`select body from nodes where id = ${nodeId}`;
-  if (!node) return null;
-  const chain = await db<(NodeClassRow & { start_id: string; distance: number; group_label: LocalizedText | null; overview_slug: string | null; overview_space_slug: string | null })[]>`
-    with recursive up as (
-      select s.class_id as start_id, c.id, c.parent_id, 0 as distance
-      from (select distinct class_id from node_class_statements where node_id = ${nodeId}) s join node_classes c on c.id = s.class_id
-      union all
-      select up.start_id, c.id, c.parent_id, up.distance + 1 from node_classes c join up on c.id = up.parent_id
-    )
-    select ${db.unsafe(CLASS_COLUMNS)}, up.start_id, up.distance, v.label as group_label, o.slug as overview_slug, ons.slug as overview_space_slug
-    from up
-    join node_classes c on c.id = up.id
-    left join vocabularies v on v.prefix = c.fields_vocabulary
-    left join nodes o on o.id = c.overview_node_id
-    left join spaces ons on ons.id = o.space_id
-    order by up.distance`;
-  const fromBody = await bodyFieldVocabularies(node.body);
-  const own = chain.filter((c) => c.distance === 0);
-  if (own.length === 0 && fromBody.length === 0) return null;
-  const classes = own
-    .map((c) => ({
-      // A chain runs own class -> top, so its length - 1 is the depth.
-      ...toNodeClassOption(c, chain.filter((r) => r.start_id === c.id).length - 1),
-      overviewPath: c.overview_slug ? nodePath(c.overview_space_slug, c.overview_slug) : null,
-    }))
-    .sort((a, b) => compareLabels(a.label, b.label) || a.slug.localeCompare(b.slug));
-  const groups: ClassFieldGroup[] = [];
-  for (const cls of classes) {
-    for (const c of chain.filter((r) => r.start_id === cls.id && r.fields_vocabulary !== null)) {
-      if (groups.some((g) => g.slug === c.fields_vocabulary)) continue;
-      groups.push({ slug: c.fields_vocabulary!, label: localize(c.group_label, c.fields_vocabulary!), from: { classId: c.id, label: localize(c.label, c.slug) } });
-    }
-  }
-  for (const g of fromBody) {
-    if (groups.some((x) => x.slug === g.slug)) continue;
-    groups.push({ slug: g.slug, label: localize(g.label, g.slug), from: { classId: null, label: bodyLabel(node.body) } });
-  }
-  const rows = groups.length
-    ? await db<{ name: string; label: LocalizedText; datatype: string; description: LocalizedText; group: string }[]>`
-        select name, label, datatype, description, vocabulary as "group" from property_definitions
-        where vocabulary = any(${groups.map((g) => g.slug)}) order by name`
-    : [];
-  const defs = rows.map((d) => localizeDefinition(d));
-  const definitions = mergeChainDefinitions(groups.map((g) => ({ slug: g.slug, definitions: defs.filter((d) => d.group === g.slug) })));
-  return { classes, groups, definitions };
-}

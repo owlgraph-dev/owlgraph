@@ -7,5 +7,6 @@ export * from './nodeClasses.server';
 export * from './properties.server';
 export * from './relationships.server';
 export * from './schemaSeeds.server';
+export * from './shapes.server';
 export * from './tags.server';
 export * from './vocabularies.server';

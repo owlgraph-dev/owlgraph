@@ -142,7 +142,7 @@ describe('an instance that upgrades', () => {
     const definitions = await app.listPropertyDefinitions();
     expect(definitions.filter((d) => d.vocabulary === 'project').map((d) => d.name)).toEqual(['project:phase', 'project:ref', 'project:weight']);
     expect((await app.listRelationshipTypes()).find((r) => r.slug === 'cites')).toMatchObject({ vocabulary: '' });
-    expect((await app.listNodeClasses()).find((c) => c.slug === 'topic')).toMatchObject({ vocabulary: '', fields_vocabulary: 'project' });
+    expect((await app.listNodeClasses()).find((c) => c.slug === 'topic')).toMatchObject({ vocabulary: '' });
 
     expect(await app.getNodeProperties(PAGE, null)).toEqual(
       expect.arrayContaining([
@@ -154,8 +154,8 @@ describe('an instance that upgrades', () => {
     const [cites] = await app.getNodeRelationships(null, PAGE, { type: 'cites' });
     expect(cites).toMatchObject({ relationshipType: 'cites', node: { id: TARGET } });
     expect(cites.statements[0].properties).toEqual([expect.objectContaining({ name: 'project:weight', value: '3' })]);
-    // A class gives its nodes the fields of the vocabulary its group was.
-    expect((await app.getNodeClassFields(TARGET))!.definitions.map((d) => d.name)).toEqual(['project:phase', 'project:ref', 'project:weight']);
+    // A class gives its nodes the fields of the vocabulary its group was, by its shape.
+    expect((await app.getNodeFields(TARGET, null))!.fields.map((d) => d.name)).toEqual(['project:phase', 'project:ref', 'project:weight']);
   });
 
   it('006.35 a filter and a template name what they named: a property, a relationship type and a class find the same nodes, and the template keeps its keys', async () => {

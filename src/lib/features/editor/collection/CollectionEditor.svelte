@@ -16,7 +16,7 @@
   import { AccessControlPanel } from '#lib/features/nodes/components.ts';
   import { bodyLabel } from '#lib/features/nodes/index.ts';
   import { PagePropertiesDialog, ClassFieldsPanel } from '#lib/features/semantic/components.ts';
-  import { classPropertySlots } from '#lib/features/semantic/index.ts';
+  import { classPropertySlots, fieldSources } from '#lib/features/semantic/index.ts';
   import { Alert, Badge, Button } from '#lib/design-system/index.ts';
   import DeleteCollectionModal from './DeleteCollectionModal.svelte';
   import CollectionConnectModal from './CollectionConnectModal.svelte';
@@ -46,7 +46,7 @@
     onSetNodeClasses,
     locale,
     onSetLocale,
-    classFields = null,
+    nodeFields = null,
     onRename,
     visibility,
     spaceAccessLevel,
@@ -76,8 +76,8 @@
     onSetManualProperties: (props) => onSetManualProperties?.(props) ?? Promise.resolve({ ok: false }),
   });
 
-  const classDefinitions = $derived(classFields?.definitions ?? []);
-  const classSlots = $derived(classPropertySlots(classDefinitions, meta.manualProperties).slots);
+  const offered = $derived(nodeFields?.fields ?? []);
+  const classSlots = $derived(classPropertySlots(offered.filter((f) => f.kind === 'property'), meta.manualProperties).slots);
 
   function setClassField(name: string, value: string) {
     const next = meta.manualProperties.filter((p) => p.name !== name);
@@ -124,12 +124,12 @@
           {/if}
         </section>
       {/if}
-      {#if classFields && classFields.definitions.length > 0}
+      {#if nodeFields && nodeFields.fields.length > 0}
         <ClassFieldsPanel
-          groupLabel={classFields.groups.length === 1 ? classFields.groups[0].label : classFields.classes.map((c) => c.label).join(', ')}
+          groupLabel={fieldSources(nodeFields.fields).length === 1 ? fieldSources(nodeFields.fields)[0].label : nodeFields.classes.map((c) => c.label).join(', ')}
           slots={classSlots}
-          groups={classFields.groups}
-          ownClassIds={classFields.classes.map((c) => c.id)}
+          fields={nodeFields.fields}
+          values={meta.manualProperties}
           onSetField={setClassField}
         />
       {/if}
@@ -197,8 +197,7 @@
   {onSetNodeClasses}
   {locale}
   {onSetLocale}
-  {classDefinitions}
-  classGroups={classFields?.groups ?? []}
+  fields={offered}
   showClassSlots={false}
 />
 

@@ -15,11 +15,11 @@ import {
   appendBlock,
   withPageDoc
 } from '../../src/lib/features/pages/server';
-import { createVocabulary, setManualProperties, upsertPropertyDefinition, type VocabularySeed } from '../../src/lib/features/semantic/server';
+import { createVocabulary, setManualProperties, setShape, upsertPropertyDefinition, type VocabularySeed } from '../../src/lib/features/semantic/server';
 import { upsertRelationshipType, setRelationshipTypeProperties } from '../../src/lib/features/semantic/server';
 import { createDocument } from '../../src/lib/features/documents/server';
 import { setNodeShares, setNodeVisibility } from '../../src/lib/features/nodes/server';
-import { CORE_VOCABULARY_SEED, DOCUMENTS_VOCABULARY_SEED, DOCUMENT_PROPERTY_SEEDS } from '../../src/lib/features/semantic/server';
+import { CORE_VOCABULARY_SEED, DOCUMENTS_VOCABULARY_SEED, DOCUMENT_PROPERTY_SEEDS, DOCUMENT_SHAPE_SEED } from '../../src/lib/features/semantic/server';
 import { getDefaultSpace, setSpaceAccessLevel } from '../../src/lib/features/spaces/server';
 import { createImageAsset } from '../../src/lib/features/media/server';
 import { seedParagraphStylesIfEmpty } from '../../src/lib/features/content/server';
@@ -119,11 +119,11 @@ export async function prepareTestDatabase(): Promise<PreparedSeed> {
 
   // property_definitions is truncated, so the document editor's well-known
   // fields are re-seeded from their runtime twin (schemaSeeds.server.ts). The
-  // document kind of body keeps showing them (body_field_vocabularies), and the
+  // document kind of body's shape names them again, as the migrations made it, and the
   // cascade from nodes empties node_classes and the paragraph styles (through users).
   await seedVocabulary(DOCUMENTS_VOCABULARY_SEED);
   for (const definition of DOCUMENT_PROPERTY_SEEDS) await upsertPropertyDefinition(definition);
-  await db`insert into body_field_vocabularies (body, vocabulary, position) values ('document', 'documents', 0) on conflict do nothing`;
+  await setShape({ body: 'document' }, DOCUMENT_SHAPE_SEED);
   await seedParagraphStylesIfEmpty(db);
   await seedPageLayoutPresetsIfEmpty(db);
 

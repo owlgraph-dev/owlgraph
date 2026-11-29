@@ -132,9 +132,8 @@ export async function updateVocabulary(prefix: string, def: { iri?: string | nul
 }
 
 /**
- * Refused for the instance's own, for one that holds a term or gives a class
- * or a kind of body its fields, and for one whose prefix a stored value's name
- * on a node or an edge still uses.
+ * Refused for the instance's own, for one that holds a term, and for one whose
+ * prefix a stored value's name on a node or an edge still uses.
  */
 export async function deleteVocabulary(prefix: string): Promise<void> {
   if (prefix === OWN_VOCABULARY) throw new CodedError('own_vocabulary', "The instance's own vocabulary cannot be deleted.");

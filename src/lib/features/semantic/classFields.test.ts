@@ -3,40 +3,14 @@
 // This file is part of owlgraph. See LICENSE and PLUGIN-EXCEPTION.md.
 
 import { describe, it, expect } from 'vitest';
-import { classPropertySlots, mergeChainDefinitions } from './classFields';
-
-describe('mergeChainDefinitions — property accumulation down a class chain', () => {
-  const invoice = { slug: 'invoice', definitions: [{ name: 'invoice:number', label: 'Number', datatype: 'text' }] };
-  const documents = {
-    slug: 'documents',
-    definitions: [
-      { name: 'documents:author', label: 'Author', datatype: 'text' },
-      { name: 'documents:abstract', label: 'Abstract', datatype: 'longtext' },
-    ],
-  };
-
-  it('concatenates the chain nearest-first: the own class\'s fields, then the inherited ones', () => {
-    expect(mergeChainDefinitions([invoice, documents]).map((d) => d.name)).toEqual(['invoice:number', 'documents:author', 'documents:abstract']);
-  });
-
-  it('a group attached at two levels contributes once — the nearer occurrence wins', () => {
-    const nearer = { slug: 'documents', definitions: [{ name: 'documents:author', label: 'Author (override)', datatype: 'text' }] };
-    const merged = mergeChainDefinitions([nearer, documents]);
-    expect(merged.map((d) => d.name)).toEqual(['documents:author', 'documents:abstract']);
-    expect(merged[0].label).toBe('Author (override)');
-  });
-
-  it('an empty chain yields no fields', () => {
-    expect(mergeChainDefinitions([])).toEqual([]);
-  });
-});
+import { classPropertySlots } from './classFields';
 
 const defs = [
   { name: 'wp:descriptor', label: 'Descriptor', datatype: 'text' },
   { name: 'wp:abstract', label: 'Abstract', datatype: 'longtext' },
 ];
 
-describe('classPropertySlots — class definitions as presets over the property mechanisms', () => {
+describe('classPropertySlots — a shape’s properties as presets over the property mechanisms', () => {
   it('unclassified (no definitions): everything is a free page-wide property', () => {
     const r = classPropertySlots([], [{ name: 'core:status', value: 'active' }]);
     expect(r.slots).toEqual([]);
