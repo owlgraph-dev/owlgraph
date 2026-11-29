@@ -3,7 +3,8 @@
 owlgraph's agents work through an MCP server (`src/mcp/server.ts`, its own
 process: `npm run mcp`, the compose stack's `mcp` service) over Streamable
 HTTP. Every request carries a bearer token — an API token a person made in
-the app — and the server acts as that token's user: each tool is gated by the
+the app, the token the public API takes too ([api.md](api.md#credentials)) —
+and the server acts as that token's user: each tool is gated by the
 user's role, and a page- or document-scoped tool by the node's visibility, the
 same checks the app makes ([authorization.md](authorization.md#enforcement-in-practice)).
 An agent reads and writes exactly what its user may, nothing else; what it

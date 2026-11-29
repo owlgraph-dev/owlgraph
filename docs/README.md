@@ -87,6 +87,8 @@ The pages live in four folders:
 
 ## Connect agents and other services
 
+- [Public API](architecture/api.md) — the versioned HTTP API: its versions,
+  credentials, allowed origins, limits and description.
 - [MCP](architecture/mcp.md) — the agents' server: its tools, writing a page
   as blocks, reading one.
 - [Writing a plugin](guides/writing-a-plugin.md) — the files of a plugin, a

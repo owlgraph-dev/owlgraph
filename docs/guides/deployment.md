@@ -297,6 +297,18 @@ default is 512 KB). The compose file sets it to `26M` (override via `.env`),
 just above the largest upload the app accepts; the upload endpoints report a
 body over the limit as `413` with the maximum size.
 
+## The public API's origins
+
+A browser app on another origin may call the public API only if the
+operator allows that origin: `API_ALLOWED_ORIGINS`, a list of `http(s)`
+origins separated by commas or spaces
+(`API_ALLOWED_ORIGINS=https://app.example.org https://staging.example.org`).
+An entry that is not exactly an origin — a path, a wildcard — is left out,
+and the startup line counts it as unfit. Unset, no other origin is allowed;
+clients that are not browsers need no allowing. Such a browser calls with a
+token: no other origin is ever sent a session's authority
+([api.md](../architecture/api.md#origins)). A change takes a restart.
+
 ## The base IRI
 
 Every IRI the instance gives out is built on its **base IRI**

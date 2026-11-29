@@ -2226,6 +2226,7 @@
 	"api_error_unauthorized": "Melde dich an, um das zu tun.",
 	"api_error_token_required": "Gib ein gültiges Bearer-Token an. Erstelle eines unter Einstellungen → API-Tokens.",
 	"api_error_forbidden": "Dazu fehlt dir die Berechtigung.",
+	"api_error_origin_not_allowed": "Anfragen von dieser Website sind nicht erlaubt.",
 	"api_error_not_found": "Das gibt es nicht, oder du kannst es nicht öffnen.",
 	"api_error_not_found_page": "Diese Seite gibt es nicht, oder du kannst sie nicht öffnen.",
 	"api_error_not_found_document": "Dieses Dokument gibt es nicht, oder du kannst es nicht öffnen.",

@@ -44,6 +44,7 @@ const EXPECTED = [
   // by this gate.
   '/-/about',
   '/-/license',
+  '/api/v1/openapi.json',
   '/-/node/[id]',
 ];
 

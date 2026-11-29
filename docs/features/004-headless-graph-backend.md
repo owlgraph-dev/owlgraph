@@ -1,7 +1,7 @@
 ---
 status: in-progress
 issue:
-adrs: ['0001', '0002', '0012', '0014', '0020', '0021', '0022', '0024', '0025', '0026', '0027', '0028', '0029', '0030']
+adrs: ['0001', '0002', '0012', '0014', '0020', '0021', '0022', '0024', '0025', '0026', '0027', '0028', '0029', '0030', '0032']
 updated: 2026-11-25
 ---
 
@@ -207,6 +207,10 @@ Identifiers and the source:
     (criteria 15 and 17 to 19).
   - [0030](../adr/0030-a-headless-instance-keeps-settings.md): what a
     headless instance turns off and what it keeps (criteria 1 and 21).
+  - [0032](../adr/0032-the-public-api-runs-in-the-app.md): the API runs in
+    the app, takes a token or the app's own session, is open to the origins
+    the operator allows and limits a client per address, then per person
+    (criteria 2 to 4 and 6).
 - [0002. Authorization is server-enforced and viewer-scoped](../adr/0002-authorization-is-server-enforced-and-viewer-scoped.md):
   the API checks every request as the token's person, and
   [spec 002](002-visibility-and-spaces.md) holds unchanged.
@@ -227,18 +231,28 @@ Identifiers and the source:
 - Tokens travel only over TLS, as the MCP server's do.
 - Whether the API runs in the app's process or in its own, as the MCP server
   does, is the implementation's choice, as long as criterion 2 holds.
+- **Criterion 17's promise holds from the release that declares a version
+  stable** (decision 0032). Until then the version may still change while
+  its endpoints are added.
 
 ## Open questions
 
-None blocks the work.
-
-- Should a client's requests be limited by its token, where they are limited
-  by its address today?
-- From which release does the promise of criterion 17 hold: the first that
-  serves the API, or one that declares it stable?
+None.
 
 ## Implementation notes
 
+- 004.3 is proven for who a token acts as and the role they have now. No
+  endpoint of the version reads a node yet, so their access to each node is
+  not yet proven through the API.
+- 004.17 is proven for the version being part of the address. That within a
+  version a change only adds, and the one before keeps answering, hold from
+  the release that declares v1 stable; the guard on its description comes
+  with that declaration.
+- 004.18: no endpoint of the version takes a body yet. Refusing a body out of
+  shape, naming its field, is proven by the frame's own tests
+  (`src/lib/platform/apiEndpoint.server.test.ts`).
+- 004.21 is proven with the presentation on; an instance cannot turn it off
+  yet.
 - 004.20 is proven where the instance shows pages: the IRI leads to the
   node's address. Leading to the node in the API on a headless instance
   comes with the headless slice.
