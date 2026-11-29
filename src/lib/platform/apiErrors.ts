@@ -90,7 +90,8 @@ export const API_ERRORS = {
   source_fixed: { status: 409, message: (_, o) => m.api_error_source_fixed({}, o) },
   no_source: { status: 409, message: (_, o) => m.api_error_no_source({}, o) },
   plugin_document: { status: 400, message: (_, o) => m.api_error_plugin_document({}, o) },
-  mirrored: { status: 409, message: (_, o) => m.api_error_mirrored({}, o) },
+  // Names the collection's body, which states its members (docs/adr/0024-a-statement-records-its-origin.md).
+  mirrored: { status: 409, message: (_, o) => m.api_error_mirrored({}, o), fields: ['origin'] },
   member_not_found: { status: 404, message: (_, o) => m.api_error_member_not_found({}, o) },
   self_member: { status: 409, message: (_, o) => m.api_error_self_member({}, o) },
   cycle: { status: 409, message: (_, o) => m.api_error_cycle({}, o) },

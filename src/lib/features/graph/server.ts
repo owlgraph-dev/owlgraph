@@ -6,3 +6,4 @@
 // *.server.ts file, so importing this barrel from client code fails the build.
 export * from './edges.server';
 export * from './graph.server';
+export * from './statements.server';

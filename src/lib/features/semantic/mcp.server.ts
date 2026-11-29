@@ -23,9 +23,9 @@ import { localize } from '#lib/platform/i18n/localizedText.ts';
 export function registerSemanticTools({ user, tool, pageTool }: ToolRegistry): void {
   pageTool(
     'get_node_properties',
-    { title: 'Get node properties', description: 'List the semantic properties (name/value pairs from inline {{{name:value}}} annotations) declared on a single page.', inputSchema: { pageId: z.string() } },
+    { title: 'Get node properties', description: "List a page's semantic property values, each once with its `origins`: {kind:'body', nodeId, plugin} for one its content states ({{{name:value}}} annotations), {kind:'direct'} for one set on the page itself.", inputSchema: { pageId: z.string() } },
     'read',
-    async (page) => text(JSON.stringify(await getNodeProperties(page.id), null, 2))
+    async (page) => text(JSON.stringify(await getNodeProperties(page.id, user), null, 2))
   );
 
   tool(
@@ -38,7 +38,7 @@ export function registerSemanticTools({ user, tool, pageTool }: ToolRegistry): v
     'page:read',
     async ({ name, value }) => {
       const readable = await readablePageIds(user);
-      const rows = (await findPagesByProperty(name, value)).filter((r) => readable.has(r.id));
+      const rows = (await findPagesByProperty(name, value, user)).filter((r) => readable.has(r.id));
       return text(JSON.stringify(rows, null, 2));
     }
   );

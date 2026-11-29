@@ -88,7 +88,7 @@ test.describe("a Nextcloud collection's own page", () => {
     await configure(page.request, mock.origin);
     const first = await shareCollection(page.request);
     const second = await shareCollection(page.request, newShare({ name: 'Archiv', files: { 'z.txt': { content: 'Z', mime: 'text/plain', fileid: 539 } } }));
-    await db.begin((sql) => addMember(sql, first.id, second.id));
+    await db.begin((sql) => addMember(sql, first.id, second.id, { kind: 'direct' }));
 
     await page.goto(first.href);
     await expect(rows(page)).toHaveText(['a.txt', 'b.txt', 'Bericht.pdf']);

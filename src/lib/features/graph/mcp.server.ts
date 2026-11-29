@@ -5,10 +5,18 @@
 // Viewer scoping is the domain functions' own (readableNodes); none is added here.
 import { z } from 'zod';
 import type { ToolRegistry } from '../../../mcp/registry';
-import { text } from '../../../mcp/registry';
+import { errText, text } from '../../../mcp/registry';
 import { edgeDirectionEnum } from '#lib/features/query/server.ts';
 import { getOutgoingEdges, getIncomingEdges } from '#lib/features/graph/server.ts';
-import { getNodeRelationships } from '#lib/features/graph/server.ts';
+import { getNodeRelationships, removeRelationship, stateRelationship } from '#lib/features/graph/server.ts';
+import { isCodedError } from '#lib/platform/codedError.ts';
+
+/** A refusal as the tool's error: its words, and for a body's statement the body that states it. */
+function refused(e: unknown) {
+  if (!isCodedError(e)) throw e;
+  const origin = (e.details as { origin?: unknown }).origin;
+  return errText(origin ? `${e.message} ${JSON.stringify({ code: e.code, origin })}` : `${e.message} (${e.code})`);
+}
 
 export function registerGraphTools({ user, tool, pageTool }: ToolRegistry): void {
   pageTool(
@@ -30,7 +38,7 @@ export function registerGraphTools({ user, tool, pageTool }: ToolRegistry): void
     {
       title: 'Get relationships',
       description:
-        "List a node's TYPED edges (relationship_type is set) — the typed-edge analogue of get_edges/get_incoming_edges, which list a page's edges without their types. Returns each edge's relationship type, label, inverse label, edge properties, and the connected node's identity (id/type/title/url), scoped to what you can read. Omit `type` to see every typed relationship in use on this node — that's the discovery path if you don't have access to list_relationship_types (editor/admin only). Follow up with get_page/get_document_text on a result's node.id, or feed it into traverse for multi-hop walks.",
+        "List a node's TYPED relationships (relationship_type is set) — the typed analogue of get_edges/get_incoming_edges, which list a page's edges without their types. Returns each relationship once: its type, label, inverse label, the connected node's identity (id/body/title/url), and its `statements` — where it comes from, each with the properties that statement gives it: `origin` is {kind:'direct'} (stated with set_relationship) or {kind:'body', nodeId, plugin} (stated by that node's body, a page's content say). Scoped to what you can read: a relationship whose other end, or whose stating body, you cannot read is left out. Omit `type` to see every typed relationship in use on this node — that's the discovery path if you don't have access to list_relationship_types (editor/admin only). Follow up with get_page/get_document_text on a result's node.id, or feed it into traverse for multi-hop walks.",
       inputSchema: {
         nodeId: z.string(),
         type: z.string().optional(),
@@ -41,5 +49,47 @@ export function registerGraphTools({ user, tool, pageTool }: ToolRegistry): void
     'page:read',
     async ({ nodeId, type, direction, limit }) =>
       text(JSON.stringify(await getNodeRelationships(user, nodeId, { type, direction, limit }), null, 2))
+  );
+
+  tool(
+    'set_relationship',
+    {
+      title: 'Set a relationship',
+      description:
+        "State a typed relationship directly, without writing content: from `sourceId`, a node you may change, to `targetId`, a node you may read, of relationship type `type` (a relationship_types slug; see `schema` or list_relationship_types), with `properties` on it ({name, value} each; replaces those of an earlier direct statement of it). A relationship a page's content states as well is kept beside it, and stays whatever the page says later. `contains`, a collection's membership, is not stated this way.",
+      inputSchema: {
+        sourceId: z.string(),
+        targetId: z.string(),
+        type: z.string(),
+        properties: z.array(z.object({ name: z.string(), value: z.string() })).optional(),
+      },
+    },
+    'page:write',
+    async ({ sourceId, targetId, type, properties }) => {
+      try {
+        return text(JSON.stringify(await stateRelationship(user, { sourceId, targetId, relationshipType: type, properties }), null, 2));
+      } catch (e) {
+        return refused(e);
+      }
+    }
+  );
+
+  tool(
+    'remove_relationship',
+    {
+      title: 'Remove a relationship',
+      description:
+        "Remove the relationship of type `type` from `sourceId` to `targetId` that was stated directly (with set_relationship). One only a node's body states — a page's content, a mirrored collection — is refused with the body that states it: change that body instead.",
+      inputSchema: { sourceId: z.string(), targetId: z.string(), type: z.string() },
+    },
+    'page:write',
+    async ({ sourceId, targetId, type }) => {
+      try {
+        await removeRelationship(user, { sourceId, targetId, relationshipType: type });
+        return text(JSON.stringify({ removed: true }));
+      } catch (e) {
+        return refused(e);
+      }
+    }
   );
 }

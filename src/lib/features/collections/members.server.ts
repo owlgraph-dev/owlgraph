@@ -4,7 +4,9 @@
 
 // One `contains` edge per member (docs/architecture/semantic-layer.md, "Collections"). Its
 // type and properties are ordinary schema rows created on first use, not by a
-// migration, so they come back after a truncate or an admin's delete.
+// migration, so they come back after a truncate or an admin's delete. A
+// curated collection's members are stated directly; a mirrored collection's by
+// the collection's body, its plugin's (docs/adr/0024-a-statement-records-its-origin.md).
 // Every curated change runs under the collection's row lock and touches only
 // members the editor may read; one they may not read is never moved or counted.
 import { createHash } from 'node:crypto';
@@ -12,11 +14,11 @@ import { db, type TxSql } from '#lib/platform/db.server.ts';
 import { localize, type LocalizedText } from '#lib/platform/i18n/localizedText.ts';
 import { parseLocalizedText } from '#lib/platform/i18n/localizedText.server.ts';
 import type { SessionUser } from '#lib/features/auth/server.ts';
-import { nodePath } from '#lib/features/nodes/index.ts';
+import { DIRECT_ORIGIN, nodePath, originColumns, type StatementOrigin } from '#lib/features/nodes/index.ts';
 import { LOCALIZED_TEXT_DATATYPE, MEMBERSHIP_PROPERTY_GROUP, MEMBERSHIP_RELATIONSHIP } from '#lib/features/semantic/index.ts';
 import { pluginLabel } from '#lib/plugins/index.ts';
 import type { BodyKind } from '#lib/features/nodes/server.ts';
-import { readableNodes, spaceJoin, spaceSlugColumn } from '#lib/features/nodes/server.ts';
+import { readableNodes, readableOrigin, spaceJoin, spaceSlugColumn } from '#lib/features/nodes/server.ts';
 import { compareMembers, isReorderOf, mergeVisibleOrder, nextPosition, positionOf } from './members';
 import type { CollectionMember } from './types';
 import { CodedError } from '#lib/platform/codedError.ts';
@@ -65,25 +67,29 @@ async function ensureContainsType(sql: TxSql): Promise<void> {
 }
 
 /**
- * Adds at the end, or leaves an existing member where it is. Locks the
- * collection row in the caller's transaction, so two members added at once
- * never share a position.
+ * Adds at the end, or leaves an existing member where it is, its membership
+ * stated from `origin`: directly by an editor, by the collection's body for
+ * its plugin. Locks the collection row in the caller's transaction, so two
+ * members added at once never share a position.
  */
-export async function addMember(sql: TxSql, collectionId: string, nodeId: string): Promise<{ edgeId: string; position: number; added: boolean }> {
+export async function addMember(sql: TxSql, collectionId: string, nodeId: string, origin: StatementOrigin): Promise<{ edgeId: string; position: number; added: boolean }> {
   await ensureContainsType(sql);
   const [locked] = await sql`select id from collections where id = ${collectionId} for update`;
   if (!locked) throw new CodedError('not_found', 'Collection not found');
+  const { origin_node_id, origin_plugin } = originColumns(origin);
   const [existing] = await sql<{ id: string; value: string | null }[]>`
     select l.id, lp.value from edges l
     left join edge_properties lp on lp.edge_id = l.id and lp.name = ${POSITION_PROPERTY}
-    where l.source_id = ${collectionId} and l.target_id = ${nodeId} and l.relationship_type = ${CONTAINS}`;
+    where l.source_id = ${collectionId} and l.target_id = ${nodeId} and l.relationship_type = ${CONTAINS}
+      and l.origin_node_id is not distinct from ${origin_node_id}`;
   if (existing) return { edgeId: existing.id, position: positionOf(existing.value) ?? 0, added: false };
   const held = await sql<{ value: string }[]>`
     select lp.value from edges l join edge_properties lp on lp.edge_id = l.id and lp.name = ${POSITION_PROPERTY}
     where l.source_id = ${collectionId} and l.relationship_type = ${CONTAINS}`;
   const position = nextPosition(held.map((h) => h.value));
   const [link] = await sql<{ id: string }[]>`
-    insert into edges (source_id, target_id, relationship_type) values (${collectionId}, ${nodeId}, ${CONTAINS}) returning id`;
+    insert into edges (source_id, target_id, relationship_type, origin_node_id, origin_plugin)
+    values (${collectionId}, ${nodeId}, ${CONTAINS}, ${origin_node_id}, ${origin_plugin}) returning id`;
   await sql`insert into edge_properties (edge_id, name, value) values (${link.id}, ${POSITION_PROPERTY}, ${String(position)})`;
   return { edgeId: link.id, position, added: true };
 }
@@ -133,7 +139,7 @@ export async function memberDocumentsOf(collectionId: string, plugin: string, us
     join documents d on d.id = n.id
     left join edge_properties lp on lp.edge_id = l.id and lp.name = ${POSITION_PROPERTY}
     where l.source_id = ${collectionId} and l.relationship_type = ${CONTAINS}
-      and d.plugin = ${plugin} and ${readableNodes(user, 'n')}`;
+      and d.plugin = ${plugin} and ${readableNodes(user, 'n')} and ${readableOrigin(user, 'l')}`;
   return rows.map((r) => ({ ...r, position: positionOf(r.position) })).sort(compareMembers);
 }
 
@@ -181,7 +187,8 @@ export async function membersOfMany(collectionIds: readonly string[], user: Sess
     join nodes n on n.id = l.target_id ${db.unsafe(spaceJoin('n'))}
     left join documents d on d.id = n.id and d.source = 'plugin'
     left join collections mc on mc.id = n.id
-    where l.source_id = any(${[...collectionIds]}::uuid[]) and l.relationship_type = ${CONTAINS} and ${readableNodes(user, 'n')}`;
+    where l.source_id = any(${[...collectionIds]}::uuid[]) and l.relationship_type = ${CONTAINS}
+      and ${readableNodes(user, 'n')} and ${readableOrigin(user, 'l')}`;
   for (const r of rows) {
     const labelText = labelOf(r.label);
     read.get(r.collection_id)?.push({
@@ -243,15 +250,20 @@ const MEMBERSHIP_MESSAGES: Record<MembershipCode, string> = {
 };
 
 /** The refusal of one membership change. */
-function membershipRefused(code: MembershipCode): CodedError {
-  return new CodedError(code, MEMBERSHIP_MESSAGES[code]);
+function membershipRefused(code: MembershipCode, details: Record<string, unknown> = {}): CodedError {
+  return new CodedError(code, MEMBERSHIP_MESSAGES[code], details);
+}
+
+/** A mirrored collection's members are stated by its body, its plugin's: the refusal names that origin. */
+export function mirroredOrigin(collection: { id: string; plugin: string }): StatementOrigin {
+  return { kind: 'body', nodeId: collection.id, plugin: collection.plugin };
 }
 
 /** Refuses a missing or a mirrored collection. */
 async function lockCurated(sql: TxSql, collectionId: string): Promise<void> {
   const [row] = await sql<{ plugin: string | null }[]>`select plugin from collections where id = ${collectionId} for update`;
   if (!row) throw membershipRefused('not_found');
-  if (row.plugin !== null) throw membershipRefused('mirrored');
+  if (row.plugin !== null) throw membershipRefused('mirrored', { origin: mirroredOrigin({ id: collectionId, plugin: row.plugin }) });
 }
 
 /**
@@ -340,7 +352,7 @@ export async function addCuratedMember(collectionId: string, nodeId: string, use
       const nesting = await nestingOf(sql, collectionId, nodeId);
       if (nesting !== 'ok') throw membershipRefused(nesting);
     }
-    const { added } = await addMember(sql, collectionId, nodeId);
+    const { added } = await addMember(sql, collectionId, nodeId, DIRECT_ORIGIN);
     return { added };
   });
 }
@@ -348,7 +360,7 @@ export async function addCuratedMember(collectionId: string, nodeId: string, use
 /** Refuses a member the editor may not read. */
 async function editableMember(sql: TxSql, collectionId: string, nodeId: string, user: SessionUser | null): Promise<string> {
   const [link] = await sql<{ id: string }[]>`
-    select id from edges where source_id = ${collectionId} and target_id = ${nodeId} and relationship_type = ${CONTAINS}`;
+    select id from edges where source_id = ${collectionId} and target_id = ${nodeId} and relationship_type = ${CONTAINS} and origin_node_id is null`;
   if (!link || !(await readableOf(sql, user, [nodeId])).has(nodeId)) throw membershipRefused('member_not_found');
   return link.id;
 }

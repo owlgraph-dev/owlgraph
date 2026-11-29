@@ -7,8 +7,8 @@
 import { db, type TxSql } from '#lib/platform/db.server.ts';
 import { labelCache, localize, hasText, type LocalizedText } from '#lib/platform/i18n/localizedText.ts';
 import * as m from '#lib/paraglide/messages.js';
-import { nodePath, type RelationshipGroupView } from '#lib/features/nodes/index.ts';
-import { spaceJoin, spaceSlugColumn, readableNodes, type BodyKind } from '#lib/features/nodes/server.ts';
+import { nodePath, originOf, type RelationshipGroupView, type StatementOrigin } from '#lib/features/nodes/index.ts';
+import { spaceJoin, spaceSlugColumn, readableNodes, readableOrigin, type BodyKind } from '#lib/features/nodes/server.ts';
 import type { SessionUser } from '#lib/features/auth/server.ts';
 import { clampFirst } from '#lib/platform/pagination.ts';
 import { getExistingRelationshipTypeSlugs } from '#lib/features/semantic/server.ts';
@@ -54,15 +54,16 @@ export async function applyEdgeProperties(sql: TxSql, edgeId: string, properties
   }
 }
 
-// A node's typed edges (MCP get_relationships); untyped edges are getOutgoingEdges/getIncomingEdges'.
+// A node's typed relationships (MCP get_relationships), each once with every
+// statement of it: its origin and the properties that statement gives it;
+// untyped edges are getOutgoingEdges/getIncomingEdges'.
 export interface RelationshipEdge {
-  edgeId: string;
   direction: 'outgoing' | 'incoming';
   relationshipType: string;
   relationshipLabel: string;
   inverseLabel: string | null;
   node: TraversalNodeHit;
-  properties: { name: string; label: string; value: string }[];
+  statements: { origin: StatementOrigin; properties: { name: string; label: string; value: string }[] }[];
 }
 
 function edgeDirectionPredicate(nodeId: string, direction: EdgeDirection | undefined) {
@@ -88,46 +89,57 @@ export async function getNodeRelationships(
   const typePred = opts?.type ? db`and l.relationship_type = ${opts.type}` : db``;
   const limit = clampFirst(opts?.limit);
 
+  // The limit counts relationships, not statements: the window ranks each
+  // relationship's statements, and the first `limit` relationships are kept.
   const rows = await db<{
     edge_id: string;
     source_id: string;
+    target_id: string;
     counterpart_id: string;
     relationship_type: string;
     relationship_label: LocalizedText;
     inverse_label: LocalizedText | null;
+    origin_node_id: string | null;
+    origin_plugin: string | null;
   }[]>`
-    select l.id as edge_id, l.source_id,
-      (case when l.source_id = ${nodeId} then l.target_id else l.source_id end) as counterpart_id,
-      l.relationship_type, rt.label as relationship_label, rt.inverse_label
-    from edges l
-    join relationship_types rt on rt.slug = l.relationship_type
-    join nodes c on c.id = (case when l.source_id = ${nodeId} then l.target_id else l.source_id end)
-    where l.relationship_type is not null
-      and (${edgeDirectionPredicate(nodeId, opts?.direction)})
-      ${typePred}
-      and ${readableNodes(user, 'c')}
-    limit ${limit}`;
+    select * from (
+      select l.id as edge_id, l.source_id, l.target_id,
+        (case when l.source_id = ${nodeId} then l.target_id else l.source_id end) as counterpart_id,
+        l.relationship_type, rt.label as relationship_label, rt.inverse_label, l.origin_node_id, l.origin_plugin,
+        dense_rank() over (order by l.relationship_type, l.source_id, l.target_id) as relationship_rank
+      from edges l
+      join relationship_types rt on rt.slug = l.relationship_type
+      join nodes c on c.id = (case when l.source_id = ${nodeId} then l.target_id else l.source_id end)
+      where l.relationship_type is not null
+        and (${edgeDirectionPredicate(nodeId, opts?.direction)})
+        ${typePred}
+        and ${readableNodes(user, 'c')} and ${readableOrigin(user, 'l')}
+    ) ranked
+    where relationship_rank <= ${limit}
+    order by relationship_rank, origin_node_id nulls first, edge_id`;
 
   const propsByEdgeId = await getEdgeProperties(rows.map((r) => r.edge_id));
-  const nodes = await hydrateContentNodes(rows.map((r) => r.counterpart_id));
+  const nodes = await hydrateContentNodes([...new Set(rows.map((r) => r.counterpart_id))]);
   const nodeById = new Map(nodes.map((n) => [n.id, n]));
   const label = labelCache();
 
-  return rows
-    .map((r): RelationshipEdge | null => {
-      const node = nodeById.get(r.counterpart_id);
-      if (!node) return null;
-      return {
-        edgeId: r.edge_id,
-        direction: r.source_id === nodeId ? 'outgoing' : 'incoming',
-        relationshipType: r.relationship_type,
-        relationshipLabel: label(r.relationship_type, r.relationship_label),
-        inverseLabel: hasText(r.inverse_label) ? localize(r.inverse_label, '') : null,
-        node,
-        properties: propsByEdgeId.get(r.edge_id) ?? [],
-      };
-    })
-    .filter((e): e is RelationshipEdge => e != null);
+  const relationships = new Map<string, RelationshipEdge>();
+  for (const r of rows) {
+    const node = nodeById.get(r.counterpart_id);
+    if (!node) continue;
+    const key = `${r.relationship_type} ${r.source_id} ${r.target_id}`;
+    const found = relationships.get(key) ?? {
+      direction: r.source_id === nodeId ? 'outgoing' : 'incoming',
+      relationshipType: r.relationship_type,
+      relationshipLabel: label(r.relationship_type, r.relationship_label),
+      inverseLabel: hasText(r.inverse_label) ? localize(r.inverse_label, '') : null,
+      node,
+      statements: [],
+    };
+    found.statements.push({ origin: originOf(r), properties: propsByEdgeId.get(r.edge_id) ?? [] });
+    relationships.set(key, found);
+  }
+  return [...relationships.values()];
 }
 
 // The relationships in a node page's header: edges with a readable counterpart,
@@ -160,14 +172,15 @@ export async function relationshipGroups(
         count(*) over (partition by e.relationship_type, e.direction)::int as total,
         row_number() over (partition by e.relationship_type, e.direction order by lower(e.title), e.id) as rank
       from (
-        select l.relationship_type,
+        -- A relationship stated more than once is one counterpart.
+        select distinct l.relationship_type,
           case when l.source_id = ${nodeId} then 'outgoing' else 'incoming' end as direction,
           c.id, c.body, c.slug, ${db.unsafe(spaceSlugColumn())}, c.title
         from edges l
         join nodes c on c.id = (case when l.source_id = ${nodeId} then l.target_id else l.source_id end)
         ${db.unsafe(spaceJoin('c'))}
         where (l.source_id = ${nodeId} or l.target_id = ${nodeId})
-          and ${readableNodes(user, 'c')}
+          and ${readableNodes(user, 'c')} and ${readableOrigin(user, 'l')}
           and (l.relationship_type is not null or l.target_id = ${nodeId})
           and (${membership}::text is null or l.relationship_type is distinct from ${membership}
             or (l.target_id = ${nodeId} and c.body = 'collection'))

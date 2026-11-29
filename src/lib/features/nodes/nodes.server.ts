@@ -283,6 +283,17 @@ export function readableNodes(user: { id: string; role: string } | null, alias: 
   )`;
 }
 
+// A statement is readable only if every node it rests on is
+// (docs/adr/0024-a-statement-records-its-origin.md): the caller checks the
+// nodes it is about; this is the node whose body stated it, under `alias`'s
+// origin_node_id. A direct statement rests on no other node.
+export function readableOrigin(user: { id: string; role: string } | null, alias: string): postgres.Fragment {
+  if (!IDENT_RE.test(alias)) throw new Error(`readableOrigin: invalid alias "${alias}"`);
+  if (user?.role === 'admin') return db`(true)`;
+  const origin = db.unsafe(`${alias}.origin_node_id`);
+  return db`(${origin} is null or exists (select 1 from nodes origin_node where origin_node.id = ${origin} and ${readableNodes(user, 'origin_node')}))`;
+}
+
 /** A node a picker offers: its kind of body, where it sits — its space, by name — and its address's parts. */
 export interface NodeSearchHit {
   id: string;

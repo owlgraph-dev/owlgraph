@@ -11,6 +11,7 @@ import { connectAs, jsonOf } from '#tests/integration/mcp.ts';
 import { userOf } from '#tests/integration/users.ts';
 import { createCollection } from './server';
 import { addMember } from './members.server';
+import { DIRECT_ORIGIN } from '#lib/features/nodes/index.ts';
 
 async function seeded() {
   const admin = await userOf('admin');
@@ -18,8 +19,8 @@ async function seeded() {
   const second = await createLinkDocument({ url: 'https://example.org/second', title: 'Second member', createdBy: admin.id, user: admin });
   const c = await createCollection({ title: 'Agents’ collection', createdBy: admin.id, user: admin });
   await db.begin(async (sql) => {
-    await addMember(sql, c.id, first.id);
-    await addMember(sql, c.id, second.id);
+    await addMember(sql, c.id, first.id, DIRECT_ORIGIN);
+    await addMember(sql, c.id, second.id, DIRECT_ORIGIN);
   });
   return { ...c, first, second };
 }
@@ -46,7 +47,7 @@ describe('a collection', () => {
     const admin = await userOf('admin');
     const c = await createCollection({ title: 'Embedded collection', createdBy: admin.id, user: admin });
     const member = await createPage('Notiz zitronenbaum', admin);
-    await db.begin((sql) => addMember(sql, c.id, member.id));
+    await db.begin((sql) => addMember(sql, c.id, member.id, DIRECT_ORIGIN));
     const embeddingPage = await createPage('Host page', admin);
     await saveDoc(embeddingPage.id, { type: 'doc', content: [{ type: 'collectionBlock', attrs: { blockId: 'embedded', nodeId: c.id } }] });
 

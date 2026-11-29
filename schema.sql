@@ -274,7 +274,11 @@ CREATE TABLE public.edges (
     target_id uuid NOT NULL,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     relationship_type text,
-    CONSTRAINT edges_no_self_check CHECK ((source_id <> target_id))
+    origin_node_id uuid,
+    origin_plugin text,
+    CONSTRAINT edges_no_self_check CHECK ((source_id <> target_id)),
+    CONSTRAINT edges_origin_plugin_body_check CHECK (((origin_plugin IS NULL) OR (origin_node_id IS NOT NULL))),
+    CONSTRAINT edges_origin_plugin_format_check CHECK (((origin_plugin IS NULL) OR (origin_plugin ~ '^[a-z][a-z0-9-]{1,31}$'::text)))
 );
 
 
@@ -353,7 +357,11 @@ CREATE TABLE public.nav_tree_entries (
 
 CREATE TABLE public.node_class_statements (
     node_id uuid NOT NULL,
-    class_id uuid NOT NULL
+    class_id uuid NOT NULL,
+    origin_node_id uuid,
+    origin_plugin text,
+    CONSTRAINT node_class_statements_origin_plugin_body_check CHECK (((origin_plugin IS NULL) OR (origin_node_id IS NOT NULL))),
+    CONSTRAINT node_class_statements_origin_plugin_format_check CHECK (((origin_plugin IS NULL) OR (origin_plugin ~ '^[a-z][a-z0-9-]{1,31}$'::text)))
 );
 
 
@@ -384,7 +392,10 @@ CREATE TABLE public.node_properties (
     node_id uuid NOT NULL,
     name text NOT NULL,
     value text NOT NULL,
-    source text DEFAULT 'inline'::text NOT NULL
+    origin_node_id uuid,
+    origin_plugin text,
+    CONSTRAINT node_properties_origin_plugin_body_check CHECK (((origin_plugin IS NULL) OR (origin_node_id IS NOT NULL))),
+    CONSTRAINT node_properties_origin_plugin_format_check CHECK (((origin_plugin IS NULL) OR (origin_plugin ~ '^[a-z][a-z0-9-]{1,31}$'::text)))
 );
 
 
@@ -918,14 +929,6 @@ ALTER TABLE ONLY public.nav_tree_entries
 
 
 --
--- Name: node_class_statements node_class_statements_pkey; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.node_class_statements
-    ADD CONSTRAINT node_class_statements_pkey PRIMARY KEY (node_id, class_id);
-
-
---
 -- Name: node_classes node_classes_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1273,6 +1276,13 @@ CREATE INDEX edge_properties_name_value_idx ON public.edge_properties USING btre
 
 
 --
+-- Name: edges_origin_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX edges_origin_idx ON public.edges USING btree (origin_node_id) WHERE (origin_node_id IS NOT NULL);
+
+
+--
 -- Name: edges_relationship_type_idx; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -1280,10 +1290,10 @@ CREATE INDEX edges_relationship_type_idx ON public.edges USING btree (relationsh
 
 
 --
--- Name: edges_source_target_type_idx; Type: INDEX; Schema: public; Owner: -
+-- Name: edges_source_target_type_origin_idx; Type: INDEX; Schema: public; Owner: -
 --
 
-CREATE UNIQUE INDEX edges_source_target_type_idx ON public.edges USING btree (source_id, target_id, COALESCE(relationship_type, ''::text));
+CREATE UNIQUE INDEX edges_source_target_type_origin_idx ON public.edges USING btree (source_id, target_id, COALESCE(relationship_type, ''::text), COALESCE(origin_node_id, '00000000-0000-0000-0000-000000000000'::uuid));
 
 
 --
@@ -1336,6 +1346,13 @@ CREATE INDEX node_class_statements_class_idx ON public.node_class_statements USI
 
 
 --
+-- Name: node_class_statements_node_class_origin_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX node_class_statements_node_class_origin_idx ON public.node_class_statements USING btree (node_id, class_id, COALESCE(origin_node_id, '00000000-0000-0000-0000-000000000000'::uuid));
+
+
+--
 -- Name: node_classes_parent_idx; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -1354,6 +1371,20 @@ CREATE INDEX node_properties_name_value_idx ON public.node_properties USING btre
 --
 
 CREATE INDEX node_properties_node_idx ON public.node_properties USING btree (node_id);
+
+
+--
+-- Name: node_properties_node_name_value_origin_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX node_properties_node_name_value_origin_idx ON public.node_properties USING btree (node_id, name, value, COALESCE(origin_node_id, '00000000-0000-0000-0000-000000000000'::uuid));
+
+
+--
+-- Name: node_properties_origin_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX node_properties_origin_idx ON public.node_properties USING btree (origin_node_id) WHERE (origin_node_id IS NOT NULL);
 
 
 --
@@ -1579,6 +1610,14 @@ ALTER TABLE ONLY public.edge_properties
 
 
 --
+-- Name: edges edges_origin_node_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.edges
+    ADD CONSTRAINT edges_origin_node_fkey FOREIGN KEY (origin_node_id) REFERENCES public.nodes(id) ON DELETE CASCADE;
+
+
+--
 -- Name: edges edges_relationship_type_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1667,6 +1706,14 @@ ALTER TABLE ONLY public.node_class_statements
 
 
 --
+-- Name: node_class_statements node_class_statements_origin_node_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.node_class_statements
+    ADD CONSTRAINT node_class_statements_origin_node_fkey FOREIGN KEY (origin_node_id) REFERENCES public.nodes(id) ON DELETE CASCADE;
+
+
+--
 -- Name: node_classes node_classes_overview_node_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1696,6 +1743,14 @@ ALTER TABLE ONLY public.node_classes
 
 ALTER TABLE ONLY public.node_properties
     ADD CONSTRAINT node_properties_node_id_fkey FOREIGN KEY (node_id) REFERENCES public.nodes(id) ON DELETE CASCADE;
+
+
+--
+-- Name: node_properties node_properties_origin_node_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.node_properties
+    ADD CONSTRAINT node_properties_origin_node_fkey FOREIGN KEY (origin_node_id) REFERENCES public.nodes(id) ON DELETE CASCADE;
 
 
 --

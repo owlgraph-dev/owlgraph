@@ -332,7 +332,25 @@ neither moves nor reveals it. Every list of members — the collection's page,
 its editor, `get_collection` — counts and numbers the members its reader may
 read, from 1, so a gap never gives a hidden member away. A mirrored
 collection's members come from its integration's source and refuse an
-editor's change.
+editor's change (`409 mirrored`), naming the collection's body as their
+origin.
+
+## What a statement rests on
+
+A statement — a property value, a relationship, a class a node states — is
+read only by whoever may read every node it rests on: the node it is about,
+for a relationship the node at its other end, and the node whose body stated
+it ([semantic-layer.md](semantic-layer.md#where-a-statement-comes-from)).
+`readableOrigin` (`src/lib/features/nodes/nodes.server.ts`) is the check on
+the origin, beside the visibility predicate on the nodes. A statement the
+viewer may not read is absent for them: a node's values and relationships
+leave it out, no filter matches by it, no traversal walks it, the graph draws
+no edge of it and no count takes it. Admins read every statement.
+
+Stating a relationship directly is a write on the node it starts from: the
+node a caller may not read is not found, one they read and may not change is
+forbidden, and a node at the other end they may not read is not found
+either. A statement a body made changes only through that body.
 
 ## What a page embeds
 

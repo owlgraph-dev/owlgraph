@@ -10,7 +10,7 @@ import { logEvent, logger, timed } from '#lib/platform/logger.server.ts';
 import { db } from '#lib/platform/db.server.ts';
 import { labelCache } from '#lib/platform/i18n/localizedText.ts';
 import type { SessionUser } from '#lib/features/auth/server.ts';
-import { readableNodes, spaceJoin, spaceSlugColumn } from '#lib/features/nodes/server.ts';
+import { readableNodes, readableOrigin, spaceJoin, spaceSlugColumn } from '#lib/features/nodes/server.ts';
 import { filterFragment, edgePropertyPredicate } from './filterSql.server';
 import type { EdgeConditionInput, EdgeDirection, NodeFilterInput } from './nodeFilter';
 import type { TraversalStartInput, TraversalStepInput, TraversalQueryInput } from './traversal';
@@ -56,7 +56,7 @@ async function runOneHop(
         case when l.source_id = any(${frontierIds}::uuid[]) then l.source_id else l.target_id end as via_id,
         case when l.source_id = any(${frontierIds}::uuid[]) then l.target_id else l.source_id end as candidate_id
       from edges l
-      where l.relationship_type = ${edge.type} and (${dirPred}) ${propPred}
+      where l.relationship_type = ${edge.type} and (${dirPred}) ${propPred} and ${readableOrigin(user, 'l')}
     ) hop
     join nodes c on c.id = hop.candidate_id
     where not (hop.candidate_id = any(${visitedArr}::uuid[]))
@@ -82,6 +82,7 @@ async function runOneHop(
 
 // A separate pass: runOneHop's candidates stay unfiltered for walking on.
 async function applyTargetFilter(
+  user: SessionUser | null,
   candidateIds: string[],
   targetFilter: NodeFilterInput,
   datatypes: Map<string, string>
@@ -89,7 +90,7 @@ async function applyTargetFilter(
   if (candidateIds.length === 0) return new Set();
   const rows = await db<{ id: string }[]>`
     select n.id from nodes n
-    where n.id = any(${candidateIds}::uuid[]) and (${filterFragment(targetFilter, datatypes, 'n')})`;
+    where n.id = any(${candidateIds}::uuid[]) and (${filterFragment(targetFilter, datatypes, 'n', user)})`;
   return new Set(rows.map((r) => r.id));
 }
 
@@ -113,7 +114,7 @@ async function runStep(
     for (const id of candidateIds) visited.add(id);
     currentWalk = candidateIds;
 
-    const passing = step.targetFilter ? await applyTargetFilter(candidateIds, step.targetFilter, datatypes) : new Set(candidateIds);
+    const passing = step.targetFilter ? await applyTargetFilter(user, candidateIds, step.targetFilter, datatypes) : new Set(candidateIds);
     for (const id of passing) {
       if (stepOutput.size >= MAX_STEP_ACCUMULATED) {
         logEvent(logger, 'query.limit_hit', {
@@ -146,7 +147,7 @@ async function resolveStartIds(
   }
   const rows = await db<{ id: string }[]>`
     select n.id from nodes n
-    where (${filterFragment(start.filter!, datatypes, 'n')}) and ${readableNodes(user, 'n')}
+    where (${filterFragment(start.filter!, datatypes, 'n', user)}) and ${readableNodes(user, 'n')}
     limit ${MAX_START_NODE_IDS}`;
   if (rows.length >= MAX_START_NODE_IDS) {
     logEvent(logger, 'query.limit_hit', {

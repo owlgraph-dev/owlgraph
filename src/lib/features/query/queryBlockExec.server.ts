@@ -93,7 +93,7 @@ async function runOne(user: SessionUser | null, attrs: QueryBlockAttrs, pageId: 
     const [spaceLabels, creatorLabels] = await Promise.all([resolveSpaceLabels(spaceIds), resolveUserLabels(creatorIds)]);
     const items = await Promise.all(
       nodes.map(async (n: ContentNodeHit): Promise<QueryBlockResultItem> => {
-        const pageProps = await getNodeProperties(n.id);
+        const pageProps = await getNodeProperties(n.id, user);
         const properties = pageProps.map((a) => ({ name: a.name, value: a.value }));
         return {
           id: n.id,

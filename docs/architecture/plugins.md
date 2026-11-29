@@ -193,7 +193,10 @@ for its own routes is kept there, once, whatever the plugin does.
   with no credential, which each viewer reads with their own connection. A
   node made this way is never wider than what it is made from: it takes the
   page's own visibility (a member, the collection's), so a share connected
-  on a restricted page is restricted too.
+  on a restricted page is restricted too. A membership the host adds is
+  stated by the collection's body, the plugin's
+  ([semantic-layer.md](semantic-layer.md#where-a-statement-comes-from)),
+  and stays with that origin while the plugin is turned off or gone.
   Asking twice for the same file makes one node — one per collection, or one
   per space beside a page — decided under a lock on the collection, or on
   the space and the file. Whether the viewer may make one beside a page

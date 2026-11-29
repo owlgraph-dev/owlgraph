@@ -30,6 +30,45 @@ with how many times it occurs on them. A name only content hidden from the
 caller carries is neither named nor counted, as with
 [tags](#querying-by-tag).
 
+## Where a statement comes from
+
+A **statement** is one fact the graph holds: a property value, a
+relationship, a class a node states. Each has exactly one **origin**
+([decision 0024](../adr/0024-a-statement-records-its-origin.md)):
+
+- **direct** — stated by someone through the app or the API: a page-wide
+  value, a class given to a node, a curated collection's member, a
+  relationship stated with MCP's `set_relationship`;
+- **a node's body** — stated by what the node holds, recorded as that node
+  and the plugin its kind of body comes from, none for a kind the core holds
+  itself. A page's body states the values its content marks
+  (`{{{name:value}}}`) and the links its content makes; a mirrored
+  collection's body, its integration's, states its members. No body states a
+  class: every class a node states is direct.
+
+`node_properties`, `edges` and `node_class_statements` record it beside each
+row: `origin_node_id` (null when direct) and `origin_plugin`
+(`src/lib/features/nodes/origin.ts` reads and writes the pair). The same
+statement from two origins is two rows, and one origin states it once.
+
+- **Saving a body replaces what that body stated, and nothing else**
+  (`syncProperties`, `syncEdges`): a direct statement on the same node
+  stays, one that says the same as the body included.
+- **A statement stated twice is one fact.** It is shown once with every
+  origin — a property value's `origins`, a relationship's `statements` in
+  `get_relationships` — and a filter, a traversal, the graph and every count
+  take it once.
+- **A body's statement changes through its body.** Removing a relationship a
+  body stated directly is refused (`stated_by_body`), as is changing a
+  mirrored collection's members (`mirrored`), and the refusal names the
+  origin.
+- **It rests on its origin.** A statement is read only by whoever may read
+  every node it rests on — the node it is about, a relationship's other end,
+  the node whose body stated it
+  ([authorization.md](authorization.md#what-a-statement-rests-on)). Deleting
+  that node removes what its body stated; a plugin that is gone leaves its
+  bodies' statements in place, with their origin.
+
 ## The class hierarchy
 
 The classes are the instance's own, in a single-parent tree: a class has

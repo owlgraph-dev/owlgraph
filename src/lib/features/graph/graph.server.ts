@@ -2,14 +2,17 @@
 // Copyright (C) 2026 Alexander Rensch
 // This file is part of owlgraph. See LICENSE and PLUGIN-EXCEPTION.md.
 
-// The `edges` table (source -> target, optionally typed) is regenerated from a
-// page's content on every save, so the graph never drifts from the content.
-// Viewer scoping is readableNodes throughout.
+// The `edges` table (source -> target, optionally typed) holds relationships,
+// each with its origin (docs/adr/0024-a-statement-records-its-origin.md). What
+// a page's content states, its body's, is regenerated on every save, so the
+// graph never drifts from the content; a relationship stated directly stays.
+// Viewer scoping is readableNodes and readableOrigin throughout, and a
+// relationship stated more than once is drawn once.
 import { db, type TxSql } from '#lib/platform/db.server.ts';
 import { labelCache, type LocalizedText } from '#lib/platform/i18n/localizedText.ts';
 import { timed } from '#lib/platform/logger.server.ts';
 import type { SessionUser } from '#lib/features/auth/server.ts';
-import { readableNodes, spaceJoin, spaceSlugColumn } from '#lib/features/nodes/server.ts';
+import { readableNodes, readableOrigin, spaceJoin, spaceSlugColumn } from '#lib/features/nodes/server.ts';
 import { applyEdgeProperties, getEdgeProperties } from './edges.server';
 import { blockEdges, isUnknownType, type BlockEdge, type JsonNode } from '#lib/features/content/index.ts';
 import type { BodyKind } from '#lib/features/nodes/index.ts';
@@ -43,8 +46,9 @@ async function syncEdgesImpl(sql: TxSql, sourceId: string, doc: JsonNode) {
   collectEdges(doc, drafts);
   const raw = drafts.filter((d) => d.targetId !== sourceId);
 
+  // What the page's body stated before: every edge of its origin.
   if (raw.length === 0) {
-    await sql`delete from edges where source_id = ${sourceId}`;
+    await sql`delete from edges where origin_node_id = ${sourceId}`;
     return;
   }
 
@@ -70,12 +74,12 @@ async function syncEdgesImpl(sql: TxSql, sourceId: string, doc: JsonNode) {
   }
 
   if (desiredByKey.size === 0) {
-    await sql`delete from edges where source_id = ${sourceId}`;
+    await sql`delete from edges where origin_node_id = ${sourceId}`;
     return;
   }
 
   const existing = await sql<{ id: string; target_id: string; relationship_type: string | null }[]>`
-    select id, target_id, relationship_type from edges where source_id = ${sourceId}`;
+    select id, target_id, relationship_type from edges where origin_node_id = ${sourceId}`;
   const existingByKey = new Map(existing.map((r) => [`${r.target_id} ${r.relationship_type ?? ''}`, r]));
 
   const toDelete = existing.filter((r) => !desiredByKey.has(`${r.target_id} ${r.relationship_type ?? ''}`));
@@ -90,9 +94,9 @@ async function syncEdgesImpl(sql: TxSql, sourceId: string, doc: JsonNode) {
       continue;
     }
     const [row] = await sql<{ id: string }[]>`
-      insert into edges (source_id, target_id, relationship_type)
-      values (${sourceId}, ${d.targetId}, ${d.relationshipType})
-      on conflict (source_id, target_id, coalesce(relationship_type, '')) do nothing
+      insert into edges (source_id, target_id, relationship_type, origin_node_id)
+      values (${sourceId}, ${d.targetId}, ${d.relationshipType}, ${sourceId})
+      on conflict (source_id, target_id, coalesce(relationship_type, ''), coalesce(origin_node_id, '00000000-0000-0000-0000-000000000000'::uuid)) do nothing
       returning id`;
     if (row) await applyEdgeProperties(sql, row.id, d.properties);
   }
@@ -107,7 +111,7 @@ export async function getOutgoingEdges(id: string, user: SessionUser | null = nu
     from edges l
     join pages p on p.id = l.target_id
     join nodes n on n.id = p.id
-    where l.source_id = ${id} and ${readableNodes(user, 'n')}
+    where l.source_id = ${id} and ${readableNodes(user, 'n')} and ${readableOrigin(user, 'l')}
     order by n.title`;
 }
 
@@ -119,8 +123,26 @@ export async function getIncomingEdges(nodeId: string, user: SessionUser | null 
     from edges l
     join pages p on p.id = l.source_id
     join nodes n on n.id = p.id ${db.unsafe(spaceJoin('n'))}
-    where l.target_id = ${nodeId} and ${readableNodes(user, 'n')}
+    where l.target_id = ${nodeId} and ${readableNodes(user, 'n')} and ${readableOrigin(user, 'l')}
     order by n.title`;
+}
+
+/** Statements of one relationship, one per origin, drawn as one edge: the first statement's id, every statement's properties once. */
+function collapseEdges<T extends { edge_id: string; relationship_type: string | null }>(
+  rows: readonly T[],
+  keyOf: (row: T) => string,
+  propsByEdgeId: Map<string, { name: string; label: string; value: string }[]>
+): { row: T; properties: { name: string; label: string; value: string }[] }[] {
+  const groups = new Map<string, { row: T; properties: { name: string; label: string; value: string }[] }>();
+  for (const r of rows) {
+    const key = keyOf(r);
+    const group = groups.get(key) ?? { row: r, properties: [] };
+    for (const p of propsByEdgeId.get(r.edge_id) ?? []) {
+      if (!group.properties.some((q) => q.name === p.name && q.value === p.value)) group.properties.push(p);
+    }
+    groups.set(key, group);
+  }
+  return [...groups.values()];
 }
 
 // Only the nodes the viewer may read, and the edges between them.
@@ -137,14 +159,15 @@ export async function getGraph(user: SessionUser | null = null) {
     join nodes s on s.id = l.source_id
     join nodes t on t.id = l.target_id
     left join relationship_types rt on rt.slug = l.relationship_type
-    where ${readableNodes(user, 's')} and ${readableNodes(user, 't')}`;
+    where ${readableNodes(user, 's')} and ${readableNodes(user, 't')} and ${readableOrigin(user, 'l')}
+    order by l.origin_node_id nulls first, l.id`;
 
   const propsByEdgeId = await getEdgeProperties(edgeRows.map((e) => e.edge_id));
   const label = labelCache();
 
   return {
     nodes: nodeRows.map((n) => ({ id: n.id, body: n.body, slug: n.slug, spaceSlug: n.space_slug, title: n.title, classIds: n.class_ids, spaceId: n.space_id })),
-    edges: edgeRows.map((e) => ({
+    edges: collapseEdges(edgeRows, (e) => `${e.source} ${e.target} ${e.relationship_type ?? ''}`, propsByEdgeId).map(({ row: e, properties }) => ({
       source: e.source,
       target: e.target,
       edgeId: e.edge_id,
@@ -152,7 +175,7 @@ export async function getGraph(user: SessionUser | null = null) {
         ? {
             relationshipType: e.relationship_type,
             relationshipLabel: label(e.relationship_type, e.relationship_label),
-            ...(propsByEdgeId.has(e.edge_id) ? { properties: propsByEdgeId.get(e.edge_id) } : {}),
+            ...(properties.length ? { properties } : {}),
           }
         : {}),
     })),
@@ -166,10 +189,12 @@ export async function getLocalGraph(pageId: string, user: SessionUser | null = n
     from nodes n ${db.unsafe(spaceJoin('n'))} where n.id = ${pageId}`;
   if (!center) return { nodes: [], edges: [], focusId: pageId };
 
-  // One row per incident edge, not per neighbour: an untyped and a typed edge
-  // to the same neighbour both render. Nodes are deduped below.
+  // One row per incident relationship, not per neighbour: an untyped and a
+  // typed edge to the same neighbour both render, one relationship stated
+  // twice once. Nodes are deduped below.
   const rows = await db<{
     edge_id: string;
+    source_id: string;
     neighbor_id: string;
     body: BodyKind | null;
     slug: string;
@@ -180,14 +205,15 @@ export async function getLocalGraph(pageId: string, user: SessionUser | null = n
     relationship_type: string | null;
     relationship_label: LocalizedText | null;
   }[]>`
-    select l.id as edge_id, n.id as neighbor_id, n.body, n.slug, ${db.unsafe(spaceSlugColumn())}, n.title, ${db.unsafe(nodeClassIdsColumn())}, n.space_id,
+    select l.id as edge_id, l.source_id, n.id as neighbor_id, n.body, n.slug, ${db.unsafe(spaceSlugColumn())}, n.title, ${db.unsafe(nodeClassIdsColumn())}, n.space_id,
            l.relationship_type, rt.label as relationship_label
     from edges l
     join nodes n on n.id = (case when l.source_id = ${pageId} then l.target_id else l.source_id end) ${db.unsafe(spaceJoin('n'))}
     left join relationship_types rt on rt.slug = l.relationship_type
     where (l.source_id = ${pageId} or l.target_id = ${pageId})
       and n.id <> ${pageId}
-      and ${readableNodes(user, 'n')}`;
+      and ${readableNodes(user, 'n')} and ${readableOrigin(user, 'l')}
+    order by l.origin_node_id nulls first, l.id`;
 
   const propsByEdgeId = await getEdgeProperties(rows.map((r) => r.edge_id));
   const label = labelCache();
@@ -203,7 +229,7 @@ export async function getLocalGraph(pageId: string, user: SessionUser | null = n
     ...neighborNodes.values(),
   ];
   // Every edge points centre -> neighbour, incoming ones too: the local graph shows no direction.
-  const edges = rows.map((r) => ({
+  const edges = collapseEdges(rows, (r) => `${r.source_id} ${r.neighbor_id} ${r.relationship_type ?? ''}`, propsByEdgeId).map(({ row: r, properties }) => ({
     source: center.id,
     target: r.neighbor_id,
     edgeId: r.edge_id,
@@ -211,7 +237,7 @@ export async function getLocalGraph(pageId: string, user: SessionUser | null = n
       ? {
           relationshipType: r.relationship_type,
           relationshipLabel: label(r.relationship_type, r.relationship_label),
-          ...(propsByEdgeId.has(r.edge_id) ? { properties: propsByEdgeId.get(r.edge_id) } : {}),
+          ...(properties.length ? { properties } : {}),
         }
       : {}),
   }));
@@ -226,7 +252,7 @@ export async function linkSlugMap(id: string, viewer: SessionUser | null): Promi
   const rows = await db<{ id: string; path: string }[]>`
     select distinct n.id, case when ns.slug is not null then ns.slug || '/' || n.slug else n.slug end as path
     from edges l join nodes n on n.id = l.target_id ${db.unsafe(spaceJoin('n'))}
-    where l.source_id = ${id} and ${readableNodes(viewer, 'n')}`;
+    where l.source_id = ${id} and ${readableNodes(viewer, 'n')} and ${readableOrigin(viewer, 'l')}`;
   const map: Record<string, string> = {};
   for (const r of rows) map[r.id] = r.path;
   return map;

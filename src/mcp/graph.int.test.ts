@@ -10,10 +10,10 @@ import { connectAs, jsonOf, textOf, type Role } from '#tests/integration/mcp.ts'
 
 const seed = inject('seed');
 
-type Edge = { direction: string; node: { title: string }; properties: { name: string; value: string }[] };
+type Edge = { direction: string; node: { title: string }; statements: { origin: unknown; properties: { name: string; value: string }[] }[] };
 
 describe('get_relationships', () => {
-  it('lists the typed edge as outgoing from its source, with its edge property, and as incoming at its target', async () => {
+  it('lists the typed relationship as outgoing from its source, stated by the page’s body with its edge property, and as incoming at its target', async () => {
     const admin = await connectAs('admin');
     const outgoing = jsonOf<Edge[]>(
       await admin.callTool({ name: 'get_relationships', arguments: { nodeId: seed.graphPageId, type: seed.relationshipTypeSlug, direction: 'outgoing' } })
@@ -21,7 +21,9 @@ describe('get_relationships', () => {
     expect(outgoing).toHaveLength(1);
     expect(outgoing[0].direction).toBe('outgoing');
     expect(outgoing[0].node.title).toBe(seed.publicTitle);
-    expect(outgoing[0].properties).toEqual(expect.arrayContaining([expect.objectContaining({ name: seed.edgePropYear, value: '2020' })]));
+    expect(outgoing[0].statements).toEqual([
+      { origin: { kind: 'body', nodeId: seed.graphPageId, plugin: null }, properties: expect.arrayContaining([expect.objectContaining({ name: seed.edgePropYear, value: '2020' })]) },
+    ]);
 
     const incoming = jsonOf<Edge[]>(
       await admin.callTool({ name: 'get_relationships', arguments: { nodeId: seed.publicId, type: seed.relationshipTypeSlug, direction: 'incoming' } })

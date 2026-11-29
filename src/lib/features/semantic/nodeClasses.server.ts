@@ -5,11 +5,13 @@
 // The class hierarchy (docs/architecture/semantic-layer.md): admin-defined
 // classes, each with one parent or none, to any depth. A class says what a node
 // is, never what it holds: a node states any number of classes, or none
-// (node_class_statements), whatever its kind of body.
+// (node_class_statements), whatever its kind of body. A class statement has an
+// origin like every statement; no body states a class, so each is direct
+// (docs/features/006-semantic-layer.md, "Non-goals").
 import { db, type TxSql } from '#lib/platform/db.server.ts';
 import { isUuid } from '#lib/features/nodes/index.ts';
 import { readableNodes, type BodyKind } from '#lib/features/nodes/server.ts';
-import { bodyLabel } from '#lib/features/nodes/index.ts';
+import { bodyLabel, distinctOrigins, originOf, type OriginColumns } from '#lib/features/nodes/index.ts';
 import { labelCache, localize, compareLabels, type LocalizedText } from '#lib/platform/i18n/localizedText.ts';
 import { localizedJson, parseLocalizedText } from '#lib/platform/i18n/localizedText.server.ts';
 import { NAME_RE } from './properties.server';
@@ -68,7 +70,7 @@ export async function listNodeClasses(): Promise<NodeClassListRow[]> {
       from node_classes c join tree on c.parent_id = tree.id
     )
     select ${db.unsafe(CLASS_COLUMNS)}, tree.depth,
-           (select count(*)::int from node_class_statements s where s.class_id = c.id) as node_count,
+           (select count(distinct s.node_id)::int from node_class_statements s where s.class_id = c.id) as node_count,
            o.title as overview_title, o.slug as overview_slug, ons.slug as overview_space_slug,
            p.slug as parent_slug
     from node_classes c
@@ -214,8 +216,8 @@ export async function deleteNodeClass(id: string): Promise<void> {
   }
 }
 
-// Replaces the node's classes with `classIds`, each once: any class, whatever
-// the node's body, and an empty list leaves it none. An ordinary node write,
+// Replaces the node's direct classes with `classIds`, each once: any class,
+// whatever the node's body, and an empty list leaves it none. An ordinary node write,
 // gated by the caller, not by class:manage. Property values and relationships
 // stay: a class only changes which groups render as fields
 // (docs/features/006-semantic-layer.md, criteria 6 and 7).
@@ -227,7 +229,7 @@ export async function setNodeClasses(id: string, classIds: readonly string[]): P
     if (!node) throw new CodedError('not_found', 'Not found');
     const found: NodeClassRow[] = ids.length ? [...(await sql<NodeClassRow[]>`select ${sql.unsafe(CLASS_COLUMNS)} from node_classes c where c.id = any(${ids}::uuid[])`)] : [];
     if (found.length !== ids.length) throw new CodedError('class_not_found', 'Unknown class');
-    await sql`delete from node_class_statements where node_id = ${id}`;
+    await sql`delete from node_class_statements where node_id = ${id} and origin_node_id is null`;
     for (const c of found) await sql`insert into node_class_statements (node_id, class_id) values (${id}, ${c.id})`;
     await sql`update nodes set updated_at = now() where id = ${id}`;
     return found;
@@ -235,19 +237,23 @@ export async function setNodeClasses(id: string, classIds: readonly string[]): P
 }
 
 // A node's classes as a list query selects them, `as classes`, for the node
-// under `alias`: read with toClassRefs. A node with none selects an empty list.
+// under `alias`, each once with the origins it is stated from: read with
+// toClassRefs. A node with none selects an empty list. Every class statement
+// is direct, so none rests on a node the reader may not read.
 const ALIAS_RE = /^[a-z_][a-z0-9_]*$/i;
 export function nodeClassesColumn(alias = 'n'): string {
   if (!ALIAS_RE.test(alias)) throw new Error('nodeClassesColumn: invalid alias');
-  return `coalesce((select json_agg(json_build_object('id', c.id, 'slug', c.slug, 'label', c.label) order by c.slug)
-    from node_class_statements s join node_classes c on c.id = s.class_id where s.node_id = ${alias}.id), '[]'::json) as classes`;
+  return `coalesce((select json_agg(json_build_object('id', c.id, 'slug', c.slug, 'label', c.label, 'origins', o.origins) order by c.slug)
+    from (select s.class_id, json_agg(json_build_object('origin_node_id', s.origin_node_id, 'origin_plugin', s.origin_plugin)) as origins
+          from node_class_statements s where s.node_id = ${alias}.id group by s.class_id) o
+    join node_classes c on c.id = o.class_id), '[]'::json) as classes`;
 }
 
 // The ids of a node's classes, `as class_ids`, for the node under `alias`: what
 // the graph filters and colours by.
 export function nodeClassIdsColumn(alias = 'n'): string {
   if (!ALIAS_RE.test(alias)) throw new Error('nodeClassIdsColumn: invalid alias');
-  return `array(select s.class_id from node_class_statements s where s.node_id = ${alias}.id order by s.class_id) as class_ids`;
+  return `array(select distinct s.class_id from node_class_statements s where s.node_id = ${alias}.id order by s.class_id) as class_ids`;
 }
 
 /** A class as nodeClassesColumn selects it. */
@@ -255,12 +261,13 @@ export interface StoredClassRef {
   id: string;
   slug: string;
   label: LocalizedText;
+  origins: OriginColumns[];
 }
 
 /** Named in the request's language, in the order of their names. */
 export function toClassRefs(stored: readonly StoredClassRef[], label = labelCache()): NodeClassRef[] {
   return stored
-    .map((c) => ({ id: c.id, slug: c.slug, name: label(c.slug, c.label) }))
+    .map((c) => ({ id: c.id, slug: c.slug, name: label(c.slug, c.label), origins: distinctOrigins((c.origins ?? []).map(originOf)) }))
     .sort((a, b) => compareLabels(a.name, b.name) || a.slug.localeCompare(b.slug));
 }
 
@@ -291,7 +298,7 @@ export async function getNodeClassFields(nodeId: string): Promise<ClassFields | 
   const chain = await db<(NodeClassRow & { start_id: string; distance: number; group_label: LocalizedText | null; overview_slug: string | null; overview_space_slug: string | null })[]>`
     with recursive up as (
       select s.class_id as start_id, c.id, c.parent_id, 0 as distance
-      from node_class_statements s join node_classes c on c.id = s.class_id where s.node_id = ${nodeId}
+      from (select distinct class_id from node_class_statements where node_id = ${nodeId}) s join node_classes c on c.id = s.class_id
       union all
       select up.start_id, c.id, c.parent_id, up.distance + 1 from node_classes c join up on c.id = up.parent_id
     )

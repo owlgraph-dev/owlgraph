@@ -167,8 +167,9 @@ or uniform; typed-edge labels can be switched off (the hover card stays).
 ## Authorization
 
 Unchanged and server-enforced: `getGraph`/`getLocalGraph` return only nodes
-the viewer may read and edges whose both endpoints are readable
-([authorization.md](authorization.md)). The space filter and legend use
+the viewer may read and edges whose both endpoints are readable, and whose
+origin is ([authorization.md](authorization.md#what-a-statement-rests-on)). A
+relationship stated from two origins is one edge, its properties merged. The space filter and legend use
 the viewer-scoped space list the root layout already provides; the
 class catalogue is schema, not content. Filtering, colouring and the legend
 only ever narrow that set.
