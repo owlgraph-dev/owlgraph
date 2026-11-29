@@ -35,7 +35,8 @@ responsible for its own. Two shapes show up among the current entries:
   only a signed-out caller to a node open to every signed-in user is sent to
   sign in, so neither a sign-in nor the words tell a restricted node from a
   missing one. The edit address answers a node its editor may not read the
-  same way. The content route's `PUT`
+  same way, and so does a node's IRI (`/-/node/[id]`), which sends its reader
+  on to the node's address ([routing.md](routing.md#a-nodes-iri)). The content route's `PUT`
   is a write, and meets the write gate below even without a session. `/search`
   lists through the list query, whose visibility predicate sits outside every
   filter, counts after it, ignores a space the viewer may not see, and

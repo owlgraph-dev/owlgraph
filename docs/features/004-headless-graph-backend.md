@@ -1,5 +1,5 @@
 ---
-status: ready
+status: in-progress
 issue:
 adrs: ['0001', '0002', '0012', '0014', '0020', '0021', '0022', '0024', '0025', '0026', '0027', '0028', '0029', '0030']
 updated: 2026-11-25
@@ -239,4 +239,10 @@ None blocks the work.
 
 ## Implementation notes
 
-None yet.
+- 004.20 is proven where the instance shows pages: the IRI leads to the
+  node's address. Leading to the node in the API on a headless instance
+  comes with the headless slice.
+- 004.20: a signed-out visitor to a node open to every signed-in user is
+  sent to sign in, and back to the IRI, as the node's address does
+  ([spec 002](002-visibility-and-spaces.md), criteria 5 and 6), rather than
+  answered as not found.

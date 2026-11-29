@@ -8,6 +8,7 @@
 import { publicRoutes as auth } from '#lib/features/auth/routes/publicRoutes.ts';
 import { publicRoutes as site } from '#lib/features/site/routes/publicRoutes.ts';
 import { publicRoutes as reader } from '#lib/features/reader/routes/publicRoutes.ts';
+import { publicRoutes as nodes } from '#lib/features/nodes/routes/publicRoutes.ts';
 import { publicRoutes as spaces } from '#lib/features/spaces/routes/publicRoutes.ts';
 import { publicRoutes as content } from '#lib/features/content/routes/publicRoutes.ts';
 import { publicRoutes as documents } from '#lib/features/documents/routes/publicRoutes.ts';
@@ -26,6 +27,7 @@ export const PUBLIC_ROUTES: ReadonlySet<string> = new Set<string>([
   ...auth,
   ...site,
   ...reader,
+  ...nodes,
   ...spaces,
   ...content,
   ...documents,

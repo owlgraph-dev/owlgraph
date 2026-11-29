@@ -233,6 +233,15 @@ A relationship type's name read from the node it ends at — `authored-by` for
 their other end. The edge is stored once
 ([semantic-layer.md](architecture/semantic-layer.md#a-terms-relations)).
 
+### IRI
+
+The global name of a node or a term, for linked data. A node's is the base
+IRI, `/-/node/` and its id: it never changes, says nothing of where the node
+sits, and resolves to the node for a reader who may read it
+([routing.md](architecture/routing.md#a-nodes-iri)). A term's is its
+vocabulary's namespace IRI followed by its name
+([semantic-layer.md](architecture/semantic-layer.md#vocabularies)).
+
 ### Island
 
 A block component the page hydrates in the browser after the server rendered

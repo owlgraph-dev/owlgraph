@@ -47,6 +47,7 @@ export const ROUTE_SEGMENTS: ReadonlySet<string> = new Set([
   // /-/… (the app's own pages)
   'about',
   'license',
+  'node',
   // /api/… (and /settings/connections)
   'collections',
   'connections',
