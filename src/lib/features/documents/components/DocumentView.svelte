@@ -67,6 +67,15 @@
             <span class="class-badge">{cls.label}</span>
           {/if}
         {/each}
+        <!-- Those it is of by inference, marked with what they follow from. -->
+        {#each nodeFields.inferredClasses as cls (cls.id)}
+          {@const title = m.node_class_inferred({ classes: cls.from.join(', ') })}
+          {#if cls.overviewPath}
+            <a class="class-badge inferred" href={cls.overviewPath} {title}>{cls.label}<span class="sr-only"> — {title}</span></a>
+          {:else}
+            <span class="class-badge inferred" {title}>{cls.label}<span class="sr-only"> — {title}</span></span>
+          {/if}
+        {/each}
       </dd>
     {:else}
       <!-- What it is, when no class says: its kind of body. -->
@@ -112,6 +121,8 @@
   .meta dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
   .class-badge { display: inline-block; font-size: 0.78rem; background: var(--ds-color-accent-soft); color: var(--ds-color-accent); border-radius: var(--ds-radius-pill); padding: 0.15rem 0.6rem; text-decoration: none; }
   a.class-badge:hover { text-decoration: underline; }
+  .class-badge.inferred { background: var(--ds-color-well); color: var(--ds-color-muted); }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .class-badges { display: flex; flex-wrap: wrap; gap: 0.3rem; }
   .tags { list-style: none; display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0 0 0.8rem; padding: 0; }
   .tags li { font-size: 0.78rem; background: var(--ds-color-accent-soft); color: var(--ds-color-accent); border-radius: var(--ds-radius-pill); padding: 0.15rem 0.6rem; }

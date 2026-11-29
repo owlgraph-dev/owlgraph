@@ -38,6 +38,7 @@
     { label: m.settings_schema_properties_col_vocabulary(), width: '8rem' },
     { label: m.settings_schema_properties_col_label(), width: '15rem' },
     { label: m.settings_schema_properties_col_type(), width: '7rem' },
+    { label: m.settings_schema_properties_col_parent(), width: '10rem' },
     { label: m.settings_schema_properties_col_description() },
     { label: m.settings_schema_properties_col_actions(), width: '6rem', align: 'end', hideLabel: true },
   ]);
@@ -50,7 +51,7 @@
 {#if data.definitions.length > 0}
   <CatalogFilterBar bind:query bind:missingOnly {missingCount} />
   {#if visible.length > 0}
-    <Table {columns} minWidth="55rem" ariaLabel={m.settings_schema_properties_title()}>
+    <Table {columns} minWidth="64rem" ariaLabel={m.settings_schema_properties_title()}>
       {#each visible as { row, missing } (row.name)}
         {@const description = localize(row.description, '')}
         <TableRow>
@@ -58,6 +59,7 @@
           <TableCell truncate title={row.vocabulary || m.settings_schema_vocabularies_own_prefix()}>{row.vocabulary || m.settings_schema_vocabularies_own_prefix()}</TableCell>
           <TableCell><CatalogLabel label={localize(row.label, row.name)} {missing} /></TableCell>
           <TableCell nowrap><span class="type">{row.datatype}</span></TableCell>
+          <TableCell mono={!!row.parent_name} truncate title={row.parent_name ?? undefined}>{row.parent_name ?? ''}</TableCell>
           <TableCell muted truncate title={description}>{description}</TableCell>
           <TableCell actions>
             <Button type="button" variant="ghost" size="sm" icon title={m.settings_schema_properties_edit()} aria-label={m.settings_schema_properties_edit()} onclick={() => (modal = { mode: 'edit', row })}><Icon name="pencil" size={14} /></Button>
@@ -85,6 +87,8 @@
     mode={modal.mode}
     row={modal.mode === 'edit' ? modal.row : null}
     vocabularies={data.vocabularies}
+    definitions={data.definitions}
+    classes={data.classes}
     error={form?.error?.message ?? null}
     onSaved={() => (modal = null)}
   />

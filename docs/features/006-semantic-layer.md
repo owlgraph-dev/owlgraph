@@ -279,10 +279,20 @@ None blocks the work.
 - 006.2: a stored name that keeps a vocabulary is the name of a value on a
   node or on an edge. A name in a stored filter or template does not hold
   one: such a name keeps working without its vocabulary.
-- 006.9 is proven for the classes a node states. Nothing is inferred yet, so
-  no class is marked as inferred.
-- 006.14 is proven for the classes a node states and their ancestors.
-  Nothing is inferred yet, so no inferred class offers fields.
+- 006.9: a query block's rendered results — a card's class label, a
+  template's `class` mapping — name the classes a node states alone. Its
+  header, the API and the agents' tools give its inferred classes too, each
+  marked with what it follows from. No class is inferred from a domain or a
+  range (006.21).
+- 006.14 is proven for the classes a node states and those it is of by
+  subclass. No class is inferred from a domain or a range (006.21), so none
+  offers fields that way.
+- 006.21: a domain or a range declared as an inference is recorded and
+  shown, and orders the pickers as a suggestion does; no class is inferred
+  from it yet.
+- 006.22 is proven for inference by subclass, a term's parent and an inverse
+  name. A query block's rendered results say nothing of an inferred class,
+  naming the stated ones alone (006.9).
 - 006.24 is proven for property values and relationships. No body states a
   class, so every class statement is direct and rests on no node but the one
   it is about. Search matches a document or a collection by its values as

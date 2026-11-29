@@ -90,9 +90,9 @@ describe('where a statement comes from', () => {
     const stated = () => getNodeRelationships(editorA, source.id, { type });
 
     await stateRelationship(editorA, { sourceId: source.id, targetId: target.id, relationshipType: type, properties: [{ name: 'core:year', value: '2024' }] });
-    expect((await stated()).map((r) => r.statements)).toEqual([[{ origin: DIRECT, properties: [expect.objectContaining({ name: 'core:year', value: '2024' })] }]]);
+    expect((await stated()).map((r) => r.statements)).toEqual([[{ origin: DIRECT, properties: [expect.objectContaining({ name: 'core:year', value: '2024' })], statedAs: type, backwards: false }]]);
     await stateRelationship(editorA, { sourceId: source.id, targetId: target.id, relationshipType: type, properties: [{ name: 'core:year', value: '2025' }] });
-    expect((await stated()).map((r) => r.statements)).toEqual([[{ origin: DIRECT, properties: [expect.objectContaining({ name: 'core:year', value: '2025' })] }]]);
+    expect((await stated()).map((r) => r.statements)).toEqual([[{ origin: DIRECT, properties: [expect.objectContaining({ name: 'core:year', value: '2025' })], statedAs: type, backwards: false }]]);
     await removeRelationship(editorA, { sourceId: source.id, targetId: target.id, relationshipType: type });
     expect(await stated()).toEqual([]);
     expect(await content()).toEqual(before);

@@ -36,6 +36,14 @@ function classProperties(nodeFields: NodeFields | null, values: readonly { name:
   return { short: set.filter((p) => p.datatype !== 'longtext').map(plain), long: set.filter((p) => p.datatype === 'longtext').map(plain) };
 }
 
+/** The classes a node states, then those it is of by inference, with what they follow from. */
+function headerClasses(nodeFields: NodeFields | null): NodeHeaderView['classes'] {
+  return [
+    ...(nodeFields?.classes ?? []).map((c) => ({ label: c.label, href: c.overviewPath })),
+    ...(nodeFields?.inferredClasses ?? []).map((c) => ({ label: c.label, href: c.overviewPath, inferredFrom: c.from.map((f) => f.label).join(', ') })),
+  ];
+}
+
 const entries = (count: number) => (count === 1 ? m.node_contains_entries_one({ count }) : m.node_contains_entries_other({ count }));
 const linked = (count: number) => (count === 1 ? m.node_contains_linked_one({ count }) : m.node_contains_linked_other({ count }));
 
@@ -112,7 +120,7 @@ export const load = async ({ params, locals, url }: ServerLoadEvent<Params>) => 
       title: collection.title,
       locale: collection.locale,
       kind: bodyLabel('collection'),
-      classes: (nodeFields?.classes ?? []).map((c) => ({ label: c.label, href: c.overviewPath })),
+      classes: headerClasses(nodeFields),
       source: collection.plugin ? { label: source?.label ?? pluginLabel(collection.plugin), readsVia: source?.readsVia ?? null } : null,
       visibility: effectiveVisibility(collection),
       properties: classProperties(nodeFields, manualProperties),
@@ -166,7 +174,7 @@ export const load = async ({ params, locals, url }: ServerLoadEvent<Params>) => 
     title: bare.title,
     locale: bare.locale,
     kind: bodyLabel(null),
-    classes: (nodeFields?.classes ?? []).map((c) => ({ label: c.label, href: c.overviewPath })),
+    classes: headerClasses(nodeFields),
     source: null,
     visibility: effectiveVisibility(bare),
     properties: classProperties(nodeFields, manualProperties),

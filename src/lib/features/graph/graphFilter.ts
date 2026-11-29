@@ -3,9 +3,11 @@
 // This file is part of owlgraph. See LICENSE and PLUGIN-EXCEPTION.md.
 
 // Client-side narrowing of an already viewer-scoped graph, in the query model's
-// vocabulary (a class admits its subclasses, as IS_A). An empty set constrains nothing.
+// vocabulary: a class admits its subclasses, as IS_A, and a relationship type
+// the types below it (docs/features/006-semantic-layer.md, criteria 18 and 19).
+// An empty set constrains nothing.
 import { bodyOf, type GraphNode, type GraphEdge } from './types';
-import { subtreeOf, type NodeClassOption } from '#lib/features/semantic/index.ts';
+import { subtreeOf, withTermsBelow, type NodeClassOption } from '#lib/features/semantic/index.ts';
 import type { BodyKind } from '#lib/features/nodes/index.ts';
 
 export interface GraphFilter {
@@ -42,6 +44,13 @@ export function expandClassIds(classIds: ReadonlySet<string>, classOptions: read
   return out;
 }
 
+/** A relationship type as the filter knows it: its label and the type above it. */
+export interface GraphRelationshipType {
+  slug: string;
+  label: string;
+  parent: string | null;
+}
+
 export interface FilteredGraph {
   nodes: GraphNode[];
   edges: GraphEdge[];
@@ -51,11 +60,16 @@ export function applyGraphFilter(
   nodes: readonly GraphNode[],
   edges: readonly GraphEdge[],
   filter: GraphFilter,
-  classOptions: readonly NodeClassOption[]
+  classOptions: readonly NodeClassOption[],
+  relationshipTypeOptions: readonly GraphRelationshipType[] = []
 ): FilteredGraph {
   if (isFilterEmpty(filter)) return { nodes: [...nodes], edges: [...edges] };
 
   const admittedClasses = filter.classIds.size ? expandClassIds(filter.classIds, classOptions) : null;
+  const admittedTypes = withTermsBelow(
+    relationshipTypeOptions.map((t) => ({ name: t.slug, parent: t.parent })),
+    filter.relationshipTypes
+  );
   const passes = (n: GraphNode): boolean => {
     if (filter.bodies.size) {
       const body = bodyOf(n);
@@ -72,7 +86,7 @@ export function applyGraphFilter(
     (e) =>
       visibleIds.has(e.source) &&
       visibleIds.has(e.target) &&
-      (filter.relationshipTypes.size === 0 || (e.relationshipType != null && filter.relationshipTypes.has(e.relationshipType)))
+      (filter.relationshipTypes.size === 0 || (e.relationshipType != null && admittedTypes.has(e.relationshipType)))
   );
 
   if (filter.hideUnconnected) {
@@ -88,11 +102,22 @@ export function applyGraphFilter(
   return { nodes: nodes.filter((n) => visibleIds.has(n.id)), edges: visibleEdges };
 }
 
-// The types on the edges this viewer was given, for the filter's picker.
-export function relationshipTypeItems(edges: readonly GraphEdge[]): { value: string; label: string }[] {
+// The types on the edges this viewer was given, and every type above them, for
+// the filter's picker: picking a parent shows the edges of the types below it.
+export function relationshipTypeItems(
+  edges: readonly GraphEdge[],
+  relationshipTypeOptions: readonly GraphRelationshipType[] = []
+): { value: string; label: string }[] {
+  const known = new Map(relationshipTypeOptions.map((t) => [t.slug, t]));
   const byType = new Map<string, string>();
   for (const e of edges) {
-    if (e.relationshipType && !byType.has(e.relationshipType)) byType.set(e.relationshipType, e.relationshipLabel ?? e.relationshipType);
+    let slug: string | null = e.relationshipType ?? null;
+    if (slug && !byType.has(slug)) byType.set(slug, e.relationshipLabel ?? slug);
+    while (slug) {
+      const parent: string | null = known.get(slug)?.parent ?? null;
+      if (parent && !byType.has(parent)) byType.set(parent, known.get(parent)?.label ?? parent);
+      slug = parent && parent !== slug ? parent : null;
+    }
   }
   return [...byType].map(([value, label]) => ({ value, label })).sort((a, b) => a.label.localeCompare(b.label));
 }

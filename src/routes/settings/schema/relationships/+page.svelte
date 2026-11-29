@@ -37,6 +37,7 @@
     { label: m.settings_schema_relationships_col_slug(), width: '10rem' },
     { label: m.settings_schema_relationships_col_label(), width: '14rem' },
     { label: m.settings_schema_relationships_col_inverse_label(), width: '10rem' },
+    { label: m.settings_schema_relationships_col_parent(), width: '9rem' },
     { label: m.settings_schema_relationships_col_properties() },
     { label: m.settings_schema_relationships_col_description() },
     { label: m.settings_schema_properties_col_actions(), width: '18rem', align: 'end', hideLabel: true },
@@ -84,14 +85,15 @@
 {#if data.relationshipTypes.length > 0}
   <CatalogFilterBar bind:query bind:missingOnly {missingCount} />
   {#if visible.length > 0}
-  <Table {columns} minWidth="66rem" ariaLabel={m.settings_schema_relationships_title()}>
+  <Table {columns} minWidth="74rem" ariaLabel={m.settings_schema_relationships_title()}>
     {#each visible as { row, missing } (row.slug)}
       {@const inverseLabel = hasText(row.inverse_label) ? localize(row.inverse_label, '') : ''}
       {@const description = localize(row.description, '')}
       <TableRow>
         <TableCell mono>{row.slug}</TableCell>
         <TableCell><CatalogLabel label={localize(row.label, row.slug)} {missing} /></TableCell>
-        <TableCell truncate title={inverseLabel}>{inverseLabel}</TableCell>
+        <TableCell truncate title={[inverseLabel, row.inverse_name].filter(Boolean).join(' · ')}>{inverseLabel}{#if row.inverse_name} <span class="inverse-name">{row.inverse_name}</span>{/if}</TableCell>
+        <TableCell mono={!!row.parent_slug} truncate title={row.parent_slug ?? undefined}>{row.parent_slug ?? ''}</TableCell>
         <TableCell muted truncate title={propertyLabel(row)}>{propertyLabel(row)}</TableCell>
         <TableCell muted truncate title={description}>{description}</TableCell>
         <TableCell actions>
@@ -121,6 +123,8 @@
     mode={modal.mode}
     row={modal.mode === 'edit' ? modal.row : null}
     vocabularies={data.vocabularies}
+    types={data.relationshipTypes}
+    classes={data.classes}
     error={form?.error?.message ?? null}
     onSaved={() => (modal = null)}
   />
@@ -163,6 +167,7 @@
 </Dialog>
 
 <style>
+  .inverse-name { font-family: var(--ds-font-mono); font-size: var(--ds-text-xs); color: var(--ds-color-muted); }
   .props-intro { color: var(--ds-color-muted); font-size: var(--ds-text-sm); line-height: 1.5; margin: 0 0 var(--ds-space-sm); }
   .chips { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-bottom: var(--ds-space-sm); max-height: 30vh; overflow-y: auto; }
 </style>

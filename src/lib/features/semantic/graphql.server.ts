@@ -62,7 +62,7 @@ const VocabularyType = builder.objectRef<VocabularyRow>('Vocabulary').implement(
 
 const PropertyDefinitionType = builder.objectRef<PropertySuggestionRow>('PropertyDefinition').implement({
   description:
-    'A discoverable property — either registered in property_definitions (label/datatype set) or an ad hoc name in use on the nodes you may read (no translations, label resolves to the name, datatype empty, treated as "text").',
+    'A discoverable property — either registered in property_definitions (label/datatype set) or an ad hoc name in use on the nodes you may read (no translations, label resolves to the name, datatype empty, treated as "text", no parent or domain).',
   fields: (t) => ({
     name: t.exposeString('name'),
     label: t.string({
@@ -70,7 +70,16 @@ const PropertyDefinitionType = builder.objectRef<PropertySuggestionRow>('Propert
       resolve: (d, { locale }) => localize(d.label, d.name, locale ?? undefined),
     }),
     labels: t.field({ type: [LocalizedStringType], resolve: (d) => translations(d.label) }),
-    datatype: t.exposeString('datatype')
+    datatype: t.exposeString('datatype'),
+    parent: t.exposeString('parent_name', {
+      nullable: true,
+      description: 'The property above it: a value of this one counts as a value of the parent too, unless a query asks for what is stated alone (inference: false). Null at the top.',
+    }),
+    domainClassId: t.exposeID('domain_class_id', {
+      nullable: true,
+      description: 'The class of whatever has it (see nodeClasses). A suggestion unless domainInfers: pickers offer the property first on nodes of that class, and nothing is refused for it.',
+    }),
+    domainInfers: t.exposeBoolean('domain_infers', { description: 'Whether its domain is an inference rather than a suggestion: whatever has the property is of the domain class.' }),
   })
 });
 
@@ -94,7 +103,19 @@ const RelationshipTypeType = builder.objectRef<RelationshipType>('RelationshipTy
       args: { locale: t.arg({ type: LocaleType, description: LOCALE_ARG_DESCRIPTION }) },
       resolve: (r, { locale }) => (hasText(r.inverse_label) ? localize(r.inverse_label, '', locale ?? undefined) : null),
     }),
-    inverseLabels: t.field({ type: [LocalizedStringType], resolve: (r) => translations(r.inverse_label) })
+    inverseLabels: t.field({ type: [LocalizedStringType], resolve: (r) => translations(r.inverse_label) }),
+    inverseName: t.exposeString('inverse_name', {
+      nullable: true,
+      description: 'Its name read from the node it ends at, in its vocabulary. Asking for a relationship by it (a step or condition, get_relationships) finds the edges of this type read backwards. Null when it has none.',
+    }),
+    parent: t.exposeString('parent_slug', {
+      nullable: true,
+      description: 'The relationship type above it: a relationship of this type counts as one of the parent too, unless a query asks for what is stated alone (inference: false). Null at the top.',
+    }),
+    domainClassId: t.exposeID('domain_class_id', { nullable: true, description: 'The class of the node a relationship of this type starts at (see nodeClasses). A suggestion unless domainInfers.' }),
+    domainInfers: t.exposeBoolean('domain_infers', { description: 'Whether its domain is an inference: the node it starts at is of the domain class.' }),
+    rangeClassId: t.exposeID('range_class_id', { nullable: true, description: 'The class of the node it ends at. A suggestion unless rangeInfers.' }),
+    rangeInfers: t.exposeBoolean('range_infers', { description: 'Whether its range is an inference: the node it ends at is of the range class.' }),
   })
 });
 
@@ -116,7 +137,7 @@ const ShapeFieldType = builder.objectRef<ShapeFieldRow>('ShapeField').implement(
 
 // Global vocabulary, so no viewer scoping.
 const NodeClassType = builder.objectRef<NodeClassListRow>('NodeClass').implement({
-  description: 'A class in the single-parent class hierarchy (managed under Settings, see /settings/schema/classes): what a node is, never what it holds. A class has one parent or none. A node has any number of classes, or none, whatever its kind of body (see ContentNode.classes). Filter by a class with an IntrinsicCondition on CLASS_ID using the class\'s `id`: it matches a node when one of its classes does.',
+  description: 'A class in the single-parent class hierarchy (managed under Settings, see /settings/schema/classes): what a node is, never what it holds. A class has one parent or none. A node has any number of classes, or none, whatever its kind of body (see ContentNode.classes). Filter by a class with an IntrinsicCondition on CLASS_ID using the class\'s `id`: it matches a node when one of its classes is that class or one below it.',
   fields: (t) => ({
     id: t.exposeID('id'),
     slug: t.exposeString('slug'),

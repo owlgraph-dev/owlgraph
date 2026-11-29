@@ -12,17 +12,25 @@
   type RelType = { slug: string; label: string; inverseLabel: string | null; properties: { name: string; label: string; datatype: string }[] };
 
   // Opt-in typing of a quick link's edge, through the generic onUpdateAttr.
-  let { relationshipType, properties, onUpdateAttr }: {
+  // Given the node the edge starts at and the one it ends at, the types whose
+  // domain and range fit them come first (/api/relationship-types).
+  let { relationshipType, properties, onUpdateAttr, source = null, target = null }: {
     relationshipType: string | null;
     properties: Record<string, string>;
     onUpdateAttr: (attr: string, value: unknown) => void;
+    source?: string | null;
+    target?: string | null;
   } = $props();
 
   let types = $state<RelType[]>([]);
 
   onMount(async () => {
+    const params = new URLSearchParams();
+    if (source) params.set('node', source);
+    if (source && target) params.set('target', target);
+    const query = params.toString();
     try {
-      const res = await fetch('/api/relationship-types');
+      const res = await fetch(`/api/relationship-types${query ? `?${query}` : ''}`);
       // A refusal offers nothing to pick, as a failure does.
       types = res.ok ? ((await res.json()).results ?? []) : [];
     } catch {

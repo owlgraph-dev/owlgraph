@@ -38,17 +38,18 @@ export function registerGraphTools({ user, tool, pageTool }: ToolRegistry): void
     {
       title: 'Get relationships',
       description:
-        "List a node's TYPED relationships (relationship_type is set) — the typed analogue of get_edges/get_incoming_edges, which list a page's edges without their types. Returns each relationship once: its type, label, inverse label, the connected node's identity (id/body/title/url), and its `statements` — where it comes from, each with the properties that statement gives it: `origin` is {kind:'direct'} (stated with set_relationship) or {kind:'body', nodeId, plugin} (stated by that node's body, a page's content say). Scoped to what you can read: a relationship whose other end, or whose stating body, you cannot read is left out. Omit `type` to see every typed relationship in use on this node — that's the discovery path if you don't have access to list_relationship_types (editor/admin only). Follow up with get_page/get_document_text on a result's node.id, or feed it into traverse for multi-hop walks.",
+        "List a node's TYPED relationships (relationship_type is set) — the typed analogue of get_edges/get_incoming_edges, which list a page's edges without their types. Returns each relationship once under the name it is read by: `relationshipType`, its label, `inverseLabel`, `inverseName` (the name it reads under from its other end), the connected node's identity (id/body/title/url), `inferred`, and its `statements` — each with its `origin` ({kind:'direct'}, stated with set_relationship, or {kind:'body', nodeId, plugin}, stated by that node's body, a page's content say), the properties it gives, `statedAs` (the type it was stated with) and `backwards` (read from its other end). INFERENCE (on unless `inference: false`): a relationship stated with a type also holds for each of the type's ancestors, listed under them with `inferred: true`; and `type` may be an inverse name — e.g. 'supervised-by' for 'supervises' — which returns the type's relationships read from their other end, inferred. With `inference: false` only what is stated, under the type it is stated with. Scoped to what you can read: a relationship whose other end, or whose stating body, you cannot read is left out, and so is what would follow from it. Omit `type` to see every typed relationship on this node — that's the discovery path if you don't have access to list_relationship_types (editor/admin only). Follow up with get_page/get_document_text on a result's node.id, or feed it into traverse for multi-hop walks.",
       inputSchema: {
         nodeId: z.string(),
         type: z.string().optional(),
         direction: edgeDirectionEnum.optional(),
         limit: z.number().int().positive().max(50).optional(),
+        inference: z.boolean().optional(),
       },
     },
     'page:read',
-    async ({ nodeId, type, direction, limit }) =>
-      text(JSON.stringify(await getNodeRelationships(user, nodeId, { type, direction, limit }), null, 2))
+    async ({ nodeId, type, direction, limit, inference }) =>
+      text(JSON.stringify(await getNodeRelationships(user, nodeId, { type, direction, limit, inference }), null, 2))
   );
 
   tool(

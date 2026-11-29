@@ -79,6 +79,21 @@ describe('applyGraphFilter', () => {
     const out = applyGraphFilter(nodes, edges, filter({ classIds: new Set(['topic']), spaceIds: new Set(['ns1']), bodies: new Set(['page']) }), classes);
     expect(ids(out)).toEqual(['a', 'b', 'lonely']);
   });
+
+  it('admits under a relationship type the edges of every type below it', () => {
+    // related → mentions; attaches stands alone.
+    const types = [
+      { slug: 'related', label: 'Related', parent: null },
+      { slug: 'mentions', label: 'Mentions', parent: 'related' },
+      { slug: 'attaches', label: 'Attaches', parent: null },
+    ];
+    const byRelated = applyGraphFilter(nodes, edges, filter({ relationshipTypes: new Set(['related']) }), classes, types);
+    expect(byRelated.edges.map((e) => e.edgeId)).toEqual(['b-c']);
+    const byMentions = applyGraphFilter(nodes, edges, filter({ relationshipTypes: new Set(['mentions']) }), classes, types);
+    expect(byMentions.edges.map((e) => e.edgeId)).toEqual(['b-c']);
+    // Without the types' parents, a type admits its own edges alone.
+    expect(applyGraphFilter(nodes, edges, filter({ relationshipTypes: new Set(['related']) }), classes).edges).toEqual([]);
+  });
 });
 
 describe('relationshipTypeItems', () => {
@@ -86,6 +101,20 @@ describe('relationshipTypeItems', () => {
     expect(relationshipTypeItems([...edges, edge('c', 'a', 'mentions')])).toEqual([
       { value: 'attaches', label: 'ATTACHES' },
       { value: 'mentions', label: 'MENTIONS' },
+    ]);
+  });
+
+  it('lists every type above a present one too, labelled by the catalogue', () => {
+    const types = [
+      { slug: 'topical', label: 'Topical', parent: null },
+      { slug: 'related', label: 'Related', parent: 'topical' },
+      { slug: 'mentions', label: 'Mentions', parent: 'related' },
+    ];
+    expect(relationshipTypeItems(edges, types)).toEqual([
+      { value: 'attaches', label: 'ATTACHES' },
+      { value: 'mentions', label: 'MENTIONS' },
+      { value: 'related', label: 'Related' },
+      { value: 'topical', label: 'Topical' },
     ]);
   });
 });

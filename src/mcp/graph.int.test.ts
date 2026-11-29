@@ -22,7 +22,7 @@ describe('get_relationships', () => {
     expect(outgoing[0].direction).toBe('outgoing');
     expect(outgoing[0].node.title).toBe(seed.publicTitle);
     expect(outgoing[0].statements).toEqual([
-      { origin: { kind: 'body', nodeId: seed.graphPageId, plugin: null }, properties: expect.arrayContaining([expect.objectContaining({ name: seed.edgePropYear, value: '2020' })]) },
+      { origin: { kind: 'body', nodeId: seed.graphPageId, plugin: null }, properties: expect.arrayContaining([expect.objectContaining({ name: seed.edgePropYear, value: '2020' })]), statedAs: seed.relationshipTypeSlug, backwards: false },
     ]);
 
     const incoming = jsonOf<Edge[]>(

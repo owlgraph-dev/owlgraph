@@ -100,7 +100,7 @@ describe.skipIf(app.skipped)('a curated collection', () => {
     expect(got.members[0]).toMatchObject({ id: p.id, label: 'Introduction', plugin: null, position: 1 });
     const edges = jsonOf<{ node: { id: string }; statements: { origin: unknown; properties: unknown[] }[] }[]>(await agent.callTool({ name: 'get_relationships', arguments: { nodeId: c.id, direction: 'outgoing' } }));
     expect(edges.find((e) => e.node.id === p.id)?.statements).toEqual([
-      { origin: { kind: 'direct' }, properties: expect.arrayContaining([expect.objectContaining({ name: 'collection:label', value: 'Introduction' })]) },
+      { origin: { kind: 'direct' }, properties: expect.arrayContaining([expect.objectContaining({ name: 'collection:label', value: 'Introduction' })]), statedAs: 'contains', backwards: false },
     ]);
 
     expect((await label(c.id, p.id, { xx: 'no' })).status).toBe(400);

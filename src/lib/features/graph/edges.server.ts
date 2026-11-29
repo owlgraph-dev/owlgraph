@@ -11,7 +11,7 @@ import { nodePath, originOf, type RelationshipGroupView, type StatementOrigin } 
 import { spaceJoin, spaceSlugColumn, readableNodes, readableOrigin, type BodyKind } from '#lib/features/nodes/server.ts';
 import type { SessionUser } from '#lib/features/auth/server.ts';
 import { clampFirst } from '#lib/platform/pagination.ts';
-import { getExistingRelationshipTypeSlugs } from '#lib/features/semantic/server.ts';
+import { edgeReadingsCte, getExistingRelationshipNames } from '#lib/features/semantic/server.ts';
 import { LOCALIZED_TEXT_DATATYPE, isParameterName } from '#lib/features/semantic/index.ts';
 import { hydrateContentNodes, type TraversalNodeHit } from '#lib/features/query/server.ts';
 import type { EdgeDirection } from '#lib/features/query/index.ts';
@@ -55,31 +55,46 @@ export async function applyEdgeProperties(sql: TxSql, edgeId: string, properties
   }
 }
 
-// A node's typed relationships (MCP get_relationships), each once with every
-// statement of it: its origin and the properties that statement gives it;
+// A node's typed relationships (MCP get_relationships), each once under the
+// name it is read by, with every statement of it: its origin, the properties
+// it gives, and the type it was stated with. A relationship stated with a type
+// also holds for each of the type's ancestors (inferred), and one asked by an
+// inverse name is its type's edge read from the other end (inferred too);
 // untyped edges are getOutgoingEdges/getIncomingEdges'.
 export interface RelationshipEdge {
   direction: 'outgoing' | 'incoming';
   relationshipType: string;
   relationshipLabel: string;
   inverseLabel: string | null;
+  /** The name it reads under from its other end: a type's inverse name, or for one read by an inverse its type. */
+  inverseName: string | null;
+  /** True when no statement is made with this name this way round: it follows from one below it, or from its other end. */
+  inferred: boolean;
   node: TraversalNodeHit;
-  statements: { origin: StatementOrigin; properties: { name: string; label: string; value: string }[] }[];
+  statements: {
+    origin: StatementOrigin;
+    properties: { name: string; label: string; value: string }[];
+    /** The type the statement is made with. */
+    statedAs: string;
+    /** Read from its other end, by an inverse name. */
+    backwards: boolean;
+  }[];
 }
 
-function edgeDirectionPredicate(nodeId: string, direction: EdgeDirection | undefined) {
-  if (direction === 'outgoing') return db`l.source_id = ${nodeId}`;
-  if (direction === 'incoming') return db`l.target_id = ${nodeId}`;
-  return db`(l.source_id = ${nodeId} or l.target_id = ${nodeId})`;
-}
-
+/**
+ * Asked by `type` — a relationship type or an inverse name — or every
+ * relationship stated or inferred by a parent when left out; `inference: false`
+ * gives what is stated alone. An inverse reading appears only when asked by
+ * the inverse name: unasked, the edge is listed under its type, incoming.
+ */
 export async function getNodeRelationships(
   user: SessionUser | null,
   nodeId: string,
-  opts?: { type?: string; direction?: EdgeDirection; limit?: number }
+  opts?: { type?: string; direction?: EdgeDirection; limit?: number; inference?: boolean }
 ): Promise<RelationshipEdge[]> {
+  const inference = opts?.inference !== false;
   if (opts?.type) {
-    const valid = await getExistingRelationshipTypeSlugs([opts.type]);
+    const valid = await getExistingRelationshipNames([opts.type]);
     if (!valid.has(opts.type)) throw new Error(`unknown relationship type "${opts.type}"`);
   }
 
@@ -87,39 +102,55 @@ export async function getNodeRelationships(
   const [center] = await db<{ id: string }[]>`select n.id from nodes n where n.id = ${nodeId} and ${readableNodes(user, 'n')}`;
   if (!center) return [];
 
-  const typePred = opts?.type ? db`and l.relationship_type = ${opts.type}` : db``;
+  const typePred = opts?.type ? db`g.name = ${opts.type}` : db`not g.flipped`;
+  const direction = opts?.direction ?? 'either';
+  const dirPred =
+    direction === 'outgoing'
+      ? db`g.reading_source = ${nodeId}`
+      : direction === 'incoming'
+        ? db`g.reading_target = ${nodeId}`
+        : db`(g.reading_source = ${nodeId} or g.reading_target = ${nodeId})`;
   const limit = clampFirst(opts?.limit);
 
   // The limit counts relationships, not statements: the window ranks each
   // relationship's statements, and the first `limit` relationships are kept.
   const rows = await db<{
     edge_id: string;
-    source_id: string;
-    target_id: string;
+    name: string;
+    via: string;
+    flipped: boolean;
+    reading_source: string;
     counterpart_id: string;
-    relationship_type: string;
     relationship_label: LocalizedText;
     inverse_label: LocalizedText | null;
+    inverse_name: string | null;
     origin_node_id: string | null;
     origin_plugin: string | null;
   }[]>`
+    with recursive ${edgeReadingsCte(inference)},
+    reading as (
+      select l.id as edge_id, l.origin_node_id, l.origin_plugin, r.name, r.via, r.flipped,
+        case when r.flipped then l.target_id else l.source_id end as reading_source,
+        case when r.flipped then l.source_id else l.target_id end as reading_target
+      from edges l join edge_reading r on r.via = l.relationship_type
+      where (l.source_id = ${nodeId} or l.target_id = ${nodeId}) and ${readableOrigin(user, 'l')}
+    )
     select * from (
-      select l.id as edge_id, l.source_id, l.target_id,
-        (case when l.source_id = ${nodeId} then l.target_id else l.source_id end) as counterpart_id,
-        l.relationship_type, rt.label as relationship_label, rt.inverse_label, l.origin_node_id, l.origin_plugin,
-        dense_rank() over (order by l.relationship_type, l.source_id, l.target_id) as relationship_rank
-      from edges l
-      join relationship_types rt on rt.slug = l.relationship_type
-      join nodes c on c.id = (case when l.source_id = ${nodeId} then l.target_id else l.source_id end)
-      where l.relationship_type is not null
-        and (${edgeDirectionPredicate(nodeId, opts?.direction)})
-        ${typePred}
-        and ${readableNodes(user, 'c')} and ${readableOrigin(user, 'l')}
+      select g.edge_id, g.name, g.via, g.flipped, g.reading_source, g.origin_node_id, g.origin_plugin,
+        (case when g.reading_source = ${nodeId} then g.reading_target else g.reading_source end) as counterpart_id,
+        (case when g.flipped then rt.inverse_label else rt.label end) as relationship_label,
+        (case when g.flipped then rt.label else rt.inverse_label end) as inverse_label,
+        (case when g.flipped then rt.slug else rt.inverse_name end) as inverse_name,
+        dense_rank() over (order by g.name, g.reading_source, g.reading_target) as relationship_rank
+      from reading g
+      join relationship_types rt on (not g.flipped and rt.slug = g.name) or (g.flipped and rt.inverse_name = g.name)
+      join nodes c on c.id = (case when g.reading_source = ${nodeId} then g.reading_target else g.reading_source end)
+      where ${typePred} and ${dirPred} and ${readableNodes(user, 'c')}
     ) ranked
     where relationship_rank <= ${limit}
-    order by relationship_rank, origin_node_id nulls first, edge_id`;
+    order by relationship_rank, flipped, (name <> via), origin_node_id nulls first, edge_id`;
 
-  const propsByEdgeId = await getEdgeProperties(rows.map((r) => r.edge_id));
+  const propsByEdgeId = await getEdgeProperties([...new Set(rows.map((r) => r.edge_id))]);
   const nodes = await hydrateContentNodes([...new Set(rows.map((r) => r.counterpart_id))]);
   const nodeById = new Map(nodes.map((n) => [n.id, n]));
   const label = labelCache();
@@ -128,16 +159,20 @@ export async function getNodeRelationships(
   for (const r of rows) {
     const node = nodeById.get(r.counterpart_id);
     if (!node) continue;
-    const key = `${r.relationship_type} ${r.source_id} ${r.target_id}`;
+    const outgoing = r.reading_source === nodeId;
+    const key = `${r.name} ${outgoing ? 'out' : 'in'} ${r.counterpart_id}`;
     const found = relationships.get(key) ?? {
-      direction: r.source_id === nodeId ? 'outgoing' : 'incoming',
-      relationshipType: r.relationship_type,
-      relationshipLabel: label(r.relationship_type, r.relationship_label),
+      direction: outgoing ? 'outgoing' : 'incoming',
+      relationshipType: r.name,
+      relationshipLabel: hasText(r.relationship_label) ? localize(r.relationship_label, r.name) : label(r.name, r.relationship_label ?? {}),
       inverseLabel: hasText(r.inverse_label) ? localize(r.inverse_label, '') : null,
+      inverseName: r.inverse_name,
+      inferred: true,
       node,
       statements: [],
     };
-    found.statements.push({ origin: originOf(r), properties: propsByEdgeId.get(r.edge_id) ?? [] });
+    if (!r.flipped && r.via === r.name) found.inferred = false;
+    found.statements.push({ origin: originOf(r), properties: propsByEdgeId.get(r.edge_id) ?? [], statedAs: r.via, backwards: r.flipped });
     relationships.set(key, found);
   }
   return [...relationships.values()];
@@ -158,6 +193,8 @@ export async function relationshipGroups(
 ): Promise<RelationshipGroupView[]> {
   const membership = opts.membership ?? null;
   const size = Math.min(Math.max(opts.size ?? RELATIONSHIP_GROUP_SIZE, 1), 50);
+  // A relationship stated with a type is listed under each of its ancestors
+  // too, inferred; a counterpart stated under a type is not inferred there.
   const rows = await db<{
     relationship_type: string | null;
     direction: 'outgoing' | 'incoming';
@@ -166,25 +203,33 @@ export async function relationshipGroups(
     slug: string;
     space_slug: string | null;
     title: string;
+    inferred: boolean;
     total: number;
   }[]>`
-    select relationship_type, direction, id, body, slug, space_slug, title, total from (
+    with recursive ${edgeReadingsCte(true)}
+    select relationship_type, direction, id, body, slug, space_slug, title, inferred, total from (
       select e.*,
         count(*) over (partition by e.relationship_type, e.direction)::int as total,
         row_number() over (partition by e.relationship_type, e.direction order by lower(e.title), e.id) as rank
       from (
         -- A relationship stated more than once is one counterpart.
-        select distinct l.relationship_type,
-          case when l.source_id = ${nodeId} then 'outgoing' else 'incoming' end as direction,
-          c.id, c.body, c.slug, ${db.unsafe(spaceSlugColumn())}, c.title
-        from edges l
-        join nodes c on c.id = (case when l.source_id = ${nodeId} then l.target_id else l.source_id end)
-        ${db.unsafe(spaceJoin('c'))}
-        where (l.source_id = ${nodeId} or l.target_id = ${nodeId})
-          and ${readableNodes(user, 'c')} and ${readableOrigin(user, 'l')}
-          and (l.relationship_type is not null or l.target_id = ${nodeId})
-          and (${membership}::text is null or l.relationship_type is distinct from ${membership}
-            or (l.target_id = ${nodeId} and c.body = 'collection'))
+        select x.relationship_type, x.direction, x.id, x.body, x.slug, x.space_slug, x.title, bool_and(x.inferred) as inferred
+        from (
+          select u.name as relationship_type,
+            case when l.source_id = ${nodeId} then 'outgoing' else 'incoming' end as direction,
+            c.id, c.body, c.slug, ${db.unsafe(spaceSlugColumn())}, c.title,
+            (u.name is distinct from l.relationship_type) as inferred
+          from edges l
+          left join type_up u on u.via = l.relationship_type
+          join nodes c on c.id = (case when l.source_id = ${nodeId} then l.target_id else l.source_id end)
+          ${db.unsafe(spaceJoin('c'))}
+          where (l.source_id = ${nodeId} or l.target_id = ${nodeId})
+            and ${readableNodes(user, 'c')} and ${readableOrigin(user, 'l')}
+            and (l.relationship_type is not null or l.target_id = ${nodeId})
+            and (${membership}::text is null or l.relationship_type is distinct from ${membership}
+              or (l.target_id = ${nodeId} and c.body = 'collection'))
+        ) x
+        group by x.relationship_type, x.direction, x.id, x.body, x.slug, x.space_slug, x.title
       ) e
     ) ranked
     where rank <= ${size}
@@ -214,7 +259,7 @@ export async function relationshipGroups(
       group = { key, relationshipType: r.relationship_type, direction: r.direction, label: groupLabel(r.relationship_type, r.direction), total: r.total, nodes: [] };
       groups.set(key, group);
     }
-    group.nodes.push({ id: r.id, body: r.body, title: r.title, href: nodePath(r.space_slug, r.slug) });
+    group.nodes.push({ id: r.id, body: r.body, title: r.title, href: nodePath(r.space_slug, r.slug), ...(r.inferred ? { inferred: true } : {}) });
   }
   // Typed groups by their words, the untyped edges last.
   return [...groups.values()].sort((a, b) => (a.relationshipType === null ? 1 : 0) - (b.relationshipType === null ? 1 : 0) || a.label.localeCompare(b.label));

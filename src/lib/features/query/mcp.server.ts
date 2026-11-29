@@ -14,6 +14,7 @@ import { traverse } from '#lib/features/query/server.ts';
 import { schema } from '#lib/features/query/server.ts';
 import { getPropertySuggestions, listRelationshipTypes, listNodeClasses, listTags, listVocabularies, listShapes } from '#lib/features/semantic/server.ts';
 import { localize, hasText } from '#lib/platform/i18n/localizedText.ts';
+import { classForAgent } from '#lib/features/semantic/index.ts';
 
 export function registerQueryTools({ user, tool }: ToolRegistry): void {
   tool(
@@ -21,15 +22,22 @@ export function registerQueryTools({ user, tool }: ToolRegistry): void {
     {
       title: 'Traverse graph',
       description:
-        "Multi-hop graph traversal: walk typed edges outward from a start set, one ordered step at a time, and return the reachable node set (id/body/title/url), scoped to what you can read at every hop (a hidden intermediate silently prunes that path). `start` is exactly one of `nodeIds` (explicit ids) or `filter` (a NodeFilter producing the start set). Each `step` is `{edge:{type,direction,property?}, targetFilter?, repeat}` — `edge.type` is a relationship_types slug (see `schema` or get_relationships for slugs in use), `direction` is 'outgoing'|'incoming'|'either', and `repeat` (1-5) walks that edge that many hops, accumulating every candidate reached at any hop that also passes `targetFilter` (or all of them, if omitted) — not just the deepest layer. A NodeFilter node is exactly one of `property` (a leaf condition: name/operator/value(s)), `edge` (a typed-edge condition), `intrinsic` (a node-field condition: field slug|title|createdAt|updatedAt|body|spaceId|createdBy|classId|externalUrl|locale — body is a node's kind of body, page|document|collection, which a node may lack (exists/notExists ask whether it has one); locale is the language a node's content is in, e.g. 'de'), `tag` (a tag-membership condition: operator has (`value`) | hasAny | hasAll | hasNone (`values`), case-insensitive — see list_tags for the vocabulary), `and`, or `or` (arrays of NodeFilter). Property operators: eq, neq, contains, exists, notExists, in (needs `values`), gt, gte, lt, lte, startsWith (a name-prefix match, e.g. name starts with 'core:'). To select nodes by semantic class ('all work packages'), use `intrinsic: {field:'classId', operator:'eq', value:<class id>}` — ids come from `schema`'s class catalog (a node has any number of classes, or none, whatever its body); operators eq ('is a'), neq ('is not a'), in ('is any of') over class ids match a node when one of its classes does (neq: when none does), POLYMORPHIC by default (a class and all its subclasses); add `classMatch:'exact'` to match the classes a node states alone. exists / notExists (no value) ask whether a node has a class at all. To select by kind of body ('all documents'), use `intrinsic: {field:'body', operator:'eq', value:'document'}`. Hard bounds: max 5 steps, max repeat 5, max total depth 10, results capped like other tools. Call `schema` first for the exact relationship-type/property catalog if unsure.",
+        "Multi-hop graph traversal: walk typed edges outward from a start set, one ordered step at a time, and return the reachable node set (id/body/title/url), scoped to what you can read at every hop (a hidden intermediate silently prunes that path). `start` is exactly one of `nodeIds` (explicit ids) or `filter` (a NodeFilter producing the start set). Each `step` is `{edge:{type,direction,property?}, targetFilter?, repeat}` — `edge.type` is a relationship type's slug, or its inverse name, which walks the type backwards (see `schema` or get_relationships for the names in use), `direction` is 'outgoing'|'incoming'|'either', and `repeat` (1-5) walks that edge that many hops, accumulating every candidate reached at any hop that also passes `targetFilter` (or all of them, if omitted) — not just the deepest layer. A NodeFilter node is exactly one of `property` (a leaf condition: name/operator/value(s)), `edge` (a typed-edge condition), `intrinsic` (a node-field condition: field slug|title|createdAt|updatedAt|body|spaceId|createdBy|classId|externalUrl|locale — body is a node's kind of body, page|document|collection, which a node may lack (exists/notExists ask whether it has one); locale is the language a node's content is in, e.g. 'de'), `tag` (a tag-membership condition: operator has (`value`) | hasAny | hasAll | hasNone (`values`), case-insensitive — see list_tags for the vocabulary), `and`, or `or` (arrays of NodeFilter). Property operators: eq, neq, contains, exists, notExists, in (needs `values`), gt, gte, lt, lte, startsWith (a name-prefix match, e.g. name starts with 'core:'). To select nodes by semantic class ('all work packages'), use `intrinsic: {field:'classId', operator:'eq', value:<class id>}` — ids come from `schema`'s class catalog (a node has any number of classes, or none, whatever its body); operators eq ('is a'), neq ('is not a'), in ('is any of') over class ids match a node when one of its classes does (neq: when none does), POLYMORPHIC by default (a class and all its subclasses); add `classMatch:'exact'` to match the classes a node states alone. exists / notExists (no value) ask whether a node has a class at all. To select by kind of body ('all documents'), use `intrinsic: {field:'body', operator:'eq', value:'document'}`. Hard bounds: max 5 steps, max repeat 5, max total depth 10, results capped like other tools. Call `schema` first for the exact relationship-type/property catalog if unsure.",
       inputSchema: {
         query: traversalQueryShape,
         first: z.number().int().positive().max(50).optional(),
         offset: z.number().int().nonnegative().optional(),
+        inference: z
+          .boolean()
+          .optional()
+          .describe('True (the default): a step by a relationship type walks the types below it too, a step by an inverse name walks its type backwards, a condition on a property or class finds those below it, and each result lists the classes it is of by subclass after those it states, marked inferred with `inferredFrom`. False: what is stated alone.'),
       },
     },
     'page:read',
-    async ({ query, first, offset }) => text(JSON.stringify(await traverse(user, { query, first, offset }), null, 2))
+    async ({ query, first, offset, inference }) => {
+      const hits = await traverse(user, { query, first, offset, inference });
+      return text(JSON.stringify(hits.map((h) => ({ ...h, classes: h.classes.map(classForAgent) })), null, 2));
+    }
   );
 
   tool(
@@ -77,14 +85,22 @@ export function registerQueryTools({ user, tool }: ToolRegistry): void {
           )}`
         : '\n\n# Vocabulary catalog: omitted (requires editor/admin role)';
       out += can(user, 'property:read')
-        ? `\n\n# Property catalog\n${JSON.stringify(
-            (await getPropertySuggestions(user)).map((p) => ({ name: p.name, label: localize(p.label, p.name), labels: p.label, datatype: p.datatype })),
+        ? `\n\n# Property catalog (\`parent\`: the property above it — a condition on a property finds the values of those below it too, unless the query sets inference: false; \`domainClassId\`: the class of whatever has it, a suggestion unless \`domainInfers\`)\n${JSON.stringify(
+            (await getPropertySuggestions(user)).map((p) => ({
+              name: p.name,
+              label: localize(p.label, p.name),
+              labels: p.label,
+              datatype: p.datatype,
+              parent: p.parent_name,
+              domainClassId: p.domain_class_id,
+              domainInfers: p.domain_infers,
+            })),
             null,
             2
           )}`
         : '\n\n# Property catalog: omitted (requires editor/admin role)';
       out += can(user, 'relationship:read')
-        ? `\n\n# Relationship type catalog\n${JSON.stringify(
+        ? `\n\n# Relationship type catalog (\`inverseName\`: its name read from the node it ends at — a step, a condition or get_relationships asked by it finds the type's edges read backwards; \`parent\`: the type above it — asking for a type finds the relationships of those below it too, unless inference: false; \`domainClassId\`/\`rangeClassId\`: the classes of the nodes it starts and ends at, each a suggestion unless its \`…Infers\`)\n${JSON.stringify(
             (await listRelationshipTypes()).map((r) => ({
               slug: r.slug,
               label: localize(r.label, r.slug),
@@ -93,6 +109,12 @@ export function registerQueryTools({ user, tool }: ToolRegistry): void {
               descriptions: r.description,
               inverseLabel: hasText(r.inverse_label) ? localize(r.inverse_label, '') : null,
               inverseLabels: r.inverse_label ?? {},
+              inverseName: r.inverse_name,
+              parent: r.parent_slug,
+              domainClassId: r.domain_class_id,
+              domainInfers: r.domain_infers,
+              rangeClassId: r.range_class_id,
+              rangeInfers: r.range_infers,
             })),
             null,
             2
@@ -103,7 +125,7 @@ export function registerQueryTools({ user, tool }: ToolRegistry): void {
       const shapeOf = (fields: { term: string; kind: string; required: boolean; maxCount: number | null }[]) =>
         fields.map((f) => ({ name: f.term, kind: f.kind, required: f.required, maxCount: f.maxCount }));
       out += shapes
-        ? `\n\n# Class catalog (filter by class with intrinsic field "classId" = id, which matches a node when one of its classes does; a node has any number of classes, or none; \`fields\` is the class's shape — what its nodes and its subclasses' nodes should carry, in order; get_node_fields reports a node against it)\n${JSON.stringify(
+        ? `\n\n# Class catalog (filter by class with intrinsic field "classId" = id, which matches a node when one of its classes is that class or one below it — only that class when the query sets inference: false; a node has any number of classes, or none; \`fields\` is the class's shape — what its nodes and its subclasses' nodes should carry, in order; get_node_fields reports a node against it)\n${JSON.stringify(
             (await listNodeClasses()).map((c) => ({
               id: c.id,
               slug: c.slug,

@@ -9,6 +9,8 @@ export interface RelationshipTypeOption {
   label: string;
   inverseLabel: string | null;
   properties: { name: string; label: string; datatype: string }[];
+  /** Asked from a node to a target: its domain and range fit their classes. */
+  suggested?: boolean;
 }
 
 let cached: Promise<RelationshipTypeOption[]> | null = null;

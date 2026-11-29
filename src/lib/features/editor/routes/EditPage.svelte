@@ -40,6 +40,7 @@
   import * as m from '#lib/paraglide/messages.js';
   import { setAssetSizes } from '#lib/features/content/index.ts';
   import { setPageLayoutPresets } from '#lib/features/pages/index.ts';
+  import { fitsDomainAndRange, suggestedFirst, withAncestorClasses } from '#lib/features/semantic/index.ts';
 
   let { data }: { data: EditPageData } = $props();
   // The phone shell's query, so turning a phone never swaps editors.
@@ -50,6 +51,14 @@
   const page = $derived(data.kind === 'page' ? data.page : null);
   const doc = $derived(data.kind === 'document' ? data.doc : null);
   const collection = $derived(data.kind === 'collection' ? data.collection : null);
+
+  // Every property picker offers first the properties whose domain is a class
+  // the node has, or one above it (docs/features/006-semantic-layer.md,
+  // criterion 12). Reordered as its classes change; nothing is left out.
+  const propSuggestions = $derived.by(() => {
+    const classes = withAncestorClasses(data.nodeClasses, data.nodeClassIds);
+    return suggestedFirst(data.propSuggestions, (s) => fitsDomainAndRange(s, classes));
+  });
 
   // Set before the editor mounts, and again when a navigation brings new data.
   setPageLayoutPresets(untrack(() => (data.kind === 'page' ? data.pageLayoutPresets : [])));
@@ -157,7 +166,7 @@
           spaceSlug: page.space_slug,
           tags: data.tags,
           manualProperties: data.manualProperties,
-          propSuggestions: data.propSuggestions,
+          propSuggestions,
           vocabularies: data.vocabularies,
           tagSuggestions: data.tagSuggestions,
           nodeClassIds: data.nodeClassIds,
@@ -199,7 +208,7 @@
     tags={data.tags}
     tagSuggestions={data.tagSuggestions}
     manualProperties={data.manualProperties}
-    propSuggestions={data.propSuggestions}
+    {propSuggestions}
     vocabularies={data.vocabularies}
     nodeClassIds={data.nodeClassIds}
     locale={data.locale}
@@ -231,7 +240,7 @@
     tags={data.tags}
     tagSuggestions={data.tagSuggestions}
     manualProperties={data.manualProperties}
-    propSuggestions={data.propSuggestions}
+    {propSuggestions}
     vocabularies={data.vocabularies}
     nodeClassIds={data.nodeClassIds}
     locale={data.locale}

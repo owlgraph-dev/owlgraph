@@ -21,7 +21,7 @@
   import { nodeRadius, truncateLabel, buildNeighbors } from '../nodeGeometry';
   import { computeFitTransform, FIT_MIN_SCALE, FIT_MAX_SCALE } from '../fit';
   import { DEFAULT_SETTINGS, loadSettings, saveSettings, type GraphSettings } from '../settings';
-  import { activeFilterCount, applyGraphFilter, EMPTY_FILTER, isFilterEmpty, relationshipTypeItems, type GraphFilter } from '../graphFilter';
+  import { activeFilterCount, applyGraphFilter, EMPTY_FILTER, isFilterEmpty, relationshipTypeItems, type GraphFilter, type GraphRelationshipType } from '../graphFilter';
   import type { NodeClassOption } from '#lib/features/semantic/index.ts';
   import type { SpaceOption } from '#lib/features/query/index.ts';
   import { hubNodeIds, labelOpacity } from '../labels';
@@ -41,6 +41,7 @@
     chrome = 'full',
     storageKey = 'owlgraph.graph.global',
     classOptions = [],
+    relationshipTypeOptions = [],
     spaces = [],
   }: {
     nodes?: GraphNode[];
@@ -55,16 +56,18 @@
     // Where 'full' remembers its display settings; 'minimal' persists nothing.
     storageKey?: string;
     classOptions?: NodeClassOption[];
+    // Every relationship type with its parent: a type filter admits the types below it.
+    relationshipTypeOptions?: GraphRelationshipType[];
     spaces?: SpaceOption[];
   } = $props();
 
   // Filters narrow the already viewer-scoped graph client-side; the object is
   // replaced on every change so the Sets inside stay plain.
   let filter = $state<GraphFilter>(EMPTY_FILTER);
-  const visible = $derived(applyGraphFilter(nodes, edges, filter, classOptions));
+  const visible = $derived(applyGraphFilter(nodes, edges, filter, classOptions, relationshipTypeOptions));
   const visibleNodes = $derived(visible.nodes);
   const visibleEdges = $derived(visible.edges);
-  const relationshipTypes = $derived(relationshipTypeItems(edges));
+  const relationshipTypes = $derived(relationshipTypeItems(edges, relationshipTypeOptions));
   const filtered = $derived(!isFilterEmpty(filter));
   const activeFilters = $derived(activeFilterCount(filter));
   const pageCount = $derived(nodes.filter((n) => bodyOf(n) === 'page').length);

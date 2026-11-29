@@ -7,10 +7,13 @@
   // Stays open on a failed save, or the error would land on the page behind the
   // user's back; `submitted` keeps a stale error off a fresh open. A property's
   // vocabulary and name are its identity, fixed once it is made; a collection's
-  // own property (membership.ts) keeps its datatype too.
+  // own property (membership.ts) keeps its datatype too. Its parent is another
+  // property, never one below it; its domain a class, a suggestion unless
+  // declared an inference. Select reads an empty value as unset, so "none" is a
+  // key no name or id can be.
   import { untrack } from 'svelte';
   import { enhance } from '$app/forms';
-  import { Dialog, Button, Input, Select, Alert, FormField } from '#lib/design-system/index.ts';
+  import { Dialog, Button, Input, Select, Alert, FormField, Checkbox } from '#lib/design-system/index.ts';
   import LocalizedField from '../components/LocalizedField.svelte';
   import * as m from '#lib/paraglide/messages.js';
   import { localize, type LocalizedText } from '#lib/platform/i18n/localizedText.ts';
@@ -19,8 +22,19 @@
   import { MEMBERSHIP_VOCABULARY } from '../membership';
   import { DEFAULT_PROPERTY_VOCABULARY, localNameOf, prefixFromKey, vocabularyKey } from '../vocabulary';
   import { labelWithKey } from '../localizeSchema';
+  import { termSubtree } from '../termTree';
+  import type { NodeClassOption } from '../nodeClass';
 
-  type Row = { name: string; vocabulary: string; label: LocalizedText; datatype: string; description: LocalizedText };
+  type Row = {
+    name: string;
+    vocabulary: string;
+    label: LocalizedText;
+    datatype: string;
+    description: LocalizedText;
+    parent_name: string | null;
+    domain_class_id: string | null;
+    domain_infers: boolean;
+  };
 
   let {
     open,
@@ -28,6 +42,8 @@
     mode,
     row,
     vocabularies,
+    definitions,
+    classes,
     error,
     onSaved,
   }: {
@@ -36,6 +52,8 @@
     mode: 'create' | 'edit';
     row: Row | null;
     vocabularies: { prefix: string; label: LocalizedText }[];
+    definitions: { name: string; label: LocalizedText; parent_name: string | null }[];
+    classes: NodeClassOption[];
     error: string | null;
     onSaved: () => void;
   } = $props();
@@ -61,7 +79,21 @@
   let label = $state<Record<string, string | undefined>>(untrack(() => ({ ...row?.label })));
   let datatype = $state(untrack(() => row?.datatype || 'text'));
   let description = $state<Record<string, string | undefined>>(untrack(() => ({ ...row?.description })));
+  const NONE = '::none';
+  let parent = $state(untrack(() => row?.parent_name ?? NONE));
+  let domain = $state(untrack(() => row?.domain_class_id ?? NONE));
+  let domainInfers = $state(untrack(() => row?.domain_infers ?? false));
   let submitted = $state(false);
+
+  const excluded = $derived(row ? termSubtree(definitions.map((d) => ({ name: d.name, parent: d.parent_name })), row.name) : new Set<string>());
+  const parentItems = $derived([
+    { value: NONE, label: m.settings_schema_terms_parent_none() },
+    ...definitions.filter((d) => !excluded.has(d.name)).map((d) => ({ value: d.name, label: labelWithKey(localize(d.label, d.name), d.name) })),
+  ]);
+  const classItems = $derived([
+    { value: NONE, label: m.settings_schema_terms_class_none() },
+    ...classes.map((c) => ({ value: c.id, label: `${'– '.repeat(c.depth)}${labelWithKey(c.label, c.slug)}` })),
+  ]);
 
   const title = $derived(mode === 'create' ? m.settings_schema_properties_add_heading() : m.settings_schema_properties_update_heading());
   const canSave = $derived(!!localName.trim() && !!label[siteDefaultLocale()]?.trim());
@@ -91,7 +123,20 @@
         <Select items={datatypeItems} bind:value={datatype} width="full" disabled={locked} />
         <input type="hidden" name="datatype" value={datatype} />
       </FormField>
+      <FormField label={m.settings_schema_terms_parent_field()} optionalLabel={m.form_field_optional()} hint={m.settings_schema_properties_parent_hint()}>
+        <Select items={parentItems} bind:value={parent} width="full" />
+        <input type="hidden" name="parent" value={parent === NONE ? '' : parent} />
+      </FormField>
       <div class="wide"><LocalizedField label={m.settings_schema_properties_label_field()} name="label" required bind:value={label} placeholder={m.settings_schema_properties_label_placeholder()} /></div>
+      <div class="wide">
+        <FormField label={m.settings_schema_terms_domain_field()} optionalLabel={m.form_field_optional()} hint={m.settings_schema_properties_domain_hint()}>
+          <Select items={classItems} bind:value={domain} width="full" />
+          <input type="hidden" name="domainClassId" value={domain === NONE ? '' : domain} />
+        </FormField>
+        <div class="infers">
+          <Checkbox bind:checked={domainInfers} disabled={domain === NONE} name="domainInfers" value="on">{m.settings_schema_terms_domain_infers()}</Checkbox>
+        </div>
+      </div>
       <div class="wide"><LocalizedField label={m.settings_schema_properties_description_field()} name="description" multiline bind:value={description} placeholder={m.settings_schema_properties_description_placeholder()} /></div>
     </div>
     {#if submitted && error}<div class="form-alert"><Alert tone="danger">{error}</Alert></div>{/if}
@@ -108,4 +153,5 @@
   .wide { grid-column: 1 / -1; }
   .form-alert { margin-top: var(--ds-space-sm); }
   .locked-note { margin-bottom: var(--ds-space-sm); }
+  .infers { margin-top: var(--ds-space-xs); }
 </style>
