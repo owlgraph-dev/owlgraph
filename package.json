@@ -80,7 +80,7 @@
     "@tiptap/pm": "^2.27.3",
     "@tiptap/starter-kit": "^2.27.3",
     "bits-ui": "^2.21.0",
-    "dompurify": "^3.4.12",
+    "dompurify": "^3.5.1",
     "dotenv": "^16.4.0",
     "esbuild": "^0.28.2",
     "express": "^4.19.0",
