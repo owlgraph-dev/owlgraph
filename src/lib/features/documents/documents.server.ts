@@ -14,8 +14,6 @@ import {
   readableNodes,
   touchNode,
   slugify,
-  cleanSlug,
-  assertSlugAvailable,
   spaceJoin,
   spaceSlugColumn,
   assertCanPlaceInSpace,
@@ -337,38 +335,6 @@ export async function pluginDocumentIds(): Promise<string[]> {
 export async function setDocumentSourceSearch(id: string, text: string, sql: TxSql = db): Promise<void> {
   const rows = await sql`update documents set source_search = ${text || null} where id = ${id} and source = 'plugin' returning id`;
   if (rows.length > 0) await refreshDocumentSearchMeta(id, sql);
-}
-
-// A slug is unique within its space across every node kind, since it lives
-// on `nodes` (assertSlugAvailable).
-export async function renameDocument(id: string, changes: { title?: string; slug?: string }): Promise<DocumentRow | null> {
-  const title = changes.title !== undefined ? changes.title.trim() : undefined;
-  if (title !== undefined && title === '') throw new CodedError('title_required', 'Title cannot be empty');
-
-  let slug: string | undefined;
-  if (changes.slug !== undefined) {
-    slug = cleanSlug(changes.slug);
-    if (slug === '') throw new CodedError('slug_required', 'URL slug cannot be empty');
-    const [node] = await db<{ space_id: string }[]>`select space_id from nodes where id = ${id}`;
-    if (!node) throw new CodedError('not_found', 'Not found');
-    await assertSlugAvailable(db, slug, id, node.space_id);
-  }
-
-  if (title === undefined && slug === undefined) return getDocument(id);
-
-  return db.begin(async (sql) => {
-    if (title !== undefined) {
-      // search_title mirrors nodes.title: the generated search_tsv can't read another table.
-      await sql`update nodes set title = ${title} where id = ${id}`;
-      await sql`update documents set search_title = ${title} where id = ${id}`;
-    }
-    if (slug !== undefined) {
-      await sql`update nodes set slug = ${slug} where id = ${id}`;
-    }
-    await touchNode(sql, id);
-    const [row] = await sql<DocumentRow[]>`select ${sql.unsafe(DOCUMENT_COLUMNS)} ${sql.unsafe(DOCUMENT_FROM)} where d.id = ${id}`;
-    return row ?? null;
-  });
 }
 
 // Null for a document without a stored file, as for a missing one, so every

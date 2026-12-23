@@ -31,7 +31,9 @@ function fixture(client: Partial<Record<keyof NodeMetaClient, unknown>> = {}) {
   const goto = vi.fn(async () => {});
   const refreshAll = vi.fn(async () => {});
   const beforeDelete = vi.fn();
-  const actions = nodeActions(fake as unknown as NodeMetaClient, row, { deleteFallback: 'Could not delete', beforeDelete, spaces: () => SPACES, goto, refreshAll });
+  // The class picker holds ids; the node's address takes names.
+  const classNames = (ids: readonly string[]) => ids.map((id) => `name-of-${id}`);
+  const actions = nodeActions(fake as unknown as NodeMetaClient, row, { deleteFallback: 'Could not delete', beforeDelete, spaces: () => SPACES, goto, refreshAll, classNames });
   return { actions, row, client: fake, goto, refreshAll, beforeDelete };
 }
 
@@ -69,6 +71,7 @@ describe("a node's actions in its editor", () => {
   it('reload the route data after new classes, a language or a visibility, and only when it took', async () => {
     const f = fixture();
     await f.actions.onSetNodeClasses!(['class-x', 'class-y']);
+    expect(f.client.setNodeClasses).toHaveBeenCalledWith(['name-of-class-x', 'name-of-class-y']);
     await f.actions.onSetLocale!('de');
     await f.actions.onDismissLocaleSuggestion!();
     await f.actions.onSetVisibility!('restricted');

@@ -48,11 +48,11 @@ describe.skipIf(app.skipped)('a node’s IRI', () => {
 
     // The IRI stays; the address it leads to follows the node.
     const slug = 'iri-renamed-page';
-    expect((await call(served, `/api/pages/${page.id}`, { as: 'editorA', method: 'PATCH', json: { slug } })).status).toBe(200);
+    expect((await call(served, `/api/v1/nodes/${page.id}`, { as: 'editorA', method: 'PATCH', json: { slug } })).status).toBe(200);
     expect(location(await resolve(page.id, { as: 'editorA' }))).toBe(`/${slug}`);
 
     const spaceId = await createSpace(served, { name: 'Addressed elsewhere', slug: 'iri-elsewhere', accessLevel: 'internal' });
-    expect((await call(served, `/api/pages/${page.id}`, { as: 'admin', method: 'PATCH', json: { spaceId } })).status).toBe(200);
+    expect((await call(served, `/api/v1/nodes/${page.id}`, { as: 'admin', method: 'PATCH', json: { spaceId } })).status).toBe(200);
     expect(location(await resolve(page.id, { as: 'editorA' }))).toBe(`/iri-elsewhere/${slug}`);
     expect((await call(served, `/iri-elsewhere/${slug}`, { as: 'editorA' })).status).toBe(200);
   });

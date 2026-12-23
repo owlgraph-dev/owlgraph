@@ -206,8 +206,8 @@ space is stored as `NULL` (inherit), and refused anywhere else. The
 access panel follows the same shape: its choices are *Same as space*
 (`NULL`, labelled with the space's current level), *Internal* (offered
 unless the space is restricted) and *Restricted* — any override can be
-returned to inherit there, and `PATCH /api/pages/[id]` /
-`/api/documents/[id]` take `visibility: null` for it.
+returned to inherit there, and a change of the node at the public API
+takes `visibility: null` for it ([api.md](api.md#nodes)).
 
 **A new instance starts closed.** The default space is seeded `internal`,
 so a fresh site publishes nothing until an admin raises its access level —

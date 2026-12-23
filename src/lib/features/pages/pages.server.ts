@@ -47,12 +47,9 @@ import {
   insertNode,
   deleteNodeTx,
   setNodeVisibility,
-  setNodeSpace,
   touchNode,
   readableNodes,
   slugify,
-  cleanSlug,
-  assertSlugAvailable,
   spaceJoin,
   spaceSlugColumn,
   assertCanPlaceInSpace,
@@ -182,14 +179,6 @@ export async function setPageContentScheme(pageId: string, scheme: ContentScheme
   if (rows.length === 0) throw new CodedError('not_found', 'Page not found');
 }
 
-// Changes the page's route (identity is space + slug). A restricted target
-// needs the acting user's membership (or admin); a visibility wider than the
-// target's is narrowed (setNodeSpace). Gated as a page edit
-// (userCanWritePage), not space:manage.
-export async function setPageSpace(pageId: string, spaceId: string, user: SessionUser | null): Promise<void> {
-  await setNodeSpace(pageId, spaceId, user);
-}
-
 // The node model's checks (nodes/access.server.ts), one rule for every node.
 export async function userCanReadPage(user: SessionUser | null, page: NodeAccessRow): Promise<boolean> {
   return userCanReadNode(user, page);
@@ -239,7 +228,7 @@ async function persistDocTxImpl(sql: TxSql, id: string, input: unknown) {
   stripPlaceholders(doc);
   sanitizeDoc(doc); // the HTML sanitization boundary: every write funnels here
   ensureBlockIds(doc);
-  // search_tsv is generated from these and search_title (kept in sync by renamePage).
+  // search_tsv is generated from these and search_title (kept in sync by renameNode).
   const search = extractSearchText(doc);
   await sql`update pages set doc = ${sql.json(doc as unknown as JsonArg)}, search_headings = ${search.headings}, search_body = ${search.body} where id = ${id}`;
   await touchNode(sql, id);
@@ -467,38 +456,6 @@ export async function listBlocks(id: string) {
   const page = await getPage(id);
   if (!page) throw new Error('page not found');
   return summarizeBlocks(page.doc);
-}
-
-// Links reference the id, so a rename leaves them intact. A slug taken in the
-// space throws SLUG_TAKEN, a reserved one SLUG_RESERVED (assertSlugAvailable).
-export async function renamePage(id: string, changes: { title?: string; slug?: string }) {
-  const title = changes.title !== undefined ? changes.title.trim() : undefined;
-  if (title !== undefined && title === '') throw new CodedError('title_required', 'Title cannot be empty');
-
-  let slug: string | undefined;
-  if (changes.slug !== undefined) {
-    slug = cleanSlug(changes.slug);
-    if (slug === '') throw new CodedError('slug_required', 'URL slug cannot be empty');
-    const [node] = await db<{ space_id: string }[]>`select space_id from nodes where id = ${id}`;
-    if (!node) throw new CodedError('not_found', 'Not found');
-    await assertSlugAvailable(db, slug, id, node.space_id);
-  }
-
-  if (title === undefined && slug === undefined) return getPage(id);
-
-  return db.begin(async (sql) => {
-    if (title !== undefined) {
-      // search_tsv is generated and can't read nodes, so search_title mirrors the title.
-      await sql`update nodes set title = ${title} where id = ${id}`;
-      await sql`update pages set search_title = ${title} where id = ${id}`;
-    }
-    if (slug !== undefined) {
-      await sql`update nodes set slug = ${slug} where id = ${id}`;
-    }
-    await touchNode(sql, id);
-    const [p] = await sql<PageRow[]>`select ${sql.unsafe(PAGE_SELECT)} where p.id = ${id}`;
-    return p ?? null;
-  });
 }
 
 // The node row takes the page, its versions and its links with it.

@@ -5,7 +5,7 @@
 import type { APIRequestContext, Page } from '@playwright/test';
 import { test, expect, waitForHydration } from '#tests/e2e/fixtures.ts';
 import { authState } from '#tests/e2e/seed-data.ts';
-import { unique, createPage, patchPage, createDocument } from '#tests/e2e/api.ts';
+import { unique, createPage, patchNode, createDocument } from '#tests/e2e/api.ts';
 import { doc, para } from '#tests/e2e/doc.ts';
 import { horizontalOverflow, touchTargets } from '#tests/e2e/responsive.ts';
 
@@ -24,21 +24,17 @@ const word = () => `zq${Math.random().toString(36).slice(2, 8)}`;
 
 async function listedPage(
   request: APIRequestContext,
-  setup: { title: string; tags?: string[]; visibility?: 'public' | 'internal'; nodeClassId?: string; spaceId?: string; body?: string }
+  setup: { title: string; tags?: string[]; visibility?: 'public' | 'internal'; spaceId?: string; body?: string }
 ): Promise<string> {
   const { id } = await createPage(request, { spaceId: setup.spaceId, doc: setup.body ? doc(para(setup.body)) : undefined });
-  await patchPage(request, id, {
+  await patchNode(request, id, {
     title: setup.title,
     tags: setup.tags ?? [],
     visibility: setup.visibility ?? 'internal',
-    ...(setup.nodeClassId ? { classIds: [setup.nodeClassId] } : {}),
   });
   return id;
 }
 
-async function patchDocument(request: APIRequestContext, id: string, data: Record<string, unknown>): Promise<void> {
-  expect((await request.patch(`/api/documents/${id}`, { data })).ok(), 'patch document').toBe(true);
-}
 
 test.describe('as an editor', () => {
   test.use({ storageState: authState('editorA') });
@@ -106,7 +102,7 @@ test.describe('as an editor', () => {
     const term = word();
     const title = `Report ${term}`;
     const document = await createDocument(page.request, { title });
-    await patchDocument(page.request, document.id, { visibility: 'internal' });
+    await patchNode(page.request, document.id, { visibility: 'internal' });
     await listedPage(page.request, { title: `Page ${term}` });
 
     await page.goto('/');
@@ -153,7 +149,7 @@ test.describe('as an editor', () => {
     const term = word();
     const title = `Memo ${term}`;
     const document = await createDocument(page.request, { title });
-    await patchDocument(page.request, document.id, { visibility: 'internal' });
+    await patchNode(page.request, document.id, { visibility: 'internal' });
     await page.goto('/settings/profile');
     await page.keyboard.press('Control+k');
     await dialog.getByPlaceholder('Search…').fill(term);

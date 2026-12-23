@@ -48,3 +48,17 @@ export function writableDocument(locals: App.Locals, id: string): Promise<Docume
 export function writableCollection(locals: App.Locals, id: string): Promise<CollectionRow | Response> {
   return writable(locals, 'collection', id, getCollection);
 }
+
+/**
+ * A change to a body's own settings, at its kind's address: a JSON object of
+ * `fields` alone, otherwise the answer to give. A node's fields are the public
+ * API's (docs/architecture/api.md, "Nodes"), so one sent here is refused,
+ * named, and no second address changes them.
+ */
+export async function bodySettings(request: Request, fields: readonly string[]): Promise<Record<string, unknown> | Response> {
+  const body: unknown = await request.json().catch(() => undefined);
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return apiError('invalid_json');
+  const other = Object.keys(body).find((key) => !fields.includes(key));
+  if (other !== undefined) return apiError('invalid_request', { field: other });
+  return body as Record<string, unknown>;
+}

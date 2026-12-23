@@ -145,7 +145,7 @@ test.describe('strict routes: the document', () => {
     const context = await browser.newContext({ baseURL, storageState: authState('admin') });
     const api = context.request;
     probe = await seedProbePage(api, 'adaptive');
-    expect((await api.patch(`/api/pages/${probe.id}`, { data: { visibility: 'public' } })).ok()).toBe(true);
+    expect((await api.patch(`/api/v1/nodes/${probe.id}`, { data: { visibility: 'public' } })).ok()).toBe(true);
     await context.close();
   });
 

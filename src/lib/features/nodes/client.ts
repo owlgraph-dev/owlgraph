@@ -2,8 +2,9 @@
 // Copyright (C) 2026 Alexander Rensch
 // This file is part of owlgraph. See LICENSE and PLUGIN-EXCEPTION.md.
 
-// Browser client for the node metadata API, which pages, documents and
-// collections expose field for field.
+// Browser client for a node's fields: the public API's node, at one address
+// whatever its body (docs/architecture/api.md, "Nodes"). A body's own
+// settings and its share links are at its kind's address.
 import { apiErrorText, readApiError } from '#lib/platform/readApiError.ts';
 
 export type NodeApiKind = 'pages' | 'documents' | 'collections';
@@ -13,10 +14,26 @@ export interface NodeMetaProperty {
   value: string;
 }
 
+/** The node as the public API answers it, as far as the editor reads it. */
+interface NodeAnswer {
+  title: string;
+  slug: string;
+  visibility: string | null;
+  tags: string[];
+  shares?: string[];
+  properties: { name: string; value: string; origins: { kind: string }[] }[];
+  classes: { name: string; inferred: boolean }[];
+}
+
+/** The classes a node is of by inference, by name and sorted: what the editor compares to know when its fields change. */
+export function inferredClassNames(node: { classes: readonly { name: string; inferred: boolean }[] }): string[] {
+  return node.classes.filter((c) => c.inferred).map((c) => c.name).sort();
+}
+
 export type RenameResult = { ok: true; title: string; slug: string } | { ok: false; error: string };
 export type SetTagsResult = { ok: true; tags: string[] } | { ok: false };
-/** `inferredClassIds`: the classes the node is of by inference afterwards, for the writer. */
-export type SetPropertiesResult = { ok: true; properties: NodeMetaProperty[]; inferredClassIds?: string[] } | { ok: false };
+/** `inferredClasses`: the classes the node is of by inference afterwards, by name, for the writer. */
+export type SetPropertiesResult = { ok: true; properties: NodeMetaProperty[]; inferredClasses: string[] } | { ok: false };
 export type SetVisibilityResult = { ok: true; visibility: string | null } | { ok: false };
 export type SetSharesResult = { ok: true; shares: string[] } | { ok: false };
 export type OkOrError = { ok: true } | { ok: false; error: string };
@@ -24,82 +41,78 @@ export type ShareLinkResult =
   | { ok: true; id: string; token: string; label: string; createdAt: string }
   | { ok: false; error: string };
 
-async function patchJson(kind: NodeApiKind, id: string, body: Record<string, unknown>): Promise<Response> {
-  return fetch(`/api/${kind}/${id}`, {
+function patchJson(url: string, body: Record<string, unknown>): Promise<Response> {
+  return fetch(url, {
     method: 'PATCH',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify(body),
   });
 }
 
-
 export function nodeMetaClient(kind: NodeApiKind, id: string) {
+  const node = `/api/v1/nodes/${id}`;
+  // Each write answers the node as it now is.
+  const change = async (fields: Record<string, unknown>): Promise<{ ok: true; node: NodeAnswer } | { ok: false; res: Response }> => {
+    const res = await patchJson(node, fields);
+    return res.ok ? { ok: true, node: (await res.json()) as NodeAnswer } : { ok: false, res };
+  };
   return {
     async rename(changes: { title?: string; slug?: string }): Promise<RenameResult> {
-      const res = await patchJson(kind, id, changes);
-      if (!res.ok) return { ok: false, error: await apiErrorText(res) };
-      const updated = await res.json();
-      return { ok: true, title: updated.title, slug: updated.slug };
+      const changed = await change(changes);
+      if (!changed.ok) return { ok: false, error: await apiErrorText(changed.res) };
+      return { ok: true, title: changed.node.title, slug: changed.node.slug };
     },
 
     async setTags(tags: string[]): Promise<SetTagsResult> {
-      const res = await patchJson(kind, id, { tags });
-      if (!res.ok) return { ok: false };
-      const body = await res.json();
-      return { ok: true, tags: body.tags ?? [] };
+      const changed = await change({ tags });
+      return changed.ok ? { ok: true, tags: changed.node.tags } : { ok: false };
     },
 
+    // Answers the values the node states directly; those its body states stay as they were.
     async setManualProperties(properties: NodeMetaProperty[]): Promise<SetPropertiesResult> {
-      const res = await patchJson(kind, id, { properties });
-      if (!res.ok) return { ok: false };
-      const body = await res.json();
-      return { ok: true, properties: body.properties ?? [], inferredClassIds: body.inferredClassIds };
+      const changed = await change({ properties });
+      if (!changed.ok) return { ok: false };
+      const direct = changed.node.properties.filter((p) => p.origins.some((o) => o.kind === 'direct'));
+      return { ok: true, properties: direct.map(({ name, value }) => ({ name, value })), inferredClasses: inferredClassNames(changed.node) };
     },
 
-    // Every class the node is to have; none leaves it its own type alone.
-    async setNodeClasses(classIds: string[]): Promise<OkOrError> {
-      const res = await patchJson(kind, id, { classIds });
-      if (!res.ok) return { ok: false, error: await apiErrorText(res) };
-      return { ok: true };
+    // Every class the node is to state, by name; none leaves it none.
+    async setNodeClasses(classes: string[]): Promise<OkOrError> {
+      const changed = await change({ classes });
+      return changed.ok ? { ok: true } : { ok: false, error: await apiErrorText(changed.res) };
     },
 
     async setLocale(locale: string): Promise<OkOrError> {
-      const res = await patchJson(kind, id, { locale });
-      if (!res.ok) return { ok: false, error: await apiErrorText(res) };
-      return { ok: true };
+      const changed = await change({ locale });
+      return changed.ok ? { ok: true } : { ok: false, error: await apiErrorText(changed.res) };
     },
 
-    // Documents only: the author dismissed the detected-language suggestion.
+    // A document's own: the author dismissed the detected-language suggestion.
     async dismissLocaleSuggestion(): Promise<{ ok: boolean }> {
-      const res = await patchJson(kind, id, { dismissLocaleSuggestion: true });
+      const res = await patchJson(`/api/${kind}/${id}`, { dismissLocaleSuggestion: true });
       return { ok: res.ok };
     },
 
     // null inherits the space's access level; the answer is what was stored.
     async setVisibility(visibility: string | null): Promise<SetVisibilityResult> {
-      const res = await patchJson(kind, id, { visibility });
-      if (!res.ok) return { ok: false };
-      const body = await res.json();
-      return { ok: true, visibility: body.visibility };
+      const changed = await change({ visibility });
+      return changed.ok ? { ok: true, visibility: changed.node.visibility } : { ok: false };
     },
 
-    // Pages only: 'light' | 'dark' | 'adaptive', or null for the site default.
+    // A page's own: 'light' | 'dark' | 'adaptive', or null for the site default.
     async setContentScheme(contentScheme: string | null): Promise<{ ok: boolean }> {
-      const res = await patchJson(kind, id, { contentScheme });
+      const res = await patchJson(`/api/${kind}/${id}`, { contentScheme });
       return { ok: res.ok };
     },
 
     async setShares(shares: string[]): Promise<SetSharesResult> {
-      const res = await patchJson(kind, id, { shares });
-      if (!res.ok) return { ok: false };
-      const body = await res.json();
-      return { ok: true, shares: body.shares ?? [] };
+      const changed = await change({ shares });
+      return changed.ok ? { ok: true, shares: changed.node.shares ?? [] } : { ok: false };
     },
 
     async setSpace(spaceId: string): Promise<OkOrError> {
-      const res = await patchJson(kind, id, { spaceId });
-      if (!res.ok) return { ok: false, error: await apiErrorText(res) };
-      return { ok: true };
+      const changed = await change({ spaceId });
+      return changed.ok ? { ok: true } : { ok: false, error: await apiErrorText(changed.res) };
     },
 
     async createShareLink(label: string): Promise<ShareLinkResult> {
@@ -120,7 +133,7 @@ export function nodeMetaClient(kind: NodeApiKind, id: string) {
 
     // The node kinds word the fallback message differently.
     async remove(fallbackError: string): Promise<OkOrError> {
-      const res = await fetch(`/api/${kind}/${id}`, { method: 'DELETE' });
+      const res = await fetch(node, { method: 'DELETE' });
       if (!res.ok) {
         const error = await readApiError(res);
         return { ok: false, error: error.code === 'unknown' ? fallbackError : error.message };

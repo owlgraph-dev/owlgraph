@@ -27,7 +27,7 @@ describe.skipIf(app.skipped)('a node’s address', () => {
     createPage(served, 'admin', {
       doc: { type: 'doc', content: [paragraph('links', { type: 'text', text: 'the target', marks: [{ type: 'pageLink', attrs: { targetPageId: target.id, targetSlug: target.slug } }] })] },
     });
-  const patch = (id: string, json: unknown) => call(served, `/api/pages/${id}`, { as: 'admin', method: 'PATCH', json });
+  const patch = (id: string, json: unknown) => call(served, `/api/v1/nodes/${id}`, { as: 'admin', method: 'PATCH', json });
   /** What a visitor is sent at an address: the status and the page. */
   const at = async (path: string) => {
     const res = await call(served, path);

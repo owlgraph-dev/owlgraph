@@ -84,7 +84,7 @@ test.describe('collecting and linking', () => {
         await expect(ed.getByRole('region', { name: 'Contents' })).toContainText('Nothing in this collection yet.');
         await ed.getByRole('button', { name: 'New collection', exact: true }).click();
         await ed.getByLabel('Page title').fill(collectionTitle);
-        const renamed = ed.waitForResponse((r) => r.request().method() === 'PATCH' && new URL(r.url()).pathname.startsWith('/api/collections/'));
+        const renamed = ed.waitForResponse((r) => r.request().method() === 'PATCH' && new URL(r.url()).pathname.startsWith('/api/v1/nodes/'));
         await ed.getByLabel('Page title').press('Enter');
         expect((await renamed).ok()).toBe(true);
         await expect(ed.getByRole('button', { name: collectionTitle, exact: true })).toBeVisible();

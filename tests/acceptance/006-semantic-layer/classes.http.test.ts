@@ -29,25 +29,26 @@ describe.skipIf(app.skipped)('a node’s classes, over HTTP', () => {
     return [await one('Ledger'), await one('Minutes')];
   };
   const classesOf = async (id: string) => (await getNodeClassRefs(id)).map((c) => c.id).sort();
-  const patchClasses = (id: string, classIds: string[], asker: CallOptions) => call(served, `/api/pages/${id}`, { ...asker, method: 'PATCH', json: { classIds } });
+  // By name, as the public API takes them.
+  const patchClasses = (id: string, classes: string[], asker: CallOptions) => call(served, `/api/v1/nodes/${id}`, { ...asker, method: 'PATCH', json: { classes } });
 
   it('006.6 whoever may change a node gives it classes and takes them away; a viewer, and an editor who may not read it, change none of them', async () => {
     const [ledger, minutes] = await twoClasses();
     const page = await createPage(served, 'editorA', { visibility: 'restricted' });
 
-    const given = await patchClasses(page.id, [ledger.id, minutes.id], { as: 'editorA' });
+    const given = await patchClasses(page.id, [ledger.slug, minutes.slug], { as: 'editorA' });
     expect(given.status).toBe(200);
-    expect(((await given.json()) as { classIds: string[] }).classIds.sort()).toEqual([ledger.id, minutes.id].sort());
+    expect(((await given.json()) as { classes: { name: string }[] }).classes.map((c) => c.name).sort()).toEqual([ledger.slug, minutes.slug].sort());
     expect(await classesOf(page.id)).toEqual([ledger.id, minutes.id].sort());
 
     // An editor on no share list may not read it; a viewer reads an open page and changes none.
     expect((await patchClasses(page.id, [], { as: 'editorC' })).status).toBe(404);
     expect(await classesOf(page.id)).toEqual([ledger.id, minutes.id].sort());
     const open = await createPage(served, 'editorA');
-    expect((await patchClasses(open.id, [ledger.id], { as: 'viewer' })).status).toBe(403);
+    expect((await patchClasses(open.id, [ledger.slug], { as: 'viewer' })).status).toBe(403);
     expect(await classesOf(open.id)).toEqual([]);
 
-    expect((await patchClasses(page.id, [minutes.id], { as: 'editorA' })).status).toBe(200);
+    expect((await patchClasses(page.id, [minutes.slug], { as: 'editorA' })).status).toBe(200);
     expect(await classesOf(page.id)).toEqual([minutes.id]);
   });
 
@@ -55,14 +56,14 @@ describe.skipIf(app.skipped)('a node’s classes, over HTTP', () => {
     const [ledger] = await twoClasses();
     const by = await userOf('editorA');
     const nodes = {
-      pages: (await createPage(served, 'editorA', { visibility: 'restricted' })).id,
-      documents: (await createLinkDocument({ url: 'https://example.org/ledger', title: 'A ledger document', createdBy: by.id, user: by })).id,
-      collections: (await createCollection({ title: 'A ledger collection', createdBy: by.id, user: by })).id,
+      page: (await createPage(served, 'editorA', { visibility: 'restricted' })).id,
+      document: (await createLinkDocument({ url: 'https://example.org/ledger', title: 'A ledger document', createdBy: by.id, user: by })).id,
+      collection: (await createCollection({ title: 'A ledger collection', createdBy: by.id, user: by })).id,
     };
-    for (const [api, id] of Object.entries(nodes)) {
-      const given = await call(served, `/api/${api}/${id}`, { as: 'editorA', method: 'PATCH', json: { classIds: [ledger.id] } });
-      expect(given.status, api).toBe(200);
-      expect(await classesOf(id), api).toEqual([ledger.id]);
+    for (const [kind, id] of Object.entries(nodes)) {
+      const given = await patchClasses(id, [ledger.slug], { as: 'editorA' });
+      expect(given.status, kind).toBe(200);
+      expect(await classesOf(id), kind).toEqual([ledger.id]);
     }
   });
 

@@ -33,8 +33,10 @@ describe.skipIf(app.skipped)('pages, served', () => {
 
   /** Readable by its owner `as` and admins only. */
   const ownPage = (as: Role, fields: Record<string, unknown> = {}) => createPage(served, as, { visibility: 'restricted', ...fields });
-  const patch = (id: string, json: unknown, as: Role = 'admin') => call(served, `/api/pages/${id}`, { as, method: 'PATCH', json });
-  const remove = (id: string, as: Role) => call(served, `/api/pages/${id}`, { as, method: 'DELETE' });
+  // Its node's fields are the public API's; its scheme is the page's own.
+  const patch = (id: string, json: unknown, as: Role = 'admin') => call(served, `/api/v1/nodes/${id}`, { as, method: 'PATCH', json });
+  const setScheme = (id: string, contentScheme: string | null) => call(served, `/api/pages/${id}`, { as: 'admin', method: 'PATCH', json: { contentScheme } });
+  const remove = (id: string, as: Role) => call(served, `/api/v1/nodes/${id}`, { as, method: 'DELETE' });
   const editor = (slug: string, as: Role) => call(served, `/${slug}/edit`, { as });
   const codeOf = async (res: Response) => ((await res.json()) as { error: { code: string } }).error.code;
 
@@ -65,15 +67,16 @@ describe.skipIf(app.skipped)('pages, served', () => {
   });
 
   describe('moving a page', () => {
-    it('answers a move to a space whose id is none, as to one no space has, with 404 not_found, the page staying where it was', async () => {
+    it('refuses a move to a space whose id is none, naming the field, and to one no space has as an unknown space, the page staying where it was', async () => {
       const page = await ownPage('admin');
       const spaceOf = async () => (await db<{ space_id: string }[]>`select space_id from nodes where id = ${page.id}`)[0].space_id;
       const before = await spaceOf();
-      for (const spaceId of ['not-an-id', crypto.randomUUID()]) {
-        const res = await patch(page.id, { spaceId });
-        expect(res.status, spaceId).toBe(404);
-        expect(await codeOf(res)).toBe('not_found');
-      }
+      const notAnId = await patch(page.id, { spaceId: 'not-an-id' });
+      expect(notAnId.status).toBe(400);
+      expect(((await notAnId.json()) as { error: unknown }).error).toMatchObject({ code: 'invalid_request', field: 'spaceId' });
+      const unknown = await patch(page.id, { spaceId: crypto.randomUUID() });
+      expect(unknown.status).toBe(400);
+      expect(await codeOf(unknown)).toBe('unknown_space');
       expect(await spaceOf()).toBe(before);
     });
   });
@@ -112,8 +115,7 @@ describe.skipIf(app.skipped)('pages, served', () => {
       expect((await editor(slug, 'editorB')).status).toBe(200);
 
       const res = await remove(id, 'editorB');
-      expect(res.status).toBe(200);
-      expect(await res.json()).toEqual({ ok: true });
+      expect(res.status).toBe(204);
       expect((await editor(slug, 'editorB')).status).toBe(404);
     });
 
@@ -133,8 +135,7 @@ describe.skipIf(app.skipped)('pages, served', () => {
       expect((await editor(slug, 'admin')).status).toBe(200);
 
       const res = await remove(id, 'admin');
-      expect(res.status).toBe(200);
-      expect(await res.json()).toEqual({ ok: true });
+      expect(res.status).toBe(204);
       expect((await editor(slug, 'admin')).status).toBe(404);
     });
   });
@@ -243,14 +244,14 @@ describe.skipIf(app.skipped)('pages, served', () => {
 
     it('refuses an unknown scheme with 400; null after dark returns the page to the site default', async () => {
       const { id, slug } = await ownPage('admin', { doc: BODY });
-      const bad = await patch(id, { contentScheme: 'blue' });
+      const bad = await setScheme(id, 'blue');
       expect(bad.status).toBe(400);
       expect(await codeOf(bad)).toBe('invalid_content_scheme');
       expect(await storedScheme(id)).toBeNull();
 
-      expect((await patch(id, { contentScheme: 'dark' })).status).toBe(200);
+      expect((await setScheme(id, 'dark')).status).toBe(200);
       expect(scheme((await read(slug, 'light')).canvas)).toBe('dark');
-      expect((await patch(id, { contentScheme: null })).status).toBe(200);
+      expect((await setScheme(id, null)).status).toBe(200);
       expect(await storedScheme(id)).toBeNull();
       const page = await read(slug);
       expect(scheme(page.main)).toBe('light');

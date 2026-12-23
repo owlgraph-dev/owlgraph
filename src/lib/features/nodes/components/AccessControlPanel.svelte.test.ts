@@ -45,7 +45,7 @@ afterEach(() => {
 
 describe('the access level in a public space', () => {
   it("offers the space's level as Same as space, never a Public of its own, and applying it stores inherit", async () => {
-    const calls = stubFetch((call) => (call.method === 'PATCH' && call.url === `/api/pages/${PAGE_ID}` ? Response.json({ visibility: null }) : undefined));
+    const calls = stubFetch((call) => (call.method === 'PATCH' && call.url === `/api/v1/nodes/${PAGE_ID}` ? Response.json({ visibility: null }) : undefined));
     const { dialog, onClose } = await panel({ visibility: 'internal', spaceAccessLevel: 'public' });
 
     const level = dialog.getByRole('combobox', { name: 'Who can view this page' });
@@ -66,7 +66,7 @@ describe('the access level in a public space', () => {
     await dialog.getByRole('button', { name: 'Apply' }).click();
 
     await vi.waitFor(() => expect(onClose).toHaveBeenCalledOnce());
-    expect(calls).toEqual([{ method: 'PATCH', url: `/api/pages/${PAGE_ID}`, body: { visibility: null } }]);
+    expect(calls).toEqual([{ method: 'PATCH', url: `/api/v1/nodes/${PAGE_ID}`, body: { visibility: null } }]);
   });
 
   it('reads a stored Public as what it amounts to: the space’s level', async () => {

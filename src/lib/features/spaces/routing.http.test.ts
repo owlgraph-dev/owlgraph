@@ -50,7 +50,7 @@ describe.skipIf(app.skipped)('space addresses', () => {
     it('a page with the slug edit inside a space is that space’s read view at /<space>/edit, and its editor at /<space>/edit/edit', async () => {
       const spaceId = await createSpace(served, { name: 'Edit slug', slug: 'edit-slug-ns' });
       const page = await createPage(served, 'admin', { spaceId });
-      expect((await call(served, `/api/pages/${page.id}`, { as: 'admin', method: 'PATCH', json: { slug: 'edit' } })).ok).toBe(true);
+      expect((await call(served, `/api/v1/nodes/${page.id}`, { as: 'admin', method: 'PATCH', json: { slug: 'edit' } })).ok).toBe(true);
       // Without the matcher the static [slug]/edit route would take it and 404.
       expect((await call(served, '/edit-slug-ns/edit', { as: 'admin' })).status).toBe(200);
       expect((await call(served, '/edit-slug-ns/edit/edit', { as: 'admin' })).status).toBe(200);
@@ -89,7 +89,7 @@ describe.skipIf(app.skipped)('space addresses', () => {
     it('a PATCH making a page public inside an internal space answers 409 widening_not_allowed, and the page stays as it was', async () => {
       const spaceId = await createSpace(served, { name: 'Widening', slug: 'widening-ns', accessLevel: 'internal' });
       const page = await createPage(served, 'admin', { spaceId, visibility: 'restricted' });
-      const res = await call(served, `/api/pages/${page.id}`, { as: 'admin', method: 'PATCH', json: { visibility: 'public' } });
+      const res = await call(served, `/api/v1/nodes/${page.id}`, { as: 'admin', method: 'PATCH', json: { visibility: 'public' } });
       expect(res.status).toBe(409);
       expect(((await res.json()) as { error: { code: string } }).error.code).toBe('widening_not_allowed');
       expect(await storedVisibility(page.id)).toBe('restricted');
@@ -104,7 +104,7 @@ describe.skipIf(app.skipped)('space addresses', () => {
       const reopened = await createPage(served, 'editorA', { spaceId, title: 'Reopened', doc: doc('reopened-body'), visibility: 'restricted' });
       const shared = await createPage(served, 'editorA', { spaceId, title: 'Shared', doc: doc('shared-body'), visibility: 'restricted' });
       expect(await storedVisibility(fresh.id)).toBeNull();
-      expect((await call(served, `/api/pages/${reopened.id}`, { as: 'editorA', method: 'PATCH', json: { visibility: null } })).ok).toBe(true);
+      expect((await call(served, `/api/v1/nodes/${reopened.id}`, { as: 'editorA', method: 'PATCH', json: { visibility: null } })).ok).toBe(true);
       expect(await storedVisibility(reopened.id)).toBeNull();
       const { token } = (await (await call(served, `/api/pages/${shared.id}/share-links`, { as: 'editorA', json: {} })).json()) as { token: string };
 
@@ -129,7 +129,7 @@ describe.skipIf(app.skipped)('space addresses', () => {
       expect((await call(served, `/share/${token}`)).status).toBe(200);
 
       await setAccess(spaceId, ns.name, 'public');
-      expect((await call(served, `/api/pages/${fresh.id}`, { as: 'admin', method: 'PATCH', json: { visibility: 'internal' } })).ok).toBe(true);
+      expect((await call(served, `/api/v1/nodes/${fresh.id}`, { as: 'admin', method: 'PATCH', json: { visibility: 'internal' } })).ok).toBe(true);
       await setAccess(spaceId, ns.name, 'restricted');
       expect(await storedVisibility(fresh.id)).toBe('restricted');
       expect(await storedVisibility(reopened.id)).toBeNull();

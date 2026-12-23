@@ -70,7 +70,7 @@ describe.skipIf(app.skipped)('a Nextcloud share, passed on', () => {
     const res = await req(`${API}/collections`, { as: 'admin', json: { pageId: page.id, shareUrl: `${mock.origin}/s/${token}` } });
     expect(res.status, await res.clone().text()).toBe(201);
     const { collection } = (await res.json()) as { collection: Collection };
-    expect((await req(`/api/collections/${collection.id}`, { as: 'admin', method: 'PATCH', json: { visibility: 'public' } })).ok).toBe(true);
+    expect((await req(`/api/v1/nodes/${collection.id}`, { as: 'admin', method: 'PATCH', json: { visibility: 'public' } })).ok).toBe(true);
     return collection;
   }
 
@@ -111,7 +111,7 @@ describe.skipIf(app.skipped)('a Nextcloud share, passed on', () => {
 
       expect((await listing(collection.id)).body.state).toBe('ready');
       // Restricted: neither a reader without access nor an anonymous one learns it exists.
-      expect((await req(`/api/collections/${collection.id}`, { as: 'admin', method: 'PATCH', json: { visibility: 'restricted' } })).ok).toBe(true);
+      expect((await req(`/api/v1/nodes/${collection.id}`, { as: 'admin', method: 'PATCH', json: { visibility: 'restricted' } })).ok).toBe(true);
       expect((await listing(collection.id)).status).toBe(404);
       expect((await listing(collection.id, { as: 'viewer' })).status).toBe(404);
       expect((await req(openPath(collection.id, 'Bericht.pdf', 101))).status).toBe(404);

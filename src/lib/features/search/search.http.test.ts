@@ -56,6 +56,6 @@ describe.skipIf(app.skipped)('search, served', () => {
 
   it('a page PATCH setting a content language that is not enabled answers 400', async () => {
     const page = await createPage(served, 'editorA');
-    expect((await call(served, `/api/pages/${page.id}`, { as: 'editorA', method: 'PATCH', json: { locale: 'fr' } })).status).toBe(400);
+    expect((await call(served, `/api/v1/nodes/${page.id}`, { as: 'editorA', method: 'PATCH', json: { locale: 'fr' } })).status).toBe(400);
   });
 });

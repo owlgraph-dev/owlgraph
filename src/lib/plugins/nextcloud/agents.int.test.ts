@@ -5,7 +5,8 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { logger } from '#lib/platform/logger.server.ts';
 import { can } from '#lib/features/auth/server.ts';
-import { createCollection, renameCollection } from '#lib/features/collections/server.ts';
+import { createCollection } from '#lib/features/collections/server.ts';
+import { renameNode } from '#lib/features/nodes/server.ts';
 import { setNodeVisibility } from '#lib/features/nodes/server.ts';
 import { createPluginHost, dispatchPluginRequest, savePluginSettings } from '#lib/features/pluginHost/server.ts';
 import { createPage, getPage, saveDoc } from '#lib/features/pages/server.ts';
@@ -212,7 +213,7 @@ describe('search over a share', () => {
 
     // Renamed, still found by its share's name and the integration's.
     const renamed = `Ablage ${n}`;
-    expect((await renameCollection(collection.id, { title: renamed }))?.title).toBe(renamed);
+    await renameNode(collection.id, { title: renamed });
     expect(await searched(`Zettelkasten${n}`)).toContain(renamed);
     expect(await searched(`Nextcloud Zettelkasten${n}`)).toContain(renamed);
 
