@@ -345,6 +345,53 @@ describe.skipIf(pg.skipped)('restore', () => {
     });
   }, 120_000);
 
+  it('restores as the database’s owner when another role runs it: what it restores is the owner’s, and the app role reads and writes it', async () => {
+    // The owner ran the migrations, so the default privileges that give the
+    // app role its access are the owner's, and cover only what the owner
+    // makes; the restore runs as the container's role.
+    const owned = `${clone}_owned`;
+    const owner = `${clone}_owner`;
+    const password = 'restore-owner-check';
+    await admin.unsafe(`create role "${owner}" with login password '${password}'`);
+    try {
+      await createEmptyDatabase(runUrl, owned);
+      await admin.unsafe(`alter database "${owned}" owner to "${owner}"`);
+      const asOwner = new URL(urlFor(fileUrl, owned));
+      asOwner.username = owner;
+      asOwner.password = password;
+      const migrating = postgres(asOwner.toString(), { max: 1, onnotice: () => {} });
+      try {
+        await runMigrations(migrating);
+      } finally {
+        await migrating.end({ timeout: 5 });
+      }
+
+      const run = await restore([`--file=${dump}`, `--db=${owned}`, '--yes']);
+      expect(run.code, run.stdout + run.stderr).toBe(0);
+      expect(run.stdout).toContain(`Restored into "${owned}".`);
+
+      const sql = postgres(urlFor(fileUrl, owned), { max: 1, onnotice: () => {} });
+      try {
+        const owners = await sql<{ name: string }[]>`select distinct pg_get_userbyid(relowner) as name from pg_class where relnamespace = 'public'::regnamespace and relkind in ('r', 'S')`;
+        expect(owners.map((o) => o.name)).toEqual([owner]);
+        const app = await sql.reserve();
+        try {
+          await app`set session authorization app_user`;
+          expect(await count('select count(*) from nodes', app as unknown as postgres.Sql)).toBe(await count('select count(*) from nodes'));
+          await app`insert into site_settings (key, value) values ('restore-check', 'written')`;
+          await app`delete from site_settings where key = 'restore-check'`;
+        } finally {
+          app.release();
+        }
+      } finally {
+        await sql.end({ timeout: 5 });
+      }
+    } finally {
+      await dropDatabase(runUrl, owned);
+      await admin.unsafe(`drop role if exists "${owner}"`);
+    }
+  }, 120_000);
+
   it('a restore that fails partway changes nothing in the target', async () => {
     // A view outside the public schema that needs the dump's extension, which
     // the restore drops and makes again: the drop fails after the public

@@ -15,6 +15,11 @@ import { createReadStream } from 'node:fs';
 import { restoreVerdictForDump } from '../src/lib/platform/migrate.server';
 import { execInPostgres, pgTargetDescription, readDumpMigrations, runMigrateService, safeIdentifier } from './lib/pgContainer';
 
+// The restore acts as the target database's owner, whichever role runs it, so
+// what it makes is the owner's, as what the migrations made: the default
+// privileges the baseline set are that role's, and cover only what it makes.
+const AS_OWNER = String.raw`SELECT format('SET LOCAL ROLE %I', pg_get_userbyid(datdba)) FROM pg_database WHERE datname = current_database() AND pg_get_userbyid(datdba) <> current_user \gexec`;
+
 // Drops what the public schema holds — tables, views, sequences, functions,
 // types — but the schema itself and what an extension owns. The schema keeps
 // its grant to the app role and the default privileges the baseline set on it,
@@ -68,6 +73,7 @@ const restoreCommand = (db: string) =>
     '{',
     "cat <<'SQL'",
     'BEGIN;',
+    AS_OWNER,
     'SET client_min_messages = warning;',
     EMPTY_PUBLIC,
     'SQL',

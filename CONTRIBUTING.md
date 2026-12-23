@@ -35,22 +35,27 @@ npm run mcp             # the MCP server at http://localhost:3030/mcp
 ```
 
 **With the stack's database:** the development layer, `docker-compose.dev.yml`,
-publishes the Docker stack's Postgres on `127.0.0.1:5432`, so the dev server,
-the tests and the stack's app use one server and one database. In `.env`,
-uncomment its `COMPOSE_FILE` line, fill in both passwords, and give the
-stack's superuser a name of its own, such as `POSTGRES_USER=postgres`: the dev
-server and the tests connect as `user` with the password `password`, which the
-stack's migrate refuses for its superuser. `DATABASE_URL` stays as
-`.env.example` has it. Start the database before `npm run db:migrate`:
+publishes the Docker stack's Postgres on `127.0.0.1:5432`. The dev server and
+the stack's app then use one database, and the tests make theirs beside it, on
+the same server. In `.env`:
+
+- uncomment the layer's `COMPOSE_FILE` line and fill in both passwords;
+- give the stack's superuser a name of its own, such as
+  `POSTGRES_USER=postgres`: the tests connect as `user` with the password
+  `password`, which the stack's migrate refuses for its superuser;
+- point `DATABASE_URL` at the stack's database as its superuser:
+  `postgres://postgres:<POSTGRES_PASSWORD>@localhost:5432/owlgraph`.
+
+Start the database before `npm run db:migrate`:
 
 ```bash
-docker compose up -d postgres   # a new volume also gets the role `user` (scripts/dev-database.sql)
+docker compose up -d postgres   # a new volume also gets the tests' role `user` (scripts/test-role.sql)
 ```
 
 On a volume made before the layer, add that role once by hand:
 
 ```bash
-docker compose exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < scripts/dev-database.sql
+docker compose exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < scripts/test-role.sql
 ```
 
 `docker compose up -d` then runs the stack's app beside the dev server, on the

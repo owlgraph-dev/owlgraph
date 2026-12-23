@@ -170,6 +170,9 @@ script:
 2. Restores into the target database (`POSTGRES_DB` by default; override
    with `--db=<name>`, used by the restore test below to target a scratch
    database instead of the real one), in one transaction:
+   - it acts as the target database's owner, whichever role runs it, so what
+     it restores is the owner's, as what the migrations made: the default
+     privileges below are the owner's, and cover only what the owner makes;
    - it empties the target's `public` schema: every table, view, sequence,
      function and type in it, so that nothing a later migration made is left
      behind — a table it added, a column, a renamed table's new name;

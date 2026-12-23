@@ -4,16 +4,16 @@
 #
 # or set COMPOSE_FILE in .env (see .env.example) so a plain `docker compose …`,
 # the backup and restore scripts' included, picks up both files. It publishes
-# the stack's Postgres on this machine's loopback interface, so the dev server,
-# the host-side scripts and the tests use the database the stack's app uses
-# (CONTRIBUTING.md, "Before you start"). Development only: never on a server,
-# where Postgres stays unpublished.
+# the stack's Postgres on this machine's loopback interface: the dev server and
+# the host-side scripts use the stack's database, and the tests make their own
+# beside it (CONTRIBUTING.md, "Before you start"). Development only: never on a
+# server, where Postgres stays unpublished.
 
 services:
   postgres:
     ports:
       - "127.0.0.1:5432:5432"
     volumes:
-      # The role the dev server and the tests connect as. Postgres runs it
-      # only when it makes the volume; on an older one, run it by hand.
-      - ./scripts/dev-database.sql:/docker-entrypoint-initdb.d/dev-database.sql:ro
+      # The role the tests connect as. Postgres runs it only when it makes
+      # the volume; on an older one, run it by hand.
+      - ./scripts/test-role.sql:/docker-entrypoint-initdb.d/test-role.sql:ro
