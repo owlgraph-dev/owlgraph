@@ -125,7 +125,8 @@ form (matches this repo's other scripts) and works fine on bash/macOS/Linux.
 
 All three scripts run `docker compose exec -T postgres ...` — they operate
 *inside* the postgres container, never over a TCP connection (the `postgres`
-compose service has no published port at all). Local
+compose service has no published port, and the scripts leave unused the one
+the development layer publishes, `docker-compose.dev.yml`). Local
 (unix-socket) connections inside the container trust any role by default, so
 the scripts reference `$POSTGRES_USER`/`$POSTGRES_DB` — already present in
 the container's own environment, from `docker-compose.yml`'s `environment:`
@@ -169,6 +170,9 @@ script:
 2. Restores into the target database (`POSTGRES_DB` by default; override
    with `--db=<name>`, used by the restore test below to target a scratch
    database instead of the real one), in one transaction:
+   - it acts as the target database's owner, whichever role runs it, so what
+     it restores is the owner's, as what the migrations made: the default
+     privileges below are the owner's, and cover only what the owner makes;
    - it empties the target's `public` schema: every table, view, sequence,
      function and type in it, so that nothing a later migration made is left
      behind — a table it added, a column, a renamed table's new name;

@@ -9,9 +9,9 @@ is in [`docs/`](docs/), indexed in [docs/README.md](docs/README.md).
 
 - **Node.js 26 or later** (`.nvmrc`; `npm` refuses an older one).
 - **PostgreSQL 16**, reachable from your machine, with the `pgcrypto`
-  extension available (any standard Postgres package or image has it). The
-  Docker stack's database is not published to the host, so development needs
-  a Postgres of its own.
+  extension available (any standard Postgres package or image has it): a
+  Postgres of your own, or the Docker stack's, which its development layer
+  publishes on your machine (below).
 - **For the tests:**
   - The gate resets a database of its own on the same server. By default
     that is `postgres://user:password@localhost:5432/owlgraph_test`: a role
@@ -33,6 +33,33 @@ npm run create-admin -- you@example.com "Your Name"   # prompts for a password
 npm run dev             # the app at http://localhost:5173
 npm run mcp             # the MCP server at http://localhost:3030/mcp
 ```
+
+**With the stack's database:** the development layer, `docker-compose.dev.yml`,
+publishes the Docker stack's Postgres on `127.0.0.1:5432`. The dev server and
+the stack's app then use one database, and the tests make theirs beside it, on
+the same server. In `.env`:
+
+- uncomment the layer's `COMPOSE_FILE` line and fill in both passwords;
+- give the stack's superuser a name of its own, such as
+  `POSTGRES_USER=postgres`: the tests connect as `user` with the password
+  `password`, which the stack's migrate refuses for its superuser;
+- point `DATABASE_URL` at the stack's database as its superuser:
+  `postgres://postgres:<POSTGRES_PASSWORD>@localhost:5432/owlgraph`.
+
+Start the database before `npm run db:migrate`:
+
+```bash
+docker compose up -d postgres   # a new volume also gets the tests' role `user` (scripts/test-role.sql)
+```
+
+On a volume made before the layer, add that role once by hand:
+
+```bash
+docker compose exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < scripts/test-role.sql
+```
+
+`docker compose up -d` then runs the stack's app beside the dev server, on the
+same data.
 
 **Before you start a change:**
 

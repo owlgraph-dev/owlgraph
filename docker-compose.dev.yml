@@ -1,0 +1,19 @@
+# Development override — layered on docker-compose.yml:
+#
+#   docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d postgres
+#
+# or set COMPOSE_FILE in .env (see .env.example) so a plain `docker compose …`,
+# the backup and restore scripts' included, picks up both files. It publishes
+# the stack's Postgres on this machine's loopback interface: the dev server and
+# the host-side scripts use the stack's database, and the tests make their own
+# beside it (CONTRIBUTING.md, "Before you start"). Development only: never on a
+# server, where Postgres stays unpublished.
+
+services:
+  postgres:
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      # The role the tests connect as. Postgres runs it only when it makes
+      # the volume; on an older one, run it by hand.
+      - ./scripts/test-role.sql:/docker-entrypoint-initdb.d/test-role.sql:ro

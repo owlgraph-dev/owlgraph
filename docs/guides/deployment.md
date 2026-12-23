@@ -175,7 +175,9 @@ is the reference:
 
 `.env`'s `DATABASE_URL` is the URL the **host-side** `npm run` scripts use
 (`npm run dev`, `npm run db:migrate`, …) — host `localhost`, against a
-Postgres port-mapped to the host. The compose services never read it: each
+Postgres port-mapped to the host: one of your own, or in development the
+stack's, which `docker-compose.dev.yml` publishes
+([CONTRIBUTING.md](../../CONTRIBUTING.md#before-you-start)). The compose services never read it: each
 builds its own URL on the compose network (host `postgres`) from the
 `POSTGRES_*` values — `migrate` as the superuser, `app` and `mcp` as
 `app_user`. One `.env` therefore serves both workflows unchanged.

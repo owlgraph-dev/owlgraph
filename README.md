@@ -103,8 +103,8 @@ as blocks.
 
 ## Development
 
-To work on owlgraph you need Node.js and a Postgres of your own; the Docker
-stack's database is not reachable from the host. The exact prerequisites,
+To work on owlgraph you need Node.js and a Postgres: one of your own, or the
+Docker stack's, which its development layer publishes on your machine. The exact prerequisites,
 the setup and the gate every change has to pass are in
 [CONTRIBUTING.md](CONTRIBUTING.md). Security problems are reported privately,
 as [SECURITY.md](SECURITY.md) describes.
