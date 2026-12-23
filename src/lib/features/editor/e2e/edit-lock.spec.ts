@@ -23,7 +23,7 @@ test.describe('the edit lock', () => {
     await page.getByRole('button', { name: new RegExp(slug) }).click();
     const field = page.getByRole('textbox', { name: 'Page URL slug' });
     await field.fill(renamed);
-    const saved = page.waitForResponse((r) => r.request().method() === 'PATCH' && new URL(r.url()).pathname === `/api/pages/${id}`);
+    const saved = page.waitForResponse((r) => r.request().method() === 'PATCH' && new URL(r.url()).pathname === `/api/v1/nodes/${id}`);
     await field.press('Enter');
     expect((await saved).ok()).toBe(true);
     await page.waitForURL((url) => url.pathname === `/${renamed}/edit`);

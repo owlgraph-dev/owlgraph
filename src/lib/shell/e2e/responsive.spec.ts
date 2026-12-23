@@ -5,7 +5,7 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from '#tests/e2e/fixtures.ts';
 import { authState, seed } from '#tests/e2e/seed-data.ts';
-import { createDocument, createPage, patchPage, unique, uploadImage } from '#tests/e2e/api.ts';
+import { createDocument, createPage, patchNode, unique, uploadImage } from '#tests/e2e/api.ts';
 import { seedProbePage } from '#tests/e2e/probe-doc.ts';
 import { horizontalOverflow, layoutFingerprint } from '#tests/e2e/responsive.ts';
 import { articleDoc, landingDoc, tablesDoc, LONG_URL, LONG_WORD } from '#tests/e2e/responsive-probe.ts';
@@ -104,7 +104,7 @@ test.describe('responsive guardrail', () => {
   test('tables scroll in their block, and query results with a long title wrap', async ({ page }) => {
     const value = unique('responsive').slug;
     const { id: titled } = await createPage(page.request, { title: `Ergebnis ${LONG_WORD}` });
-    await patchPage(page.request, titled, { properties: [{ name: seed.propStatus, value }] });
+    await patchNode(page.request, titled, { properties: [{ name: seed.propStatus, value }] });
     const { slug } = await createPage(page.request, { doc: tablesDoc(seed.propStatus, value) });
     await expectNoOverflowAt(page, `/${slug}`);
     await expect(page.getByText(`Ergebnis ${LONG_WORD}`)).toBeVisible();

@@ -192,7 +192,7 @@ in one space and a page in another may share a slug; two nodes in the
 makes the route resolver's lookup a single, space-scoped lookup rather
 than a cross-type UNION: `getNodeBySlug(spaceId, slug)` doesn't need to
 know a node's type in advance to find it. `assertSlugAvailable` (also in
-`nodes.server.ts`) is the shared guard behind `renamePage`, `renameDocument`, and
+`nodes.server.ts`) is the shared guard behind `renameNode` and
 `setNodeSpace` — it checks the reserved-word list below, then (for the
 default space only) a space-name collision, then a plain
 `select ... where space_id = $1 and slug = $2` against `nodes`.

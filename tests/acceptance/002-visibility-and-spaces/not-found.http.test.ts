@@ -23,7 +23,7 @@ describe.skipIf(app.skipped)('a node the asker may not read, asked for over HTTP
     const made = await call(served, '/api/collections', { as: 'admin', json: { title } });
     expect(made.status).toBe(201);
     const { id, slug } = (await made.json()) as { id: string; slug: string };
-    expect((await call(served, `/api/collections/${id}`, { as: 'admin', method: 'PATCH', json: { visibility } })).ok).toBe(true);
+    expect((await call(served, `/api/v1/nodes/${id}`, { as: 'admin', method: 'PATCH', json: { visibility } })).ok).toBe(true);
     return { id, slug, title };
   };
 
@@ -108,15 +108,19 @@ describe.skipIf(app.skipped)('a node the asker may not read, asked for over HTTP
 
   /** Every write the API takes to a node of `kind`, and what it shows only the node's writers: requests made afresh. */
   const writesTo = (kind: 'page' | 'document' | 'collection', id: string): [string, CallOptions][] => {
-    const rename: CallOptions = { method: 'PATCH', json: { title: 'Renamed by someone who may not read it' } };
+    // A node's own fields, whatever its body, at the public API's address.
+    const node: [string, CallOptions][] = [
+      [`/api/v1/nodes/${id}`, { method: 'PATCH', json: { title: 'Renamed by someone who may not read it' } }],
+      [`/api/v1/nodes/${id}`, { method: 'DELETE' }],
+    ];
     if (kind === 'page') {
       const image = new FormData();
       image.append('file', new File(['not an image'], 'image.png', { type: 'image/png' }));
       image.append('pageId', id);
       return [
+        ...node,
         [`/api/pages/${id}`, { method: 'PUT', json: { type: 'doc', content: [] } }],
-        [`/api/pages/${id}`, rename],
-        [`/api/pages/${id}`, { method: 'DELETE' }],
+        [`/api/pages/${id}`, { method: 'PATCH', json: { contentScheme: 'dark' } }],
         [`/api/pages/${id}/apply-picks`, { json: { picks: [{}] } }],
         [`/api/pages/${id}/lock`, {}],
         [`/api/pages/${id}/lock`, { json: {} }],
@@ -131,8 +135,8 @@ describe.skipIf(app.skipped)('a node the asker may not read, asked for over HTTP
     }
     if (kind === 'document') {
       return [
-        [`/api/documents/${id}`, rename],
-        [`/api/documents/${id}`, { method: 'DELETE' }],
+        ...node,
+        [`/api/documents/${id}`, { method: 'PATCH', json: { dismissLocaleSuggestion: true } }],
         [`/api/documents/${id}/content`, { method: 'PUT', json: { externalUrl: 'https://example.org/elsewhere' } }],
         [`/api/documents/${id}/share-links`, {}],
         [`/api/documents/${id}/share-links`, { json: {} }],
@@ -140,8 +144,7 @@ describe.skipIf(app.skipped)('a node the asker may not read, asked for over HTTP
       ];
     }
     return [
-      [`/api/collections/${id}`, rename],
-      [`/api/collections/${id}`, { method: 'DELETE' }],
+      ...node,
       [`/api/collections/${id}/members`, { json: { nodeId: randomUUID() } }],
       [`/api/collections/${id}/members`, { method: 'PUT', json: { order: [], basis: '' } }],
       [`/api/collections/${id}/members/${LINK}`, { method: 'PATCH', json: { label: { en: 'Renamed' } } }],
@@ -177,7 +180,7 @@ describe.skipIf(app.skipped)('a node the asker may not read, asked for over HTTP
     for (const id of [seed.restrictedId, NO_ID]) expect(await answer(`/api/pages/${id}/lock`, leave), id).toEqual(left);
 
     // One the caller reads and may not change is refused as such.
-    expect((await answer(`/api/pages/${seed.publicId}`, { as: 'viewer', method: 'PATCH', json: { title: 'Renamed by a viewer' } })).status).toBe(403);
+    expect((await answer(`/api/v1/nodes/${seed.publicId}`, { as: 'viewer', method: 'PATCH', json: { title: 'Renamed by a viewer' } })).status).toBe(403);
     expect((await answer(`/api/documents/${seed.publicDocId}/content`, replace)).status).toBe(403);
   });
 });

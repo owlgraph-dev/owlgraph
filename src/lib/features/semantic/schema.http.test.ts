@@ -31,13 +31,14 @@ const fieldValue = (document: Document, label: string) => {
   return found?.querySelector<HTMLInputElement | HTMLTextAreaElement>('input, textarea')?.value;
 };
 
-describe.skipIf(app.skipped)('a node’s classes, through the page API', () => {
+describe.skipIf(app.skipped)('a node’s classes, through the public API', () => {
   const served = app as ServedApp;
-  const patch = (id: string, classIds: unknown) => call(served, `/api/pages/${id}`, { as: 'admin', method: 'PATCH', json: { classIds } });
+  const patch = (id: string, classes: unknown) => call(served, `/api/v1/nodes/${id}`, { as: 'admin', method: 'PATCH', json: { classes } });
+  const classNames = async (res: Response) => ((await res.json()) as { classes: { name: string }[] }).classes.map((c) => c.name);
 
-  it('an unknown class id answers 400 class_not_found, and a list of anything but ids 400 invalid_request', async () => {
+  it('a name no class has answers 400 class_not_found, and a list of anything but names 400 invalid_request', async () => {
     const { id } = await createPage(served, 'admin', { visibility: 'restricted' });
-    const unknown = await patch(id, ['00000000-0000-0000-0000-000000000000']);
+    const unknown = await patch(id, [unique('no-such-class')]);
     expect(unknown.status).toBe(400);
     expect(((await unknown.json()) as { error: { code: string } }).error.code).toBe('class_not_found');
     const malformed = await patch(id, [42]);
@@ -53,13 +54,13 @@ describe.skipIf(app.skipped)('a node’s classes, through the page API', () => {
     expect(made.parent_id).toBeNull();
     const { id } = await createPage(served, 'admin', { visibility: 'restricted' });
 
-    const given = await patch(id, [made.id]);
+    const given = await patch(id, [slug]);
     expect(given.status).toBe(200);
-    expect(((await given.json()) as { classIds: string[] }).classIds).toEqual([made.id]);
+    expect(await classNames(given)).toEqual([slug]);
 
     const reset = await patch(id, []);
     expect(reset.status).toBe(200);
-    expect(((await reset.json()) as { classIds: string[] }).classIds).toEqual([]);
+    expect(await classNames(reset)).toEqual([]);
   });
 });
 
@@ -82,7 +83,7 @@ describe.skipIf(app.skipped)('a document’s fields', () => {
     const created = await call(served, '/api/documents', { as, body: form });
     expect(created.ok, await created.clone().text()).toBe(true);
     const doc = (await created.json()) as { id: string; slug: string };
-    const set = await call(served, `/api/documents/${doc.id}`, { as, method: 'PATCH', json: { properties } });
+    const set = await call(served, `/api/v1/nodes/${doc.id}`, { as, method: 'PATCH', json: { properties } });
     expect(set.ok, await set.clone().text()).toBe(true);
     return doc;
   }

@@ -406,9 +406,9 @@ belongs to.
 |---|---|---|---|
 | `node.created` | `info` | `nodeId`, `body` (its kind of body, `null` for a node without one), `spaceId`, `actorId`, and for a document `source` (`upload`/`link`) | `createPage`/`createBlankPage`, `createDocument`/`createLinkDocument` (the documents route and MCP `create_document_link`), and the public API's `POST /api/v1/nodes` for a node without a body (`body: null`) |
 | `document.source_changed` | `info` | `nodeId`, `from`, `to`, `actorId` — never the address, which is content | `api.documentContent.server.ts`, when a `PUT` of the content switches a document between an upload and a link ([documents.md](documents.md#choosing-and-switching-the-source)) |
-| `node.deleted` | `info` | `nodeId`, `body`, `actorId` | `deletePage`, `deleteNode` (via their adapters and the public API's nodes) |
-| `node.visibility_changed` | `info` | `nodeId`, `body`, `from`, `to` (`null`: inherits the space), `actorId` | `api.page.server.ts`, `api.document.server.ts`, the public API's nodes |
-| `node.shares_changed` | `info` | `nodeId`, `body`, `granteeIds`, `addedIds`, `removedIds`, `actorId` | `setNodeShares` (via the page, document and collection adapters and the public API's nodes) |
+| `node.deleted` | `info` | `nodeId`, `body`, `actorId` | the public API's nodes (`DELETE /api/v1/nodes/{id}`) |
+| `node.visibility_changed` | `info` | `nodeId`, `body`, `from`, `to` (`null`: inherits the space), `actorId` | the public API's nodes |
+| `node.shares_changed` | `info` | `nodeId`, `body`, `granteeIds`, `addedIds`, `removedIds`, `actorId` | the public API's nodes |
 | `space.access_changed` | `info` | `spaceId`, `from`, `to`, `actorId` | `setSpaceAccessLevel` |
 | `space.membership_changed` | `info` | `spaceId`, `addedIds`, `removedIds`, `actorId` | `setSpaceMembers` |
 | `user.created` | `info` | `userId`, `role`, `actorId` | `settings.users.server.ts`'s `create` |

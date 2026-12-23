@@ -11,10 +11,7 @@ import type { Visibility } from '#lib/features/nodes/index.ts';
 import {
   insertNode,
   readableNodes,
-  touchNode,
   slugify,
-  cleanSlug,
-  assertSlugAvailable,
   spaceJoin,
   spaceSlugColumn,
   assertCanPlaceInSpace,
@@ -120,30 +117,6 @@ export async function getCollectionSourceRef(id: string, sql: TxSql = db): Promi
 export async function setCollectionSourceRef(id: string, ref: Record<string, unknown>, sql: TxSql = db): Promise<boolean> {
   const rows = await sql`update collections set source_ref = ${sql.json(ref as never)} where id = ${id} and plugin is not null returning id`;
   return rows.length > 0;
-}
-
-export async function renameCollection(id: string, changes: { title?: string; slug?: string }): Promise<CollectionRow | null> {
-  const title = changes.title !== undefined ? changes.title.trim() : undefined;
-  if (title !== undefined && title === '') throw new CodedError('title_required', 'Title cannot be empty');
-  let slug: string | undefined;
-  if (changes.slug !== undefined) {
-    slug = cleanSlug(changes.slug);
-    if (slug === '') throw new CodedError('slug_required', 'URL slug cannot be empty');
-    const [node] = await db<{ space_id: string }[]>`select space_id from nodes where id = ${id}`;
-    if (!node) throw new CodedError('not_found', 'Not found');
-    await assertSlugAvailable(db, slug, id, node.space_id);
-  }
-  if (title === undefined && slug === undefined) return getCollection(id);
-  return db.begin(async (sql) => {
-    if (title !== undefined) {
-      await sql`update nodes set title = ${title} where id = ${id}`;
-      await sql`update collections set search_title = ${title} where id = ${id}`;
-    }
-    if (slug !== undefined) await sql`update nodes set slug = ${slug} where id = ${id}`;
-    await touchNode(sql, id);
-    const [row] = await sql<CollectionRow[]>`select ${sql.unsafe(COLLECTION_COLUMNS)} ${sql.unsafe(COLLECTION_FROM)} where c.id = ${id}`;
-    return row ?? null;
-  });
 }
 
 // The metadata half of collections.search_tsv; call it after every write to a

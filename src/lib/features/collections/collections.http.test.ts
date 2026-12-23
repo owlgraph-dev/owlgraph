@@ -21,7 +21,7 @@ describe.skipIf(app.skipped)('collections, served', () => {
     const res = await call(served, '/api/collections', { as: 'admin', json: { title, ...(opts.spaceId ? { spaceId: opts.spaceId } : {}) } });
     expect(res.status).toBe(201);
     const made = (await res.json()) as { id: string; slug: string };
-    if (opts.restricted) expect((await call(served, `/api/collections/${made.id}`, { as: 'admin', method: 'PATCH', json: { visibility: 'restricted' } })).ok).toBe(true);
+    if (opts.restricted) expect((await call(served, `/api/v1/nodes/${made.id}`, { as: 'admin', method: 'PATCH', json: { visibility: 'restricted' } })).ok).toBe(true);
     return { ...made, title };
   };
   const add = async (collectionId: string, nodeId: string) =>
@@ -105,19 +105,19 @@ describe.skipIf(app.skipped)('collections, served', () => {
 
     it('is edited like a page: an editor renames it; restricted, others get 404 for it, signed in or not; deleted, its members stay', async () => {
       const c = await seeded();
-      expect((await call(served, `/api/collections/${c.id}`, { as: 'editorA', method: 'PATCH', json: { title: 'Renamed collection' } })).ok).toBe(true);
+      expect((await call(served, `/api/v1/nodes/${c.id}`, { as: 'editorA', method: 'PATCH', json: { title: 'Renamed collection' } })).ok).toBe(true);
       const edit = await dom(`/${c.slug}/edit`, 'editorA');
       expect(edit.status).toBe(200);
       expect(edit.html).toContain(c.secondTitle);
 
-      expect((await call(served, `/api/collections/${c.id}`, { as: 'admin', method: 'PATCH', json: { visibility: 'restricted' } })).ok).toBe(true);
+      expect((await call(served, `/api/v1/nodes/${c.id}`, { as: 'admin', method: 'PATCH', json: { visibility: 'restricted' } })).ok).toBe(true);
       expect((await call(served, `/${c.slug}`, { as: 'editorA' })).status).toBe(404);
       // Changing it answers as reading it does: not found, not "forbidden".
-      expect((await call(served, `/api/collections/${c.id}`, { as: 'editorA', method: 'PATCH', json: { title: 'no' } })).status).toBe(404);
-      expect((await call(served, `/api/collections/${c.id}`, { as: 'editorA', method: 'DELETE' })).status).toBe(404);
+      expect((await call(served, `/api/v1/nodes/${c.id}`, { as: 'editorA', method: 'PATCH', json: { title: 'no' } })).status).toBe(404);
+      expect((await call(served, `/api/v1/nodes/${c.id}`, { as: 'editorA', method: 'DELETE' })).status).toBe(404);
       expect((await call(served, `/${c.slug}`)).status).toBe(404);
 
-      expect((await call(served, `/api/collections/${c.id}`, { as: 'admin', method: 'DELETE' })).ok).toBe(true);
+      expect((await call(served, `/api/v1/nodes/${c.id}`, { as: 'admin', method: 'DELETE' })).ok).toBe(true);
       expect((await call(served, `/${c.slug}`, { as: 'admin' })).status).toBe(404);
       expect((await call(served, `/${c.first.slug}`, { as: 'admin' })).status).toBe(200);
     });
@@ -127,14 +127,14 @@ describe.skipIf(app.skipped)('collections, served', () => {
       const editorB = (await userOf('editorB')).id;
       expect((await call(served, `/${c.slug}`, { as: 'editorB' })).status).toBe(404);
 
-      const shared = await call(served, `/api/collections/${c.id}`, { as: 'admin', method: 'PATCH', json: { shares: [editorB] } });
+      const shared = await call(served, `/api/v1/nodes/${c.id}`, { as: 'admin', method: 'PATCH', json: { shares: [editorB] } });
       expect(shared.ok).toBe(true);
       expect(((await shared.json()) as { shares: string[] }).shares).toEqual([editorB]);
 
       expect((await call(served, `/${c.slug}`, { as: 'editorB' })).status).toBe(200);
-      expect((await call(served, `/api/collections/${c.id}`, { as: 'editorB', method: 'PATCH', json: { title: 'Renamed by its sharee' } })).ok).toBe(true);
+      expect((await call(served, `/api/v1/nodes/${c.id}`, { as: 'editorB', method: 'PATCH', json: { title: 'Renamed by its sharee' } })).ok).toBe(true);
       expect((await call(served, `/${c.slug}`, { as: 'editorC' })).status).toBe(404);
-      expect((await call(served, `/api/collections/${c.id}`, { as: 'editorC', method: 'PATCH', json: { title: 'no' } })).status).toBe(404);
+      expect((await call(served, `/api/v1/nodes/${c.id}`, { as: 'editorC', method: 'PATCH', json: { title: 'no' } })).status).toBe(404);
     });
 
     it('is found by search, and by its type on the search page without its members', async () => {
@@ -146,8 +146,9 @@ describe.skipIf(app.skipped)('collections, served', () => {
     });
 
     it('answers a malformed id as a missing collection, and a malformed space as an unknown one', async () => {
-      expect((await call(served, '/api/collections/not-a-uuid', { as: 'admin', method: 'PATCH', json: { title: 'x' } })).status).toBe(404);
-      expect((await call(served, '/api/collections/not-a-uuid', { as: 'admin', method: 'DELETE' })).status).toBe(404);
+      expect((await call(served, '/api/collections/not-a-uuid', { as: 'admin' })).status).toBe(404);
+      expect((await call(served, '/api/v1/nodes/not-a-uuid', { as: 'admin', method: 'PATCH', json: { title: 'x' } })).status).toBe(404);
+      expect((await call(served, '/api/v1/nodes/not-a-uuid', { as: 'admin', method: 'DELETE' })).status).toBe(404);
       expect((await call(served, '/api/collections', { as: 'admin', json: { title: 'x', spaceId: 'nope' } })).status).toBe(400);
     });
   });

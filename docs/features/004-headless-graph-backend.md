@@ -243,6 +243,8 @@ None.
 
 - 004.9: a node answers the relationships stated with a type, the first 50
   in each direction, with how many there are in each.
+- 004.19 is proven for nodes. Relationships, members and the schema go to
+  the API with their endpoints.
 - 004.17 is proven for the version being part of the address. That within a
   version a change only adds, and the one before keeps answering, hold from
   the release that declares v1 stable; the guard on its description comes

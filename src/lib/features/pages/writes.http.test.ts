@@ -37,15 +37,16 @@ const textOf = (doc: unknown) => JSON.stringify(doc).match(/"text":"[^"]*"/g);
 describe.skipIf(app.skipped)('a page write by someone who may not write the page', () => {
   const served = app as ServedApp;
 
-  /** A PUT of a new document and a PATCH of every kind of metadata. */
+  /** A PUT of a new document, a PATCH of its node's every field, and one of its content scheme. */
   async function attempt(id: string, as: Role) {
     const put = await call(served, `/api/pages/${id}`, { as, method: 'PUT', json: docOf('overwritten') });
-    const patch = await call(served, `/api/pages/${id}`, {
+    const patch = await call(served, `/api/v1/nodes/${id}`, {
       as,
       method: 'PATCH',
-      json: { title: 'Taken over', slug: 'taken-over', visibility: 'public', shares: [(await userOf(as)).id], tags: ['taken'], contentScheme: 'dark' },
+      json: { title: 'Taken over', slug: 'taken-over', visibility: 'public', shares: [(await userOf(as)).id], tags: ['taken'] },
     });
-    return { put, patch };
+    const scheme = await call(served, `/api/pages/${id}`, { as, method: 'PATCH', json: { contentScheme: 'dark' } });
+    return [put, patch, scheme];
   }
 
   it('answers a viewer’s PUT and PATCH of a public page with 403 and stores nothing', async () => {
@@ -53,11 +54,10 @@ describe.skipIf(app.skipped)('a page write by someone who may not write the page
     const before = await stored(page.id);
     expect(textOf(before.doc)).toEqual(['"text":"as the owner wrote it"']);
 
-    const { put, patch } = await attempt(page.id, 'viewer');
-    expect(put.status).toBe(403);
-    expect(await put.json()).toEqual({ error: { code: 'forbidden', message: expect.any(String) } });
-    expect(patch.status).toBe(403);
-    expect(await patch.json()).toEqual({ error: { code: 'forbidden', message: expect.any(String) } });
+    for (const res of await attempt(page.id, 'viewer')) {
+      expect(res.status).toBe(403);
+      expect(await res.json()).toEqual({ error: { code: 'forbidden', message: expect.any(String) } });
+    }
     expect(await stored(page.id)).toEqual(before);
   });
 
@@ -67,11 +67,10 @@ describe.skipIf(app.skipped)('a page write by someone who may not write the page
     const before = await stored(page.id);
     expect(before).toMatchObject({ visibility: 'restricted', shares: [editorB.id] });
 
-    const { put, patch } = await attempt(page.id, 'editorC');
-    expect(put.status).toBe(404);
-    expect(await put.json()).toEqual({ error: { code: 'not_found', message: expect.any(String) } });
-    expect(patch.status).toBe(404);
-    expect(await patch.json()).toEqual({ error: { code: 'not_found', message: expect.any(String) } });
+    for (const res of await attempt(page.id, 'editorC')) {
+      expect(res.status).toBe(404);
+      expect(await res.json()).toEqual({ error: { code: 'not_found', message: expect.any(String) } });
+    }
     expect(await stored(page.id)).toEqual(before);
 
     // The share writes it: the refusal is the page's, not the route's.

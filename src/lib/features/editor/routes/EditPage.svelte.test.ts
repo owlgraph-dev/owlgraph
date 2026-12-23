@@ -117,7 +117,7 @@ describe('a document in its editor', () => {
 
   it('offers a language detected in the upload as a suggestion, and taking it sends it', async () => {
     page.data = { user: { id: 'u-editor', role: 'editor' } };
-    const calls = stubFetch((call) => (call.method === 'PATCH' && call.url === `/api/documents/${DOC_ID}` ? Response.json({ ok: true }) : undefined));
+    const calls = stubFetch((call) => (call.method === 'PATCH' && call.url === `/api/v1/nodes/${DOC_ID}` ? Response.json({ locale: 'de' }) : undefined));
     const view = await render(EditPage, { data: documentData({ locale: 'en', localeSuggestion: 'de' }, { detected_locale: 'de' }) });
 
     const offer = screen.getByRole('status').filter({ hasText: 'Detected: German' });
@@ -129,7 +129,7 @@ describe('a document in its editor', () => {
     expect(calls).toEqual([]);
 
     await offer.getByRole('button', { name: 'Use' }).click();
-    await vi.waitFor(() => expect(calls).toEqual([{ method: 'PATCH', url: `/api/documents/${DOC_ID}`, body: { locale: 'de' } }]));
+    await vi.waitFor(() => expect(calls).toEqual([{ method: 'PATCH', url: `/api/v1/nodes/${DOC_ID}`, body: { locale: 'de' } }]));
 
     // The reload: the document in German, the suggestion taken.
     await view.rerender({ data: documentData({ locale: 'de', localeSuggestion: null }, { locale: 'de' }) });
@@ -216,8 +216,8 @@ describe('a collection in its editor', () => {
     await panel.getByRole('checkbox', { name: /Dina Writer/ }).click();
     await panel.getByRole('button', { name: 'Apply' }).click();
     await vi.waitFor(() =>
-      expect(requests(calls, `/api/collections/${COLLECTION_ID}`)).toEqual([
-        { method: 'PATCH', url: `/api/collections/${COLLECTION_ID}`, body: { shares: ['u-bea', 'u-dina'] } },
+      expect(requests(calls, `/api/v1/nodes/${COLLECTION_ID}`)).toEqual([
+        { method: 'PATCH', url: `/api/v1/nodes/${COLLECTION_ID}`, body: { shares: ['u-bea', 'u-dina'] } },
       ])
     );
   });

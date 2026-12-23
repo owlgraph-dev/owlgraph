@@ -3,22 +3,15 @@
 // This file is part of owlgraph. See LICENSE and PLUGIN-EXCEPTION.md.
 
 // Route adapter, re-exported by src/routes/api/documents/[id]/+server.ts.
-import { logEvent } from '#lib/platform/logger.server.ts';
-import { apiForbidden } from '#lib/features/auth/routes/requireAction.server.ts';
-import { writableDocument } from '#lib/features/nodes/routes/writable.server.ts';
-import { documentEmbed, renameDocument, refreshDocumentSearchMeta, clearDocumentLocaleSuggestion } from '#lib/features/documents/server.ts';
-import { setNodeTags } from '#lib/features/semantic/server.ts';
-import { getInferredClassIds, setManualProperties } from '#lib/features/semantic/server.ts';
-import { setNodeClasses } from '#lib/features/semantic/server.ts';
-import { deleteNode, setNodeLocale, setNodeShares, setNodeSpace, setNodeVisibility } from '#lib/features/nodes/server.ts';
-import { isUuid, type Visibility } from '#lib/features/nodes/index.ts';
+// A document's embed and its own setting; its node's fields are the public
+// API's (/api/v1/nodes/{id}).
+import { bodySettings, writableDocument } from '#lib/features/nodes/routes/writable.server.ts';
+import { documentEmbed, clearDocumentLocaleSuggestion } from '#lib/features/documents/server.ts';
+import { isUuid } from '#lib/features/nodes/index.ts';
 import type { RequestHandler } from '@sveltejs/kit';
-import { apiError, apiErrorFrom } from '#lib/platform/apiErrors.ts';
-import { isCodedError } from '#lib/platform/codedError.ts';
+import { apiError } from '#lib/platform/apiErrors.ts';
 
 type Params = { id: string };
-
-const VISIBILITIES = ['public', 'internal', 'restricted'];
 
 // The editor's view of a document block, resolved as a reader's page resolves it
 // (docs/architecture/blocks/node-embeds.md, "Collection and document blocks"). The same 404 for a missing
@@ -29,94 +22,14 @@ export const GET: RequestHandler<Params> = async ({ params, locals }) => {
   return Response.json({ embed });
 };
 
-// Mirrors PATCH /api/pages/[id].
+// The document's own setting: the author dismissed the language detected in
+// it (docs/architecture/languages.md).
 export const PATCH: RequestHandler<Params> = async ({ params, request, locals }) => {
   const doc = await writableDocument(locals, params.id);
   if (doc instanceof Response) return doc;
-
-  const body = await request.json().catch(() => ({}));
-  try {
-    const out: Record<string, unknown> = {};
-    if (typeof body.title === 'string' || typeof body.slug === 'string') {
-      const changes: { title?: string; slug?: string } = {};
-      if (typeof body.title === 'string') changes.title = body.title;
-      if (typeof body.slug === 'string') changes.slug = body.slug;
-      const renamed = await renameDocument(params.id, changes);
-      if (!renamed) return apiError('not_found', { kind: 'document' });
-      out.id = renamed.id;
-      out.title = renamed.title;
-      out.slug = renamed.slug;
-    }
-    if (Array.isArray(body.tags)) {
-      out.tags = await setNodeTags(params.id, body.tags);
-    }
-    if (Array.isArray(body.properties)) {
-      out.properties = await setManualProperties(params.id, body.properties);
-    // What the node is of by inference may follow from a value: the editor reloads its fields when that changes.
-      out.inferredClassIds = await getInferredClassIds(params.id, locals.user);
-    }
-    // A level, or null to inherit again.
-    if (body.visibility === null || typeof body.visibility === 'string') {
-      if (body.visibility !== null && !VISIBILITIES.includes(body.visibility)) return apiError('invalid_visibility');
-      const stored = await setNodeVisibility(params.id, body.visibility as Visibility | null, { touch: true });
-      logEvent(locals.log, 'node.visibility_changed', {
-        nodeId: params.id,
-        body: 'document',
-        from: doc.visibility as Visibility | null,
-        to: stored,
-        actorId: locals.user?.id ?? null,
-      });
-      out.visibility = stored;
-    }
-    if (Array.isArray(body.shares)) {
-      const change = await setNodeShares(params.id, body.shares);
-      logEvent(locals.log, 'node.shares_changed', {
-        nodeId: params.id,
-        body: 'document',
-        granteeIds: change.shares,
-        addedIds: change.added,
-        removedIds: change.removed,
-        actorId: locals.user?.id ?? null,
-      });
-      out.shares = change.shares;
-    }
-    if (typeof body.spaceId === 'string') {
-      await setNodeSpace(params.id, body.spaceId, locals.user);
-      out.spaceId = body.spaceId;
-    }
-    // As PATCH /api/pages/[id] takes them.
-    if (Array.isArray(body.classIds)) {
-      if (!body.classIds.every((id: unknown) => typeof id === 'string')) return apiError('invalid_request', { field: 'classIds' });
-      out.classIds = (await setNodeClasses(params.id, body.classIds)).map((c) => c.id);
-    }
-    // Must be an enabled language; reindexes this node's search and answers a
-    // detected-language suggestion (docs/architecture/languages.md).
-    if (typeof body.locale === 'string') {
-      await setNodeLocale(params.id, body.locale);
-      out.locale = body.locale;
-    }
-    if (body.dismissLocaleSuggestion === true) {
-      await clearDocumentLocaleSuggestion(params.id);
-      out.dismissLocaleSuggestion = true;
-    }
-    if ('tags' in out || 'properties' in out) await refreshDocumentSearchMeta(params.id);
-    return Response.json(out);
-  } catch (e) {
-    // A slug taken in a race is the unique index's refusal.
-    if ((e as { code?: string }).code === '23505') return apiError('slug_taken');
-    if (isCodedError(e, 'space_membership_required')) {
-      return apiForbidden(locals.log, { action: 'space:place', resourceType: 'space', code: 'space_membership_required' });
-    }
-    // A model's refusal answers with its code; anything else is the 500 path,
-    // which logs it and answers without detail.
-    return apiErrorFrom(e);
-  }
-};
-
-export const DELETE: RequestHandler<Params> = async ({ params, locals }) => {
-  const doc = await writableDocument(locals, params.id);
-  if (doc instanceof Response) return doc;
-  await deleteNode(doc.id);
-  logEvent(locals.log, 'node.deleted', { nodeId: doc.id, body: 'document', actorId: locals.user?.id ?? null });
-  return Response.json({ ok: true });
+  const body = await bodySettings(request, ['dismissLocaleSuggestion']);
+  if (body instanceof Response) return body;
+  if (body.dismissLocaleSuggestion !== true) return apiError('invalid_request', { field: 'dismissLocaleSuggestion' });
+  await clearDocumentLocaleSuggestion(params.id);
+  return Response.json({ dismissLocaleSuggestion: true });
 };

@@ -334,8 +334,9 @@ of them, and reads "No class" when none is chosen. Below it, read-only, are
 the classes the node has by inference, each with what it follows from; a
 save after which they differ — a value, or a link in a page's content —
 loads the fields again. Assignment is an ordinary
-content write (`page:write` and the node check), transported as `classIds`
-in the node's `PATCH` body, every class the node is to have; an empty list
+content write (`page:write` and the node check), sent as `classes` — the
+classes' names — in a change of the node at the public API
+([api.md](api.md#nodes)), every class the node is to have; an empty list
 leaves it none. Admins define classes (vocabulary and key, label,
 description, **parent**, optional overview page) under
 `/settings/schema/classes`, gated by `class:manage` — the same

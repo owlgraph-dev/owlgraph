@@ -39,18 +39,20 @@ export async function createPage(request: APIRequestContext, setup: PageSetup = 
   const created = await request.post('/api/pages', { headers: sameOrigin(), ...(spaceId ? { data: { spaceId } } : {}) });
   expect(created.ok(), 'create a page').toBe(true);
   const { id, slug } = (await created.json()) as { id: string; slug: string };
-  if (visibility) await patchPage(request, id, { visibility });
+  if (visibility) await patchNode(request, id, { visibility });
   if (doc) expect((await request.put(`/api/pages/${id}`, { data: doc })).ok(), 'save the page content').toBe(true);
-  if (title === undefined && contentScheme === undefined) return { id, slug };
-  const patched = await request.patch(`/api/pages/${id}`, { data: { title, contentScheme } });
-  expect(patched.ok(), 'set the page title or scheme').toBe(true);
+  // The scheme is the page's own setting, at its address.
+  if (contentScheme !== undefined) expect((await request.patch(`/api/pages/${id}`, { data: { contentScheme } })).ok(), 'set the page scheme').toBe(true);
+  if (title === undefined) return { id, slug };
   // A new title renames the slug.
-  return { id, slug: ((await patched.json()) as { slug?: string }).slug ?? slug };
+  return { id, slug: (await patchNode(request, id, { title })).slug };
 }
 
-/** Changes a node through the page API (title, tags, properties, visibility, classIds, …). */
-export async function patchPage(request: APIRequestContext, id: string, data: Record<string, unknown>): Promise<void> {
-  expect((await request.patch(`/api/pages/${id}`, { data })).ok(), `patch page ${Object.keys(data).join(', ')}`).toBe(true);
+/** Changes a node through the public API (title, tags, properties, visibility, classes by name, …); answers it as it now is. */
+export async function patchNode(request: APIRequestContext, id: string, data: Record<string, unknown>): Promise<{ slug: string }> {
+  const res = await request.patch(`/api/v1/nodes/${id}`, { data });
+  expect(res.ok(), `patch node ${Object.keys(data).join(', ')}`).toBe(true);
+  return (await res.json()) as { slug: string };
 }
 
 /**

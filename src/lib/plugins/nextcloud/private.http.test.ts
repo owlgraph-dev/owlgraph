@@ -129,7 +129,7 @@ describe.skipIf(app.skipped)('Nextcloud read as the viewer, served', () => {
     expect(created.status, await created.clone().text()).toBe(200);
     const page = (await created.json()) as { id: string; slug: string };
     if (doc) expect((await call(served, `/api/pages/${page.id}`, { cookie: owner.cookie, method: 'PUT', json: doc })).ok).toBe(true);
-    if (visibility) expect((await call(served, `/api/pages/${page.id}`, { cookie: owner.cookie, method: 'PATCH', json: { visibility } })).ok).toBe(true);
+    if (visibility) expect((await call(served, `/api/v1/nodes/${page.id}`, { cookie: owner.cookie, method: 'PATCH', json: { visibility } })).ok).toBe(true);
     return page;
   }
 
@@ -351,7 +351,7 @@ describe.skipIf(app.skipped)('Nextcloud read as the viewer, served', () => {
       const alice = await person();
       await connectAs(alice, 'alice');
       const collection = await ownCollection(alice);
-      expect((await call(served, `/api/collections/${collection.id}`, { cookie: alice.cookie, method: 'PATCH', json: { visibility: 'restricted' } })).ok).toBe(true);
+      expect((await call(served, `/api/v1/nodes/${collection.id}`, { cookie: alice.cookie, method: 'PATCH', json: { visibility: 'restricted' } })).ok).toBe(true);
       const { slug } = await pageOf(alice, { doc: { type: 'doc', content: [folderNode(collection.id)] }, visibility: 'restricted' });
 
       const carol = await person();

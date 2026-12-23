@@ -78,7 +78,7 @@ describe.skipIf(app.skipped)('documents, served', () => {
       expect((await call(served, contentPath(created.id), { as: 'editorA', method: 'PUT', json: { externalUrl: 'https://example.org/b' } })).ok).toBe(true);
       await expectRedirectsTo(contentPath(created.id), 'https://example.org/b', 'editorA');
 
-      expect((await call(served, `/api/documents/${created.id}`, { as: 'editorA', method: 'PATCH', json: { visibility: 'restricted' } })).ok).toBe(true);
+      expect((await call(served, `/api/v1/nodes/${created.id}`, { as: 'editorA', method: 'PATCH', json: { visibility: 'restricted' } })).ok).toBe(true);
       expect((await call(served, contentPath(created.id), { as: 'viewer' })).status).toBe(404);
       expect((await call(served, contentPath(created.id), { as: 'viewer', method: 'PUT', json: { externalUrl: 'https://example.org/c' } })).ok).toBe(false);
     });
@@ -193,16 +193,16 @@ describe.skipIf(app.skipped)('documents, served', () => {
 
     it('is changed by no viewer, whose every write is refused and leaves it as it was: its metadata, its share list, its content, its share links, its deletion', async () => {
       const own = await upload('Read by a viewer', 'the original text');
-      const path = `/api/documents/${own.id}`;
+      const node = `/api/v1/nodes/${own.id}`;
       expect((await call(served, contentPath(own.id), { as: 'viewer' })).status).toBe(200);
       const form = new FormData();
       form.append('file', new File(['replaced'], 'replaced.txt', { type: 'text/plain' }));
       const writes = [
-        call(served, path, { as: 'viewer', method: 'PATCH', json: { title: 'Renamed by a viewer' } }),
-        call(served, path, { as: 'viewer', method: 'PATCH', json: { shares: [] } }),
+        call(served, node, { as: 'viewer', method: 'PATCH', json: { title: 'Renamed by a viewer' } }),
+        call(served, node, { as: 'viewer', method: 'PATCH', json: { shares: [] } }),
         call(served, contentPath(own.id), { as: 'viewer', method: 'PUT', body: form }),
-        call(served, `${path}/share-links`, { as: 'viewer', json: {} }),
-        call(served, path, { as: 'viewer', method: 'DELETE' }),
+        call(served, `/api/documents/${own.id}/share-links`, { as: 'viewer', json: {} }),
+        call(served, node, { as: 'viewer', method: 'DELETE' }),
       ];
       for (const res of await Promise.all(writes)) expect(res.status).toBe(403);
       const content = await call(served, contentPath(own.id), { as: 'editorA' });
@@ -226,7 +226,7 @@ describe.skipIf(app.skipped)('documents, served', () => {
       const stateOf = async (id: string) => (await db<{ locale: string; detected_locale: string | null }[]>`select n.locale, d.detected_locale from nodes n join documents d on d.id = n.id where n.id = ${id}`)[0];
       const taken = await upload('Deutsche Studie', GERMAN);
       expect(await stateOf(taken.id)).toEqual({ locale: 'en', detected_locale: 'de' });
-      expect((await call(served, `/api/documents/${taken.id}`, { as: 'editorA', method: 'PATCH', json: { locale: 'de' } })).ok).toBe(true);
+      expect((await call(served, `/api/v1/nodes/${taken.id}`, { as: 'editorA', method: 'PATCH', json: { locale: 'de' } })).ok).toBe(true);
       expect(await stateOf(taken.id)).toEqual({ locale: 'de', detected_locale: null });
 
       const dismissed = await upload('Deutsche Studie verworfen', GERMAN);
@@ -257,7 +257,7 @@ describe.skipIf(app.skipped)('documents, served', () => {
 
     it('renders nothing of a document the reader may not read, on the page and through a share link; its owner sees it', async () => {
       const secret = await upload('Secret minutes');
-      expect((await call(served, `/api/documents/${secret.id}`, { as: 'editorA', method: 'PATCH', json: { visibility: 'restricted' } })).ok).toBe(true);
+      expect((await call(served, `/api/v1/nodes/${secret.id}`, { as: 'editorA', method: 'PATCH', json: { visibility: 'restricted' } })).ok).toBe(true);
       const open = await upload('Open minutes');
       const page = await createPage(served, 'editorA', { doc: { type: 'doc', content: [block('secret', secret.id), block('open', open.id)] } });
       const { token } = (await (await call(served, `/api/pages/${page.id}/share-links`, { as: 'editorA', json: {} })).json()) as { token: string };

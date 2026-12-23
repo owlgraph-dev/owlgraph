@@ -65,10 +65,10 @@
   // away): when a save says the classes it is of by inference changed, the
   // route data — its fields among them — is loaded again. Only then: most
   // saves change nothing of it.
-  async function followInferredClasses(ids: string[] | undefined) {
-    if (!ids) return;
-    const shown = (data.nodeFields?.inferredClasses ?? []).map((c) => c.id).sort();
-    if (ids.length !== shown.length || ids.some((id, i) => id !== shown[i])) await refreshAll();
+  async function followInferredClasses(names: string[] | undefined) {
+    if (!names) return;
+    const shown = (data.nodeFields?.inferredClasses ?? []).map((c) => c.slug).sort();
+    if (names.length !== shown.length || names.some((name, i) => name !== shown[i])) await refreshAll();
   }
 
   // Set before the editor mounts, and again when a navigation brings new data.
@@ -90,7 +90,7 @@
       status: getPageLockStatus,
       save: async (...args: Parameters<typeof savePageDoc>) => {
         const res = await savePageDoc(...args);
-        if (res.ok) await followInferredClasses(res.inferredClassIds);
+        if (res.ok) await followInferredClasses(res.inferredClasses);
         return res;
       },
       editTabs,
@@ -127,7 +127,9 @@
     lock.leave();
   });
 
-  const routing = { spaces: () => data.spaces, goto, refreshAll, followInferredClasses };
+  // The node's address names classes; the class picker holds their ids.
+  const classNames = (ids: readonly string[]) => ids.map((id) => data.nodeClasses.find((c) => c.id === id)?.slug ?? id);
+  const routing = { spaces: () => data.spaces, goto, refreshAll, classNames, followInferredClasses };
   const pageActions = $derived(page ? nodeActions(nodeMetaClient('pages', page.id), page, { deleteFallback: m.editor_delete_page_failed(), beforeDelete: lock.release, ...routing }) : null);
 
   // The canvas and the dialog read the scheme from the route data.

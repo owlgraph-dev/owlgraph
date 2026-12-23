@@ -163,7 +163,11 @@ each shown at once, then as stored). The node actions a route wires to the
 node client — rename, tags, properties, class, language, visibility, shares,
 share links, space move, delete — are `meta/nodeActions.ts`'s, with
 navigation passed in; the delete confirmation's state is
-`meta/deleteRequest.svelte.ts`'s.
+`meta/deleteRequest.svelte.ts`'s. The node client
+(`src/lib/features/nodes/client.ts`) sends a node's fields to the public
+API's node, whatever its body ([api.md](api.md#nodes)), its classes by name;
+a page's content scheme, a document's dismissed language suggestion and the
+share links go to the address of the node's kind of body.
 
 ## The desktop shell
 

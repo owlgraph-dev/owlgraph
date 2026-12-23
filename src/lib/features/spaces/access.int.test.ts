@@ -4,7 +4,8 @@
 
 import { describe, expect, inject, it } from 'vitest';
 import { db } from '#lib/platform/db.server.ts';
-import { createPage, renamePage } from '#lib/features/pages/server.ts';
+import { renameNode } from '#lib/features/nodes/server.ts';
+import { createPage } from '#lib/features/pages/server.ts';
 import { setNodeShares, setNodeVisibility } from '#lib/features/nodes/server.ts';
 import { userOf } from '#tests/integration/users.ts';
 import {
@@ -59,7 +60,7 @@ describe('a space as an admin manages it', () => {
   it('a node named like the space deleted keeps its name at the root: that space is gone', async () => {
     const ns = await createSpace({ name: 'Own name', slug: 'own-name', accessLevel: 'internal' });
     const page = await createPage('Own name', await userOf('admin'), { spaceId: ns.id });
-    await renamePage(page.id, { slug: 'own-name' });
+    await renameNode(page.id, { slug: 'own-name' });
     await deleteSpace(ns.id);
     expect((await db<{ slug: string }[]>`select slug from nodes where id = ${page.id}`)[0].slug).toBe('own-name');
   });

@@ -22,7 +22,7 @@ async function curated(request: APIRequestContext, opts: { title?: string; restr
   const res = await request.post('/api/collections', { data: { title, ...(opts.spaceId ? { spaceId: opts.spaceId } : {}) } });
   expect(res.status(), await res.text()).toBe(201);
   const made = (await res.json()) as { id: string; slug: string; spaceSlug: string | null };
-  if (opts.restricted) expect((await request.patch(`/api/collections/${made.id}`, { data: { visibility: 'restricted' } })).ok()).toBe(true);
+  if (opts.restricted) expect((await request.patch(`/api/v1/nodes/${made.id}`, { data: { visibility: 'restricted' } })).ok()).toBe(true);
   return { ...made, title, href: made.spaceSlug ? `/${made.spaceSlug}/${made.slug}` : `/${made.slug}` };
 }
 

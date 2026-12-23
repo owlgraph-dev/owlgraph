@@ -302,10 +302,10 @@ export async function getNodeClassRefs(nodeId: string, opts: { inferred?: false 
   return withInferred.classes;
 }
 
-/** The ids of the classes a node is of by inference for `viewer`, sorted: what a write answers, so the editor knows when to reload its fields. */
-export async function getInferredClassIds(nodeId: string, viewer: Viewer): Promise<string[]> {
+/** The names of the classes a node is of by inference for `viewer`, sorted: what a save answers, so the editor knows when to reload its fields. */
+export async function getInferredClassNames(nodeId: string, viewer: Viewer): Promise<string[]> {
   const classes = await getNodeClassRefs(nodeId, { inferred: true, viewer });
-  return classes.filter((c) => c.inferredFrom).map((c) => c.id).sort();
+  return classes.filter((c) => c.inferredFrom).map((c) => c.slug).sort();
 }
 
 /**

@@ -11,8 +11,8 @@ import { readApiError } from '#lib/platform/readApiError.ts';
 import { rememberAssetSize, type ImageSize } from '#lib/features/content/index.ts';
 
 /** `unknownDropped`: refused by the unknown-block guard (unknownGuard.ts); resending changes nothing. */
-/** `inferredClassIds`: the classes the page is of by inference after the save, for the writer. */
-export type SaveResult = { ok: true; inferredClassIds?: string[] } | { ok: false; lockLost: boolean; unknownDropped?: boolean };
+/** `inferredClasses`: the classes the page is of by inference after the save, by name, for the writer. */
+export type SaveResult = { ok: true; inferredClasses?: string[] } | { ok: false; lockLost: boolean; unknownDropped?: boolean };
 
 // 423: someone else holds the edit lock now.
 export async function savePageDoc(pageId: string, doc: unknown, lockToken: string | null, acknowledgeDropped: readonly string[] = []): Promise<SaveResult> {
@@ -31,7 +31,7 @@ export async function savePageDoc(pageId: string, doc: unknown, lockToken: strin
     // Failed, not thrown, so the editor leaves its saving state and can retry.
     return { ok: false, lockLost: false };
   }
-  if (res.ok) return { ok: true, inferredClassIds: ((await res.json().catch(() => ({}))) as { inferredClassIds?: string[] }).inferredClassIds };
+  if (res.ok) return { ok: true, inferredClasses: ((await res.json().catch(() => ({}))) as { inferredClasses?: string[] }).inferredClasses };
   const { code } = await readApiError(res);
   if (code === 'lock_lost') return { ok: false, lockLost: true };
   if (code === UNKNOWN_DROPPED_CODE) return { ok: false, lockLost: false, unknownDropped: true };

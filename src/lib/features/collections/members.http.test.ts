@@ -182,7 +182,7 @@ describe.skipIf(app.skipped)('a curated collection', () => {
 
     const c = await curated();
     expect((await add(c.id, p.id, 'viewer')).status).toBe(403);
-    expect((await call(served, `/api/collections/${c.id}`, { as: 'admin', method: 'PATCH', json: { visibility: 'restricted' } })).ok).toBe(true);
+    expect((await call(served, `/api/v1/nodes/${c.id}`, { as: 'admin', method: 'PATCH', json: { visibility: 'restricted' } })).ok).toBe(true);
     expect((await members(c.id, 'editorA')).status).toBe(404);
     expect((await add(c.id, p.id, 'editorA')).status).toBe(404);
     expect((await add(c.id, p.id)).status).toBe(201);
@@ -198,7 +198,7 @@ describe.skipIf(app.skipped)('a curated collection', () => {
     expect((await label(c.id, a.id, { en: 'Nope' }, 'viewer')).status).toBe(403);
     expect((await remove(c.id, a.id, 'viewer')).status).toBe(403);
 
-    expect((await call(served, `/api/collections/${c.id}`, { as: 'admin', method: 'PATCH', json: { visibility: 'restricted' } })).ok).toBe(true);
+    expect((await call(served, `/api/v1/nodes/${c.id}`, { as: 'admin', method: 'PATCH', json: { visibility: 'restricted' } })).ok).toBe(true);
     expect((await reorder(c.id, [b.id, a.id], before.basis, 'editorC')).status).toBe(404);
     expect((await label(c.id, a.id, { en: 'Nope' }, 'editorC')).status).toBe(404);
     expect((await remove(c.id, a.id, 'editorC')).status).toBe(404);

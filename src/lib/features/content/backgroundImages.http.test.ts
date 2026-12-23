@@ -53,7 +53,7 @@ describe.skipIf(app.skipped)('background images', () => {
     expect(await assetExists(a)).toBe(true);
     expect(await assetExists(b), 'the phone image is no longer referenced').toBe(false);
 
-    expect((await call(served, `/api/pages/${id}`, { as: 'admin', method: 'DELETE' })).ok).toBe(true);
+    expect((await call(served, `/api/v1/nodes/${id}`, { as: 'admin', method: 'DELETE' })).ok).toBe(true);
     expect(await assetExists(a), 'deleting the page takes its assets').toBe(false);
   });
 

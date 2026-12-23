@@ -191,7 +191,7 @@ describe.skipIf(app.skipped)('serving media', () => {
       const created = await call(served, '/api/documents', { as: 'editorA', body: await multipart({ title: 'Owner doc' }, file) });
       expect(created.status).toBe(200);
       const { id, slug } = (await created.json()) as { id: string; slug: string };
-      expect((await call(served, `/api/documents/${id}`, { as: 'editorA', method: 'PATCH', json: { visibility: 'restricted' } })).ok).toBe(true);
+      expect((await call(served, `/api/v1/nodes/${id}`, { as: 'editorA', method: 'PATCH', json: { visibility: 'restricted' } })).ok).toBe(true);
 
       const view = await call(served, `/${slug}`, { as: 'editorA' });
       expect(view.status).toBe(200);

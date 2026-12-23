@@ -144,7 +144,7 @@ describe.skipIf(app.skipped)('the Nextcloud plugin, served', () => {
     it('keeps what readers may not see: a restricted collection is a neutral placeholder on a public page, a restricted page and its listing are 404', async () => {
       await configure();
       const hidden = await connect(folderShare());
-      expect((await call(served, `/api/collections/${hidden.id}`, { as: 'admin', method: 'PATCH', json: { visibility: 'restricted' } })).ok).toBe(true);
+      expect((await call(served, `/api/v1/nodes/${hidden.id}`, { as: 'admin', method: 'PATCH', json: { visibility: 'restricted' } })).ok).toBe(true);
       const { slug } = await createPage(served, 'admin', { doc: doc(folderNode(hidden.id, { startPath: 'Q3/Archiv' })) });
       const res = await call(served, `/${slug}`);
       expect(res.status).toBe(200);
@@ -158,7 +158,7 @@ describe.skipIf(app.skipped)('the Nextcloud plugin, served', () => {
       const visible = await connect(folderShare());
       const restricted = await createPage(served, 'admin', { doc: doc(folderNode(visible.id)), visibility: 'restricted' });
       expect((await call(served, `/${restricted.slug}`)).status).toBe(404);
-      expect((await call(served, `/api/collections/${visible.id}`, { as: 'admin', method: 'PATCH', json: { visibility: 'restricted' } })).ok).toBe(true);
+      expect((await call(served, `/api/v1/nodes/${visible.id}`, { as: 'admin', method: 'PATCH', json: { visibility: 'restricted' } })).ok).toBe(true);
       expect((await call(served, `${API}/listing?c=${visible.id}`)).status).toBe(404);
     });
   });
@@ -168,7 +168,7 @@ describe.skipIf(app.skipped)('the Nextcloud plugin, served', () => {
       await configure();
       const collection = await connect(fileShare());
       const hidden = await makeDocument(collection.id, 'Notizen.txt', '403');
-      expect((await call(served, `/api/documents/${hidden.id}`, { as: 'admin', method: 'PATCH', json: { visibility: 'restricted' } })).ok).toBe(true);
+      expect((await call(served, `/api/v1/nodes/${hidden.id}`, { as: 'admin', method: 'PATCH', json: { visibility: 'restricted' } })).ok).toBe(true);
       const { slug } = await createPage(served, 'admin', { doc: doc(fileNode(hidden.id)) });
 
       const html = await (await call(served, `/${slug}`)).text();
@@ -297,7 +297,7 @@ describe.skipIf(app.skipped)('the Nextcloud plugin, served', () => {
     it('shows a restricted collection to nobody else, and nothing of its folder', async () => {
       await configure();
       const collection = await connect(teamShare());
-      expect((await call(served, `/api/collections/${collection.id}`, { as: 'admin', method: 'PATCH', json: { visibility: 'restricted' } })).ok).toBe(true);
+      expect((await call(served, `/api/v1/nodes/${collection.id}`, { as: 'admin', method: 'PATCH', json: { visibility: 'restricted' } })).ok).toBe(true);
       expect((await list(collection.id, '', { as: 'admin' })).state).toBe('ready');
       expect(rowNames(contents(await dom(collection.href, { as: 'admin' })))).toEqual(['a.txt', 'b.txt', 'Bericht.pdf']);
 

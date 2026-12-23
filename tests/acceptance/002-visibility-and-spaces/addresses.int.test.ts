@@ -6,11 +6,11 @@ import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { beforeAll, describe, expect, inject, it } from 'vitest';
 import type { SessionUser } from '#lib/features/auth/server.ts';
-import { createCollection, getCollection, renameCollection } from '#lib/features/collections/server.ts';
-import { createLinkDocument, getDocument, renameDocument } from '#lib/features/documents/server.ts';
+import { createCollection, getCollection } from '#lib/features/collections/server.ts';
+import { createLinkDocument, getDocument } from '#lib/features/documents/server.ts';
 import { createSpace, deleteSpace, getDefaultSpace, listSpaces, renameSpace } from '#lib/features/spaces/server.ts';
-import { setNodeSpace, userCanReadNode, type NodeAccessRow } from '#lib/features/nodes/server.ts';
-import { createPage, getPage, renamePage } from '#lib/features/pages/server.ts';
+import { renameNode, setNodeSpace, userCanReadNode, type NodeAccessRow } from '#lib/features/nodes/server.ts';
+import { createPage, getPage } from '#lib/features/pages/server.ts';
 import { db } from '#lib/platform/db.server.ts';
 import { userOf } from '#tests/integration/users.ts';
 
@@ -35,7 +35,7 @@ async function make(kind: Kind, spaceId?: string): Promise<string> {
   if (kind === 'document') return (await createLinkDocument({ url: 'https://example.org/file', title, createdBy: admin.id, user: admin, spaceId })).id;
   return (await createCollection({ title, createdBy: admin.id, user: admin, spaceId })).id;
 }
-const rename = (kind: Kind, id: string, slug: string) => (kind === 'page' ? renamePage(id, { slug }) : kind === 'document' ? renameDocument(id, { slug }) : renameCollection(id, { slug }));
+const rename = (id: string, slug: string) => renameNode(id, { slug });
 const node = async (kind: Kind, id: string) => (kind === 'page' ? await getPage(id) : kind === 'document' ? await getDocument(id) : await getCollection(id))!;
 
 const accessRow = async (id: string): Promise<NodeAccessRow> =>
@@ -58,7 +58,7 @@ describe('the names an address may take', () => {
     const before = await Promise.all(nodes.map(async ({ kind, id }) => (await node(kind, id)).slug));
     for (const word of own) {
       for (const { kind, id } of nodes) {
-        await expect(rename(kind, id, word), `a ${kind} renamed to ${word}`).rejects.toMatchObject({ code: expect.stringMatching(/^slug_(reserved|required)$/) });
+        await expect(rename(id, word), `a ${kind} renamed to ${word}`).rejects.toMatchObject({ code: expect.stringMatching(/^slug_(reserved|required)$/) });
       }
       await expect(createSpace({ name: word, slug: word, accessLevel: 'internal' }), `a space named ${word}`).rejects.toMatchObject({
         code: expect.stringMatching(/^space_slug_(reserved|required)$/),
@@ -79,14 +79,14 @@ describe('the names an address may take', () => {
       await expect(createSpace({ name: 'Clash', slug, accessLevel: 'internal' }), `a space named as a root ${kind}`).rejects.toMatchObject({ code: 'space_slug_taken' });
       await expect(renameSpace(elsewhere.id, { slug }), `a space renamed to a root ${kind}'s slug`).rejects.toMatchObject({ code: 'space_slug_taken' });
       // The other way round: a root node may not take a space's name.
-      await expect(rename(kind, atRoot, 'guild'), `a root ${kind} renamed to a space's name`).rejects.toMatchObject({ code: 'slug_taken' });
+      await expect(rename(atRoot, 'guild'), `a root ${kind} renamed to a space's name`).rejects.toMatchObject({ code: 'slug_taken' });
       expect((await node(kind, atRoot)).slug).toBe(slug);
       // Nor arrive at the root under it: inside another space the name is free.
       const inside = await make(kind, elsewhere.id);
-      await rename(kind, inside, 'guild');
+      await rename(inside, 'guild');
       await expect(setNodeSpace(inside, root, admin), `a ${kind} named as a space, moved to the root`).rejects.toMatchObject({ code: 'slug_taken' });
       expect((await node(kind, inside)).space_id).toBe(elsewhere.id);
-      await rename(kind, inside, `guild-${kind}`);
+      await rename(inside, `guild-${kind}`);
     }
     expect((await listSpaces()).map((ns) => ns.slug)).toEqual(expect.arrayContaining([guild.slug, elsewhere.slug]));
   });
@@ -99,7 +99,7 @@ describe('the names an address may take', () => {
     for (const kind of KINDS) {
       const other = await createSpace({ name: `Harbour ${kind}`, slug: `harbour-${kind}`, accessLevel: 'internal' });
       const id = await make(kind, leaving.id);
-      await rename(kind, id, other.slug!);
+      await rename(id, other.slug!);
       named.push({ kind, id, space: other.slug! });
     }
     await deleteSpace(leaving.id);

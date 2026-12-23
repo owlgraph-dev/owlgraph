@@ -96,13 +96,14 @@ export async function call(app: ServedApp, path: string, options: CallOptions = 
 
 /**
  * A page of the test's own, made through the page API as `role`: in
- * `spaceId`'s space, holding `doc`, then patched with the other
- * fields (visibility, shares, title, …). A new title renames the slug.
+ * `spaceId`'s space, holding `doc` and `contentScheme`, then its node changed
+ * with the other fields (visibility, shares, title, …) through the public
+ * API. A new title renames the slug.
  */
 export async function createPage(
   app: ServedApp,
   as: Role,
-  { spaceId, doc, ...fields }: { spaceId?: string; doc?: unknown } & Record<string, unknown> = {}
+  { spaceId, doc, contentScheme, ...fields }: { spaceId?: string; doc?: unknown; contentScheme?: string | null } & Record<string, unknown> = {}
 ): Promise<{ id: string; slug: string }> {
   const created = await call(app, '/api/pages', { as, method: 'POST', json: spaceId ? { spaceId } : {} });
   if (!created.ok) throw new Error(`creating a page as ${as} answered ${created.status}: ${await created.text()}`);
@@ -111,10 +112,14 @@ export async function createPage(
     const saved = await call(app, `/api/pages/${id}`, { as, method: 'PUT', json: doc });
     if (!saved.ok) throw new Error(`saving page ${id} as ${as} answered ${saved.status}: ${await saved.text()}`);
   }
+  if (contentScheme !== undefined) {
+    const set = await call(app, `/api/pages/${id}`, { as, method: 'PATCH', json: { contentScheme } });
+    if (!set.ok) throw new Error(`setting page ${id}'s scheme as ${as} answered ${set.status}: ${await set.text()}`);
+  }
   if (!Object.keys(fields).length) return { id, slug };
-  const patched = await call(app, `/api/pages/${id}`, { as, method: 'PATCH', json: fields });
-  if (!patched.ok) throw new Error(`patching page ${id} as ${as} answered ${patched.status}: ${await patched.text()}`);
-  return { id, slug: ((await patched.json()) as { slug?: string }).slug ?? slug };
+  const patched = await call(app, `/api/v1/nodes/${id}`, { as, method: 'PATCH', json: fields });
+  if (!patched.ok) throw new Error(`changing page ${id} as ${as} answered ${patched.status}: ${await patched.text()}`);
+  return { id, slug: ((await patched.json()) as { slug: string }).slug };
 }
 
 /**

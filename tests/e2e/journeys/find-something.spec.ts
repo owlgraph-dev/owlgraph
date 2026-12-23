@@ -5,7 +5,7 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from '../fixtures';
 import { authState } from '../seed-data';
-import { classId, createClass, createDocument, createPage, deleteClass, patchPage, unique } from '../api';
+import { createClass, createDocument, createPage, deleteClass, patchNode, unique } from '../api';
 import { db } from '../../../src/lib/platform/db.server';
 
 const results = (page: Page) => page.getByTestId('search-result');
@@ -32,7 +32,6 @@ test.describe('finding something', () => {
     const admin = await browser.newContext({ storageState: authState('admin') });
     try {
       await createClass(admin.request, { slug: cls.slug, label: cls.name });
-      const reportClass = await classId(cls.slug);
       // Two memos are documents outside the class, and two pages say the term
       // most, so they lead an unfiltered list. Every row is the editor's alone.
       const reports = Array.from({ length: REPORTS }, (_, i) => `${term} Report ${String(i).padStart(2, '0')}`);
@@ -41,15 +40,15 @@ test.describe('finding something', () => {
       await Promise.all([
         ...reports.map(async (title) => {
           const { id } = await createDocument(page.request, { title });
-          expect((await page.request.patch(`/api/documents/${id}`, { data: { visibility: 'restricted', classIds: [reportClass] } })).ok()).toBe(true);
+          await patchNode(page.request, id, { visibility: 'restricted', classes: [cls.slug] });
         }),
         ...memos.map(async (title) => {
           const { id } = await createDocument(page.request, { title });
-          expect((await page.request.patch(`/api/documents/${id}`, { data: { visibility: 'restricted' } })).ok()).toBe(true);
+          await patchNode(page.request, id, { visibility: 'restricted' });
         }),
         ...pages.map(async (title) => {
           const { id } = await createPage(page.request, { doc: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: `${term}, ${term} and ${term} again.` }] }] } });
-          await patchPage(page.request, id, { title });
+          await patchNode(page.request, id, { title });
         }),
       ]);
 

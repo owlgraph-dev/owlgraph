@@ -90,6 +90,13 @@ way.
   body states. How a body is stored is not part of the answer. A node without
   a body answers `no_body`.
 
+**The app is a client of these endpoints**: its editor changes and deletes
+every node here. What stays at the address of a kind of body is that body's
+own — a page's content and content scheme, a document's file and its
+dismissed language suggestion, a collection's members — and the share links.
+A page's or a document's address refuses a node's field (`invalid_request`,
+naming it); a collection's address takes no change.
+
 **A node the caller may not read is not found** on every method, in the same
 words as an id no node has. One they may read but not change is `forbidden`,
 and making a node takes the right to write pages

@@ -73,7 +73,7 @@ describe.skipIf(app.skipped)('the Nextcloud integration, served', () => {
     const res = await req(`${API}/collections`, { as: 'admin', json: { pageId: page.id, shareUrl: `${mock.origin}/s/${token}`, ...(password ? { password } : {}) } });
     expect(res.status, await res.clone().text()).toBe(201);
     const { collection } = (await res.json()) as { collection: Collection };
-    expect((await req(`/api/collections/${collection.id}`, { as: 'admin', method: 'PATCH', json: { visibility: 'public' } })).ok).toBe(true);
+    expect((await req(`/api/v1/nodes/${collection.id}`, { as: 'admin', method: 'PATCH', json: { visibility: 'public' } })).ok).toBe(true);
     return collection;
   }
 
@@ -181,7 +181,7 @@ describe.skipIf(app.skipped)('the Nextcloud integration, served', () => {
       const created = await req('/api/pages', { cookie, json: {} });
       expect(created.ok).toBe(true);
       const own = (await created.json()) as { id: string };
-      expect((await req(`/api/pages/${own.id}`, { cookie, method: 'PATCH', json: { visibility: 'restricted' } })).ok).toBe(true);
+      expect((await req(`/api/v1/nodes/${own.id}`, { cookie, method: 'PATCH', json: { visibility: 'restricted' } })).ok).toBe(true);
       const attempt = (password: string) => req(`${API}/collections`, { cookie, json: { pageId: own.id, shareUrl: `${mock.origin}/s/${LOCKED}`, password } });
 
       for (let i = 0; i < 10; i++) expect((await attempt(`falsch-${i}`)).status).toBe(400);

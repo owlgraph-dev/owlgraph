@@ -4,7 +4,7 @@
 
 import { test, expect } from '#tests/e2e/fixtures.ts';
 import { authState } from '#tests/e2e/seed-data.ts';
-import { createPage, patchPage } from '#tests/e2e/api.ts';
+import { createPage, patchNode } from '#tests/e2e/api.ts';
 
 // docs/architecture/blocks/node-embeds.md, "Quick link targets".
 
@@ -14,7 +14,7 @@ test.describe('a quick link to a page of the site', () => {
   test('the picker offers the search page and a typed path; the public card opens it in the same tab', async ({ page }) => {
     const { id, slug } = await createPage(page.request);
     // German content under an English interface: the card's label is content.
-    await patchPage(page.request, id, { locale: 'de', visibility: 'internal' });
+    await patchNode(page.request, id, { locale: 'de', visibility: 'internal' });
     await page.goto(`/${slug}/edit`);
     await page.locator('.ProseMirror').click();
 
