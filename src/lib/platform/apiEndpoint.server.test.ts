@@ -62,6 +62,16 @@ describe('a declared endpoint’s handler', () => {
     expect((await call('/things/nope', { id: 'nope', body: JSON.stringify({ title: 'x' }) })).body.error.code).toBe('not_found');
     expect(await call(`/things/${ID}`, { body: JSON.stringify({ title: 'refuse' }) })).toMatchObject({ status: 403, body: { error: { code: 'forbidden' } } });
   });
+
+  it('answers with the status its declaration names: 201 with what it made, 204 with nothing', async () => {
+    const event = { url: new URL('http://owlgraph.test/api/v1/made'), request: new Request('http://owlgraph.test/api/v1/made'), params: {} } as unknown as RequestEvent;
+    const make = defineApiEndpoint({ version: 'v1', method: 'POST', path: '/made', operationId: 'make', summary: 'Make', description: 'Makes.', result: z.object({ ok: z.boolean() }), status: 201 });
+    const made = await apiHandler(make, () => ({ ok: true }))(event);
+    expect([made.status, await made.json()]).toEqual([201, { ok: true }]);
+    const remove = defineApiEndpoint({ version: 'v1', method: 'DELETE', path: '/made', operationId: 'remove', summary: 'Remove', description: 'Removes.', result: z.null(), status: 204 });
+    const removed = await apiHandler(remove, () => null)(event);
+    expect([removed.status, await removed.text()]).toEqual([204, '']);
+  });
 });
 
 describe('a version’s description', () => {
@@ -83,12 +93,22 @@ describe('a version’s description', () => {
       expect.objectContaining({ name: 'mode', in: 'query', required: false }),
     ]);
     expect(post.requestBody?.content['application/json'].schema).toMatchObject({ type: 'object', required: ['title'] });
-    expect(post.responses['200'].content['application/json'].schema).toMatchObject({ type: 'object' });
+    expect(post.responses['200'].content?.['application/json'].schema).toMatchObject({ type: 'object' });
     expect(Object.keys(post.responses)).toEqual(['200', '400', '401', '403', '404', '415', '429']);
     expect((post.responses as Record<string, { description: string }>)['403'].description).toBe('Refused: forbidden, origin_not_allowed.');
 
     const get = doc.paths['/open'].get;
     expect(get.security).toEqual([]);
     expect(Object.keys(get.responses)).toEqual(['200', '400', '403', '429']);
+  });
+
+  it('describes an endpoint that makes something as answering 201, and one that answers nothing as 204 without content', () => {
+    const base = { version: 'v1', path: '/made', summary: 'Made', description: 'Made.' } as const;
+    const made = defineApiEndpoint({ ...base, method: 'POST', operationId: 'make', result: z.object({ ok: z.boolean() }), status: 201 });
+    const removed = defineApiEndpoint({ ...base, method: 'DELETE', operationId: 'remove', result: z.null(), status: 204 });
+    const paths = describeApi('v1', [made, removed], { release: '9.9.9', source: { url: 'https://example.org/src', revision: null } }).paths['/made'];
+    expect(paths.post.responses['201']).toMatchObject({ description: 'Made.', content: { 'application/json': { schema: { type: 'object' } } } });
+    expect(paths.post.responses['200']).toBeUndefined();
+    expect(paths.delete.responses['204']).toEqual({ description: 'Done; nothing to answer.' });
   });
 });

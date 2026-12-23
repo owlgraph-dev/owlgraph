@@ -5,10 +5,12 @@
 // Every endpoint of the public API's first version (docs/architecture/api.md):
 // the description is made from this list, and endpoints.test.ts pins it to
 // the routes under src/routes/api/v1/. Each feature declares its own beside
-// its handler; the description's own is declared here.
+// its handler; those that draw on several features are declared in this
+// folder, as the description's own is here.
 import { z } from 'zod';
 import { defineApiEndpoint, type ApiEndpoint } from '#lib/platform/apiEndpoint.server.ts';
 import { endpoint as me } from '#lib/features/auth/routes/apiV1.me.server.ts';
+import { NODE_ENDPOINTS } from './nodeEndpoints.server';
 
 export const descriptionEndpoint = defineApiEndpoint({
   version: 'v1',
@@ -21,4 +23,4 @@ export const descriptionEndpoint = defineApiEndpoint({
   result: z.record(z.string(), z.unknown()),
 });
 
-export const API_V1_ENDPOINTS: readonly ApiEndpoint[] = [descriptionEndpoint, me];
+export const API_V1_ENDPOINTS: readonly ApiEndpoint[] = [descriptionEndpoint, me, ...NODE_ENDPOINTS];

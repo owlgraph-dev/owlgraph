@@ -161,6 +161,15 @@ describe.skipIf(app.skipped)('the public API’s first version', () => {
     const unknownParameter = await call(served, '/api/v1/me?verbose=1', { from, headers: { authorization: `Bearer ${token}` } });
     expect(unknownParameter.status).toBe(400);
     expect(((await unknownParameter.json()) as { error: unknown }).error).toMatchObject({ code: 'invalid_request', field: 'verbose' });
+    // A body out of shape, or not sent as JSON, names what is wrong.
+    const { token: writer } = await createApiToken((await userOf('editorA')).id, 'API v1 body refusals');
+    const writing = { authorization: `Bearer ${writer}` };
+    const wrongBody = await call(served, '/api/v1/nodes', { from, json: { title: 'Out of shape', tags: [1] }, headers: writing });
+    expect(wrongBody.status).toBe(400);
+    expect(((await wrongBody.json()) as { error: unknown }).error).toMatchObject({ code: 'invalid_request', field: 'tags.0' });
+    const notJson = await call(served, '/api/v1/nodes', { from, method: 'POST', body: 'title=x', headers: { ...writing, 'content-type': 'application/x-www-form-urlencoded' } });
+    expect(notJson.status).toBe(415);
+    expect(((await notJson.json()) as { error: { code: string } }).error.code).toBe('json_required');
     const wrongMethod = await me({ token, from, method: 'DELETE' });
     expect(wrongMethod.status).toBe(405);
     expect(((await wrongMethod.json()) as { error: { code: string } }).error.code).toBe('method_not_allowed');

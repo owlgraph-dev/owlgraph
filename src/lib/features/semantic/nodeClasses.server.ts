@@ -10,7 +10,7 @@
 // kind of body. A class statement has an origin like every statement; no body
 // states a class, so each is direct (docs/features/006-semantic-layer.md,
 // "Non-goals").
-import { db, type TxSql } from '#lib/platform/db.server.ts';
+import { db, inTransaction, type TxSql } from '#lib/platform/db.server.ts';
 import { isUuid } from '#lib/features/nodes/index.ts';
 import { readableNodes } from '#lib/features/nodes/server.ts';
 import { distinctOrigins, originOf, type OriginColumns } from '#lib/features/nodes/index.ts';
@@ -233,10 +233,10 @@ export async function deleteNodeClass(id: string): Promise<void> {
 // gated by the caller, not by class:manage. Property values and relationships
 // stay: a class only changes which fields its shape offers
 // (docs/features/006-semantic-layer.md, criteria 6 and 7).
-export async function setNodeClasses(id: string, classIds: readonly string[]): Promise<NodeClassRow[]> {
+export async function setNodeClasses(id: string, classIds: readonly string[], within?: TxSql): Promise<NodeClassRow[]> {
   const ids = [...new Set(classIds)];
   if (!ids.every(isUuid)) throw new CodedError('class_not_found', 'Unknown class');
-  return db.begin(async (sql) => {
+  return inTransaction(within, async (sql) => {
     const [node] = await sql`select 1 from nodes where id = ${id} for update`;
     if (!node) throw new CodedError('not_found', 'Not found');
     const found: NodeClassRow[] = ids.length ? [...(await sql<NodeClassRow[]>`select ${sql.unsafe(CLASS_COLUMNS)} from node_classes c where c.id = any(${ids}::uuid[])`)] : [];
@@ -246,6 +246,16 @@ export async function setNodeClasses(id: string, classIds: readonly string[]): P
     await sql`update nodes set updated_at = now() where id = ${id}`;
     return found;
   });
+}
+
+/** The ids of the classes `names` name, in their order; a name no class has is refused, naming it. */
+export async function classIdsByName(names: readonly string[], sql: TxSql = db): Promise<string[]> {
+  const wanted = [...new Set(names)];
+  const rows = wanted.length ? await sql<{ id: string; slug: string }[]>`select id, slug from node_classes where slug = any(${wanted}::text[])` : [];
+  const bySlug = new Map(rows.map((r) => [r.slug, r.id]));
+  const missing = wanted.find((name) => !bySlug.has(name));
+  if (missing !== undefined) throw new CodedError('class_not_found', `Unknown class "${missing}"`, { name: missing });
+  return wanted.map((name) => bySlug.get(name)!);
 }
 
 // A node's classes as a list query selects them, `as classes`, for the node

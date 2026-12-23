@@ -178,6 +178,24 @@ export async function getNodeRelationships(
   return [...relationships.values()];
 }
 
+/**
+ * How many relationships getNodeRelationships lists in each direction when
+ * asked for what is stated alone: each once by its type and the node at its
+ * other end, that node and the statement's origin readable to `user`. The
+ * caller has checked that they may read the node itself.
+ */
+export async function countNodeRelationships(user: SessionUser | null, nodeId: string): Promise<{ outgoing: number; incoming: number }> {
+  const [row] = await db<{ outgoing: number; incoming: number }[]>`
+    select
+      count(distinct (l.relationship_type, l.target_id)) filter (where l.source_id = ${nodeId})::int as outgoing,
+      count(distinct (l.relationship_type, l.source_id)) filter (where l.target_id = ${nodeId})::int as incoming
+    from edges l
+    join relationship_types rt on rt.slug = l.relationship_type
+    join nodes c on c.id = (case when l.source_id = ${nodeId} then l.target_id else l.source_id end)
+    where (l.source_id = ${nodeId} or l.target_id = ${nodeId}) and ${readableOrigin(user, 'l')} and ${readableNodes(user, 'c')}`;
+  return { outgoing: row?.outgoing ?? 0, incoming: row?.incoming ?? 0 };
+}
+
 // The relationships in a node page's header: edges with a readable counterpart,
 // grouped by type and direction, labelled from the node's side. Untyped edges
 // count incoming only; `membership` edges are the node's body, so they count

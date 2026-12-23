@@ -158,7 +158,9 @@ Bits UI-based primitives, see [design-system/overview.md](design-system/overview
 
 Above every feature sits the shell (`src/lib/shell/`), the app's frame: the
 app bar and its Create dialog, the root layout's load, the settings frame,
-the app's own pages under `/-/` and the sign-in gate's list. It composes
+the app's own pages under `/-/`, the sign-in gate's list, and the public
+API's gate and the endpoints that draw on several features
+([api.md](api.md)). It composes
 features through their entry points (and their public-route declarations),
 and only `src/routes/` and `src/hooks.server.ts` import it, so a piece a
 feature needs is never the shell's — it belongs to the feature that owns it,

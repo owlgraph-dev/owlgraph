@@ -210,7 +210,8 @@ export interface EventFields {
 
   'authz.denied': {
     action: string;
-    resourceType: BodyKind | 'space' | 'route' | 'tool';
+    /** `node` for a node without a body. */
+    resourceType: BodyKind | 'node' | 'space' | 'route' | 'tool';
     resourceId?: string;
     via: 'route' | 'api' | 'mcp';
   };
@@ -255,21 +256,21 @@ export interface EventFields {
   };
   'integration.connections_cleared': { plugin: string; count: number; actorId: string };
 
-  /** `source` is set for a document only. */
+  /** `body` is null for a node without one; `source` is set for a document only. */
   'node.created': {
     nodeId: string;
-    body: BodyKind;
+    body: BodyKind | null;
     spaceId: string | null;
     actorId: string | null;
     source?: DocumentSource;
   };
   /** Never the URL: it is content. */
   'document.source_changed': { nodeId: string; from: DocumentSource; to: DocumentSource; actorId: string | null };
-  'node.deleted': { nodeId: string; body: BodyKind; actorId: string | null };
+  'node.deleted': { nodeId: string; body: BodyKind | null; actorId: string | null };
   /** `null` on either side is "inherits its space's access level". */
   'node.visibility_changed': {
     nodeId: string;
-    body: BodyKind;
+    body: BodyKind | null;
     from: Visibility | null;
     to: Visibility | null;
     actorId: string | null;
@@ -277,7 +278,7 @@ export interface EventFields {
   /** Narrowing grants to named users, not the widening share links (share.created/revoked). */
   'node.shares_changed': {
     nodeId: string;
-    body: BodyKind;
+    body: BodyKind | null;
     granteeIds: string[];
     addedIds: string[];
     removedIds: string[];
