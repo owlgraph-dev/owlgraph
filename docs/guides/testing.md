@@ -309,7 +309,8 @@ and with only the environment the test gives them. The backup, restore and
 baseline scripts reach the server inside its container, because pg_dump and
 pg_restore run there, never over TCP. `PG_CONTAINER` names that container,
 the one whose port `DATABASE_URL` reaches
-(`PG_CONTAINER=<container> npm run test:int`). Without it their tests are
+(`PG_CONTAINER=<container> npm run test:int`; under the development layer,
+the stack's `owlgraph-postgres`, [CONTRIBUTING.md](../../CONTRIBUTING.md#before-you-start)). Without it their tests are
 skipped and the run says why; with `CI` set they fail instead
 (`tests/integration/pg.ts`). The migration runner takes a directory
 (`runMigrations(sql, dir)`), so its tests apply migrations of their own to an

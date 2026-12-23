@@ -46,8 +46,9 @@ services:
       retries: 10
     restart: unless-stopped
     logging: *logging
-    # No `ports:` — Postgres is never published to the host, only reachable
-    # from other services on the compose network.
+    # No `ports:` — Postgres is reachable only from the other services on the
+    # compose network. In development, docker-compose.dev.yml publishes it on
+    # the host's loopback interface.
 
   migrate:
     container_name: ${CONTAINER_PREFIX:-owlgraph}-migrate
