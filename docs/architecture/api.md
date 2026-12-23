@@ -26,9 +26,12 @@ method, its address within the version, its name, whether it answers without
 a credential, the shapes that check its address, its query and its JSON
 body, the shape of its answer and the codes it refuses with. Its handler is
 made from that declaration, and so is the description, so the two cannot
-drift. Each feature declares its endpoints beside its handlers; the version's
-list (`src/lib/shell/api/endpoints.ts`) is pinned to the routes under
-`src/routes/api/v1/` by a test, both ways.
+drift. Each feature declares its endpoints beside its handlers, and an
+endpoint that draws on several features is declared in the shell, which
+composes them (`src/lib/shell/api/`). The version's list
+(`src/lib/shell/api/endpoints.ts`) is pinned to the routes under
+`src/routes/api/v1/` by a test, both ways. An endpoint that makes something
+answers `201`, and one with nothing to answer `204`.
 
 **The description** answers at `/api/v1/openapi.json` without a credential:
 an OpenAPI 3.1 document of every endpoint — its parameters, its body, its
@@ -48,6 +51,51 @@ a client written for a later minor change still works.
 
 `GET /api/v1/me` answers who the credential acts as: the person's id, name
 and role.
+
+## Nodes
+
+Every node has one address, whatever its body: `/api/v1/nodes/{id}`
+(`src/lib/shell/api/nodeEndpoints.server.ts`), and every node reads the same
+way.
+
+- **`GET /nodes/{id}`** answers the node: its id and IRI, its kind of body
+  (`null` for a node without one), its title, slug and address, its space and
+  language, its visibility — its own, `null` when it inherits its space's,
+  and the one in effect — when it was made and by whom, its classes, its
+  values, its tags and its relationships. A class is named by its name, with
+  its IRI and label, and is stated or inferred; an inferred one says what it
+  follows from. A value is named by its property's full name
+  (`prefix:name`), with its IRI. The relationships are those stated with a
+  type, in each direction: the first 50 each way, with how many there are.
+  Each statement says where it comes from: stated directly, or by the body
+  of a node, and which ([semantic-layer.md](semantic-layer.md)). Who the node
+  is shared with is answered to whoever may change it, alone.
+- **`POST /nodes`** makes a node without a body — its title, and if given its
+  slug, space, language, visibility, classes, values and tags — and answers
+  it (`201`). A node with a body is made where its kind of body is.
+- **`PATCH /nodes/{id}`** changes its title and slug, its space, its
+  visibility and language, who it is shared with, its classes, the values it
+  states directly and its tags. Each field given replaces what it was, and a
+  change is made whole or not at all: one field refused leaves every other as
+  it was. Changing its classes deletes no value, and what its body states is
+  changed through the body. A body's own settings are changed where its kind
+  of body is. It answers the node as it now is.
+- **`DELETE /nodes/{id}`** deletes the node, its body and what it states
+  (`204`). The site's home page is refused (`home_page`).
+- **`GET /nodes/{id}/body`** answers the body rendered for the caller, as
+  `get_page_html` renders a page for an agent ([mcp.md](mcp.md)): HTML with
+  no scripts and no plugin's service read live, and the stylesheet its
+  `data-b` attributes point into. A document or a collection is rendered as a
+  page shows it where it embeds it. With it come the values and relationships the
+  body states. How a body is stored is not part of the answer. A node without
+  a body answers `no_body`.
+
+**A node the caller may not read is not found** on every method, in the same
+words as an id no node has. One they may read but not change is `forbidden`,
+and making a node takes the right to write pages
+([authorization.md](authorization.md)). What rests on a node they may not
+read is left out of what another node answers — a relationship with it, a
+value its body states — and out of its counts.
 
 ## Credentials
 

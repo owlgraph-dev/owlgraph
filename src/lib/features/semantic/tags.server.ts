@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Alexander Rensch
 // This file is part of owlgraph. See LICENSE and PLUGIN-EXCEPTION.md.
 
-import { db } from '#lib/platform/db.server.ts';
+import { db, inTransaction, type TxSql } from '#lib/platform/db.server.ts';
 import { readableNodes } from '#lib/features/nodes/server.ts';
 
 function cleanTags(tags: unknown): string[] {
@@ -26,9 +26,9 @@ export async function getNodeTags(id: string): Promise<string[]> {
 }
 
 // Replaces them wholesale; returns the cleaned, stored list.
-export async function setNodeTags(id: string, tags: unknown): Promise<string[]> {
+export async function setNodeTags(id: string, tags: unknown, within?: TxSql): Promise<string[]> {
   const clean = cleanTags(tags);
-  await db.begin(async (sql) => {
+  await inTransaction(within, async (sql) => {
     await sql`delete from node_tags where node_id = ${id}`;
     for (const tag of clean) {
       await sql`insert into node_tags (node_id, tag) values (${id}, ${tag}) on conflict do nothing`;

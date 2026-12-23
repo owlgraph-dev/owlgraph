@@ -7,7 +7,7 @@
 // Free of SvelteKit-only imports: the MCP server imports it too.
 import { randomUUID } from 'node:crypto';
 import type postgres from 'postgres';
-import { db, type TxSql } from '#lib/platform/db.server.ts';
+import { db, inTransaction, type TxSql } from '#lib/platform/db.server.ts';
 import { isEnabledLocale, siteDefaultLocale } from '#lib/platform/i18n/siteLocales.ts';
 import type { Visibility } from './access';
 import { isUuid } from './ids';
@@ -73,12 +73,14 @@ export interface NodeRow {
   created_by: string | null;
   /** Its space's slug, null in the default space: with `slug`, its address (nodePath). */
   space_slug: string | null;
+  created_at: Date;
+  updated_at: Date;
 }
 
 export async function getNode(id: string): Promise<NodeRow | null> {
   const [row] = await db<NodeRow[]>`
     select n.id, n.body, n.slug, n.space_id, n.title, n.locale, n.visibility, ns.access_level as space_access_level, n.created_by,
-      ${db.unsafe(spaceSlugColumn())}
+      ${db.unsafe(spaceSlugColumn())}, n.created_at, n.updated_at
     from nodes n ${db.unsafe(spaceJoin('n'))} where n.id = ${id}`;
   return row ?? null;
 }
@@ -159,9 +161,9 @@ function assertContentLocale(locale: string): string {
 
 // The search_locale mirrors change in the same transaction, so the generated
 // search_tsv recomputes in the new language for this row only.
-export async function setNodeLocale(id: string, locale: string): Promise<void> {
+export async function setNodeLocale(id: string, locale: string, within?: TxSql): Promise<void> {
   assertContentLocale(locale);
-  await db.begin(async (sql) => {
+  await inTransaction(within, async (sql) => {
     const rows = await sql`update nodes set locale = ${locale}, updated_at = now() where id = ${id} returning id`;
     if (rows.length === 0) throw new CodedError('not_found', 'Not found');
     await sql`update pages set search_locale = ${locale} where id = ${id}`;
@@ -187,8 +189,8 @@ export function assertNotWiderThanSpace(visibility: Visibility, spaceAccessLevel
 // can only equal a public space's level, and as an override it would outlive
 // that space being narrowed. Returns what was stored. `touch` bumps
 // updated_at, for a node no content save bumps (a document, a collection).
-export async function setNodeVisibility(id: string, visibility: Visibility | null, opts: { touch?: boolean } = {}): Promise<Visibility | null> {
-  return db.begin(async (sql) => {
+export async function setNodeVisibility(id: string, visibility: Visibility | null, opts: { touch?: boolean; within?: TxSql } = {}): Promise<Visibility | null> {
+  return inTransaction(opts.within, async (sql) => {
     const [row] = await sql<{ access_level: Visibility }[]>`
       select ns.access_level from nodes n join spaces ns on ns.id = n.space_id
       where n.id = ${id} for update of n`;
@@ -212,8 +214,8 @@ export async function narrowOverridesToSpace(sql: TxSql, spaceId: string, access
 // Changes the node's route: the old URL 404s, no slug history (docs/architecture/routing.md).
 // A restricted target needs `user` to be a member or admin. An override wider
 // than the target is narrowed to its level rather than refusing the move.
-export async function setNodeSpace(id: string, spaceId: string, user: SessionUser | null): Promise<void> {
-  await db.begin(async (sql) => {
+export async function setNodeSpace(id: string, spaceId: string, user: SessionUser | null, within?: TxSql): Promise<void> {
+  await inTransaction(within, async (sql) => {
     const [node] = await sql<{ slug: string; visibility: Visibility | null }[]>`
       select slug, visibility from nodes where id = ${id} for update`;
     if (!node) throw new CodedError('not_found', 'Not found');
@@ -228,6 +230,35 @@ export async function setNodeSpace(id: string, spaceId: string, user: SessionUse
         ? target.access_level
         : node.visibility;
     await sql`update nodes set space_id = ${spaceId}, visibility = ${visibility}, updated_at = now() where id = ${id}`;
+  });
+}
+
+/**
+ * A node's title and slug, whatever its body: the title mirrored for search in
+ * its body's table, as each kind of body's rename does. A slug is cleaned and
+ * must be free in the node's space.
+ */
+export async function renameNode(id: string, changes: { title?: string; slug?: string }, within?: TxSql): Promise<void> {
+  const title = changes.title !== undefined ? changes.title.trim() : undefined;
+  if (title !== undefined && title === '') throw new CodedError('title_required', 'Title cannot be empty');
+  const slug = changes.slug !== undefined ? cleanSlug(changes.slug) : undefined;
+  if (slug !== undefined && slug === '') throw new CodedError('slug_required', 'URL slug cannot be empty');
+  if (title === undefined && slug === undefined) return;
+  await inTransaction(within, async (sql) => {
+    const [node] = await sql<{ space_id: string }[]>`select space_id from nodes where id = ${id} for update`;
+    if (!node) throw new CodedError('not_found', 'Not found');
+    if (slug !== undefined) {
+      await assertSlugAvailable(sql, slug, id, node.space_id);
+      await sql`update nodes set slug = ${slug} where id = ${id}`;
+    }
+    if (title !== undefined) {
+      // search_title mirrors nodes.title: a generated search_tsv can't read another table.
+      await sql`update nodes set title = ${title} where id = ${id}`;
+      await sql`update pages set search_title = ${title} where id = ${id}`;
+      await sql`update documents set search_title = ${title} where id = ${id}`;
+      await sql`update collections set search_title = ${title} where id = ${id}`;
+    }
+    await touchNode(sql, id);
   });
 }
 

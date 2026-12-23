@@ -6,7 +6,7 @@
 // space membership when it inherits, its share list when it overrides. Every
 // node has a share list, whatever it holds
 // (docs/adr/0027-one-rule-says-who-may-change-a-node.md).
-import { db } from '#lib/platform/db.server.ts';
+import { db, inTransaction, type TxSql } from '#lib/platform/db.server.ts';
 import type { SessionUser } from '#lib/features/auth/server.ts';
 import { canReadNode, canWriteNode, type NodeAccess, type Visibility } from './access';
 import { isSpaceMember } from './nodes.server';
@@ -34,9 +34,9 @@ export interface SharesChange {
 }
 
 /** Replaces the node's share list wholesale; says what it now is and what changed, for the log. */
-export async function setNodeShares(nodeId: string, userIds: unknown): Promise<SharesChange> {
+export async function setNodeShares(nodeId: string, userIds: unknown, within?: TxSql): Promise<SharesChange> {
   const ids = Array.isArray(userIds) ? [...new Set(userIds.map((u) => String(u)))] : [];
-  return db.begin(async (sql) => {
+  return inTransaction(within, async (sql) => {
     const before = (await sql<{ user_id: string }[]>`select user_id from node_shares where node_id = ${nodeId}`).map((r) => r.user_id);
     await sql`delete from node_shares where node_id = ${nodeId}`;
     for (const uid of ids) {

@@ -411,7 +411,10 @@ web app: every tool call resolves a bearer token to its owning user, then
 gates the tool by role (`can`) and, for page/document-scoped tools, by the
 resource's visibility check — so an agent's reach is bounded by both its
 owning user's role and each page's visibility, identically to a human user
-of the same account.
+of the same account. The public API ([api.md](api.md)) does the same: a
+token acts as its person, and each node it reads or changes goes through
+the node check, a node they may not read answered as one that does not
+exist.
 
 ## Edit lock
 

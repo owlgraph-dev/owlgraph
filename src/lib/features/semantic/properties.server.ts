@@ -9,7 +9,7 @@
 // (docs/adr/0024-a-statement-records-its-origin.md): stated by a page's
 // content, its body (origin_node_id the page), or set on a node directly (no
 // origin). The same value from both is two rows, read as one.
-import { db, type TxSql } from '#lib/platform/db.server.ts';
+import { db, inTransaction, type TxSql } from '#lib/platform/db.server.ts';
 import { timed } from '#lib/platform/logger.server.ts';
 import { readableNodes, readableOrigin } from '#lib/features/nodes/server.ts';
 import { distinctOrigins, originOf, type StatementOrigin } from '#lib/features/nodes/index.ts';
@@ -109,7 +109,7 @@ export async function getManualProperties(id: string): Promise<{ name: string; v
 }
 
 // Replaces them wholesale; returns the cleaned, stored list.
-export async function setManualProperties(id: string, props: unknown): Promise<{ name: string; value: string }[]> {
+export async function setManualProperties(id: string, props: unknown, within?: TxSql): Promise<{ name: string; value: string }[]> {
   const list = Array.isArray(props) ? props : [];
   const seen = new Set<string>();
   const clean: { name: string; value: string }[] = [];
@@ -122,7 +122,7 @@ export async function setManualProperties(id: string, props: unknown): Promise<{
     seen.add(key);
     clean.push({ name, value });
   }
-  await db.begin(async (sql) => {
+  await inTransaction(within, async (sql) => {
     await sql`delete from node_properties where node_id = ${id} and origin_node_id is null`;
     for (const a of clean) {
       await sql`insert into node_properties (node_id, name, value) values (${id}, ${a.name}, ${a.value})`;

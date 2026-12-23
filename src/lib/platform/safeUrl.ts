@@ -52,6 +52,8 @@ export const ROUTE_SEGMENTS: ReadonlySet<string> = new Set([
   'v1',
   'me',
   'openapi.json',
+  'nodes',
+  'body',
   // /api/… (and /settings/connections)
   'collections',
   'connections',

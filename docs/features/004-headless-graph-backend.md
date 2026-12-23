@@ -241,16 +241,12 @@ None.
 
 ## Implementation notes
 
-- 004.3 is proven for who a token acts as and the role they have now. No
-  endpoint of the version reads a node yet, so their access to each node is
-  not yet proven through the API.
+- 004.9: a node answers the relationships stated with a type, the first 50
+  in each direction, with how many there are in each.
 - 004.17 is proven for the version being part of the address. That within a
   version a change only adds, and the one before keeps answering, hold from
   the release that declares v1 stable; the guard on its description comes
   with that declaration.
-- 004.18: no endpoint of the version takes a body yet. Refusing a body out of
-  shape, naming its field, is proven by the frame's own tests
-  (`src/lib/platform/apiEndpoint.server.test.ts`).
 - 004.21 is proven with the presentation on; an instance cannot turn it off
   yet.
 - 004.20 is proven where the instance shows pages: the IRI leads to the

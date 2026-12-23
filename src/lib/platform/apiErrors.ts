@@ -49,6 +49,8 @@ export const API_ERRORS = {
   origin_not_allowed: { status: 403, message: (_, o) => m.api_error_origin_not_allowed({}, o) },
   // Missing and unreadable alike (docs/architecture/authorization.md): `kind` words the sentence.
   not_found: { status: 404, message: (d, o) => (NOT_FOUND[str(d.kind)] ?? ((x: Locale) => m.api_error_not_found({}, x)))(o) },
+  // The public API: a node its reader may read, asked for the body it does not have.
+  no_body: { status: 404, message: (_, o) => m.api_error_no_body({}, o) },
   method_not_allowed: { status: 405, message: (_, o) => m.api_error_method_not_allowed({}, o) },
   rate_limited: { status: 429, message: (_, o) => m.api_error_rate_limited({}, o) },
   invalid_json: { status: 400, message: (_, o) => m.api_error_invalid_json({}, o) },

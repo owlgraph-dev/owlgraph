@@ -34,8 +34,10 @@ export interface ApiEndpoint {
   query?: z.ZodObject;
   /** The JSON body it takes. */
   body?: z.ZodType;
-  /** The shape of its answer. */
+  /** The shape of its answer; none with status 204. */
   result: z.ZodType;
+  /** 201 for an endpoint that makes something, 204 for one that answers nothing; 200 otherwise. */
+  status?: 201 | 204;
   /** The codes it refuses with beyond those every endpoint may. */
   errors?: readonly ApiErrorCode[];
 }
@@ -103,7 +105,8 @@ export function apiHandler<const E extends ApiEndpoint>(endpoint: E, run: (input
     if (!body.ok) return body.response;
     try {
       const result = await run({ event, params: params.data, query: query.value, body: body.value } as Input<E>);
-      return Response.json(result);
+      if (endpoint.status === 204) return new Response(null, { status: 204 });
+      return Response.json(result, { status: endpoint.status ?? 200 });
     } catch (e) {
       return apiErrorFrom(e);
     }
@@ -153,6 +156,15 @@ function operationOf(endpoint: ApiEndpoint) {
         },
       ])
   );
+  const answer: Record<string, { description: string; content?: { 'application/json': { schema: Record<string, unknown> } } }> =
+    endpoint.status === 204
+      ? { '204': { description: 'Done; nothing to answer.' } }
+      : {
+          [String(endpoint.status ?? 200)]: {
+            description: endpoint.status === 201 ? 'Made.' : 'Answered.',
+            content: { 'application/json': { schema: schemaOf(endpoint.result, 'output') } },
+          },
+        };
   return {
     operationId: endpoint.operationId,
     summary: endpoint.summary,
@@ -160,10 +172,7 @@ function operationOf(endpoint: ApiEndpoint) {
     security: endpoint.public ? [] : [{ bearer: [] }],
     parameters: [...parametersOf(endpoint.params, 'path'), ...parametersOf(endpoint.query, 'query')],
     ...(endpoint.body ? { requestBody: { required: true, content: { 'application/json': { schema: schemaOf(endpoint.body, 'input') } } } } : {}),
-    responses: {
-      '200': { description: 'Answered.', content: { 'application/json': { schema: schemaOf(endpoint.result, 'output') } } },
-      ...refusals,
-    },
+    responses: { ...answer, ...refusals },
   };
 }
 

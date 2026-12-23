@@ -34,6 +34,16 @@ export const db = postgres(url, {
 // The pool or a begin() transaction: postgres.js types the two as siblings.
 export type TxSql = typeof db | postgres.TransactionSql;
 
+/**
+ * Runs `fn` in `sql`'s transaction when the caller has one, else in one of its
+ * own: a model's write takes it, so that a caller can make several writes one
+ * change, all of them or none (the public API's node changes).
+ */
+export function inTransaction<T>(sql: TxSql | undefined, fn: (tx: postgres.TransactionSql) => Promise<T>): Promise<T> {
+  if (sql && sql !== db) return fn(sql as postgres.TransactionSql);
+  return db.begin(fn) as Promise<T>;
+}
+
 // What json() accepts; dynamic payloads are asserted to it at the boundary.
 export type JsonArg = Parameters<typeof db.json>[0];
 
