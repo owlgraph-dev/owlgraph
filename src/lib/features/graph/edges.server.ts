@@ -17,15 +17,17 @@ import { hydrateContentNodes, type TraversalNodeHit } from '#lib/features/query/
 import type { EdgeDirection } from '#lib/features/query/index.ts';
 
 // Batched for display: labels, and values that are one text per language, come
-// out in the reader's language, never as the stored JSON.
+// out in the reader's language, never as the stored JSON. A name with no
+// definition is labelled by itself and valued as text
+// (docs/architecture/semantic-layer.md, "Vocabularies").
 export async function getEdgeProperties(edgeIds: string[]): Promise<Map<string, { name: string; label: string; value: string }[]>> {
   if (edgeIds.length === 0) return new Map();
-  const rows = await db<{ edge_id: string; name: string; label: LocalizedText; datatype: string; value: string }[]>`
+  const rows = await db<{ edge_id: string; name: string; label: LocalizedText | null; datatype: string | null; value: string }[]>`
     select lp.edge_id, lp.name, pd.label, pd.datatype, lp.value
     from edge_properties lp
-    join property_definitions pd on pd.name = lp.name
+    left join property_definitions pd on pd.name = lp.name
     where lp.edge_id in ${db(edgeIds)}
-    order by lp.edge_id, pd.name`;
+    order by lp.edge_id, lp.name`;
   const label = labelCache();
   const map = new Map<string, { name: string; label: string; value: string }[]>();
   for (const r of rows) {
@@ -86,11 +88,12 @@ export interface RelationshipEdge {
  * relationship stated or inferred by a parent when left out; `inference: false`
  * gives what is stated alone. An inverse reading appears only when asked by
  * the inverse name: unasked, the edge is listed under its type, incoming.
+ * With `target`, only those whose other end is that node.
  */
 export async function getNodeRelationships(
   user: SessionUser | null,
   nodeId: string,
-  opts?: { type?: string; direction?: EdgeDirection; limit?: number; inference?: boolean }
+  opts?: { type?: string; direction?: EdgeDirection; limit?: number; inference?: boolean; target?: string }
 ): Promise<RelationshipEdge[]> {
   const inference = opts?.inference !== false;
   if (opts?.type) {
@@ -110,6 +113,7 @@ export async function getNodeRelationships(
       : direction === 'incoming'
         ? db`g.reading_target = ${nodeId}`
         : db`(g.reading_source = ${nodeId} or g.reading_target = ${nodeId})`;
+  const targetPred = opts?.target ? db`c.id = ${opts.target}` : db`true`;
   const limit = clampFirst(opts?.limit);
 
   // The limit counts relationships, not statements: the window ranks each
@@ -145,7 +149,7 @@ export async function getNodeRelationships(
       from reading g
       join relationship_types rt on (not g.flipped and rt.slug = g.name) or (g.flipped and rt.inverse_name = g.name)
       join nodes c on c.id = (case when g.reading_source = ${nodeId} then g.reading_target else g.reading_source end)
-      where ${typePred} and ${dirPred} and ${readableNodes(user, 'c')}
+      where ${typePred} and ${dirPred} and ${targetPred} and ${readableNodes(user, 'c')}
     ) ranked
     where relationship_rank <= ${limit}
     order by relationship_rank, flipped, (name <> via), origin_node_id nulls first, edge_id`;

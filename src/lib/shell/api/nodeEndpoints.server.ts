@@ -21,7 +21,7 @@ import { changeNode, createBareNode, NEW_NODE, NODE, NODE_BODY, NODE_CHANGE, NOD
 const ID = z.object({ id: NODE_ID });
 
 /** The gate let no request without a person through (gate.server.ts). */
-function personOf(event: RequestEvent) {
+export function personOf(event: RequestEvent) {
   return event.locals.user!;
 }
 
@@ -31,7 +31,7 @@ function personOf(event: RequestEvent) {
  * logged as what it is: the probing line (docs/architecture/logging.md,
  * "Authorization").
  */
-async function nodeFor(event: RequestEvent, id: string, change: boolean): Promise<NodeRow> {
+export async function nodeFor(event: RequestEvent, id: string, change: boolean): Promise<NodeRow> {
   const user = personOf(event);
   const node = await getNode(id);
   if (!node) throw new CodedError('not_found', 'Not found');
