@@ -5,7 +5,7 @@
 import { graphql } from 'graphql';
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { SessionUser } from '#lib/features/auth/server.ts';
-import { stateRelationship } from '#lib/features/graph/server.ts';
+import { getNodeRelationships, stateRelationship } from '#lib/features/graph/server.ts';
 import { createPage, saveDoc } from '#lib/features/pages/server.ts';
 import { getNodes, schema } from '#lib/features/query/server.ts';
 import {
@@ -198,6 +198,22 @@ describe('a name with no definition', () => {
     expect((await listPropertyNames(editorC)).some((p) => p.name === onlyHidden)).toBe(false);
     expect((await getPropertySuggestions(editorC)).some((p) => p.name === onlyHidden)).toBe(false);
     expect((await getPropertySuggestions(admin)).find((p) => p.name === onlyHidden)).toMatchObject({ datatype: '' });
+
+    // On a relationship too, stated directly or by a body: shown under the name itself, found as text.
+    const type = (await upsertRelationshipType({ slug: `adhoc-rel-${made}`, label: { en: 'Ad hoc' } })).slug;
+    const other = await page();
+    await stateRelationship(admin, { sourceId: open.id, targetId: other.id, relationshipType: type, properties: [{ name, value: '10' }] });
+    await saveDoc(other.id, {
+      type: 'doc',
+      content: [{ type: 'quickLink', attrs: { blockId: 'l', refType: 'page', targetPageId: open.id, label: 'Link', relationshipType: type, properties: { [name]: '30' } } }],
+    });
+    const valuesFrom = async (id: string) =>
+      (await getNodeRelationships(editorC, id, { type, direction: 'outgoing', inference: false })).flatMap((r) => r.statements.map((s) => s.properties));
+    expect(await valuesFrom(open.id)).toEqual([[{ name, label: name, value: '10' }]]);
+    expect(await valuesFrom(other.id)).toEqual([[{ name, label: name, value: '30' }]]);
+    const along = (operator: 'contains' | 'gt', value: string) => ({ edge: { type, direction: 'outgoing' as const, property: { name, operator, value } } });
+    expect((await getNodes(editorC, { filter: along('contains', '3'), first: 50 })).map((n) => n.id)).toEqual([other.id]);
+    await expect(getNodes(admin, { filter: along('gt', '9'), first: 50 })).rejects.toThrow(/operator/);
   });
 });
 

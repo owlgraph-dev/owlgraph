@@ -165,6 +165,13 @@ export const API_ERRORS = {
   field_duplicate: { status: 400, message: (_, o) => m.api_error_field_duplicate({}, o) },
   invalid_max_count: { status: 400, message: (_, o) => m.api_error_invalid_max_count({}, o) },
   relationship_type_reserved: { status: 400, message: (_, o) => m.api_error_relationship_type_reserved({}, o) },
+  // A relationship stated directly (docs/architecture/api.md, "Relationships"): its address names its type and the node it leads to.
+  relationship_type_not_found: { status: 404, message: (_, o) => m.api_error_relationship_type_not_found({}, o) },
+  target_not_found: { status: 404, message: (_, o) => m.api_error_target_not_found({}, o) },
+  relationship_not_found: { status: 404, message: (_, o) => m.api_error_relationship_not_found({}, o) },
+  self_relationship: { status: 400, message: (_, o) => m.api_error_self_relationship({}, o) },
+  // Names the body that states it, which alone changes it (docs/adr/0024-a-statement-records-its-origin.md).
+  stated_by_body: { status: 409, message: (_, o) => m.api_error_stated_by_body({}, o), fields: ['origin'] },
   term_parent_invalid: { status: 400, message: (_, o) => m.api_error_term_parent_invalid({}, o) },
   term_has_children: { status: 409, message: (_, o) => m.api_error_term_has_children({}, o) },
   inverse_invalid: { status: 400, message: (_, o) => m.api_error_inverse_invalid({}, o) },

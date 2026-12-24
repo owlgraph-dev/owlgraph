@@ -104,6 +104,45 @@ and making a node takes the right to write pages
 read is left out of what another node answers — a relationship with it, a
 value its body states — and out of its counts.
 
+## Relationships
+
+A relationship stated with a type has one address: the node it starts at,
+its type and the node it leads to,
+`/api/v1/nodes/{id}/relationships/{type}/{targetId}`
+(`src/lib/shell/api/relationshipEndpoints.server.ts`). The type is named by
+its own name; an inverse name is none, and a relationship read from its
+other end is read at the node it starts at. A node's answer lists the first
+50 each way; the rest are the queries' ([dynamic-rendering.md](dynamic-rendering.md#the-graphql-api)).
+
+- **`GET`** answers it once, as a node's answer lists it: its type with its
+  IRI and label, the node it leads to, and each statement of it — stated
+  directly, or by the body of a node, and which
+  ([semantic-layer.md](semantic-layer.md#where-a-statement-comes-from)) —
+  with the values each gives. A relationship nothing states, or none the
+  caller may read, is `relationship_not_found`.
+- **`PUT`** states it directly, from a node the caller may change to a node
+  they may read, with its values (`properties`), and answers it as it now
+  is. Stated again, its values replace those it had. A value under a name
+  with no definition is text, as anywhere
+  ([semantic-layer.md](semantic-layer.md#vocabularies)); one under
+  `parameter`, a template's, is dropped. A collection's membership
+  (`contains`) is changed through the collection
+  (`relationship_type_reserved`).
+- **`DELETE`** removes its direct statement (`204`).
+
+**What a body states changes through the body.** Saving a body never
+changes a relationship stated directly, and removing a relationship directly
+never changes a body: what a body states of it stays beside it. Removing one
+only a body states is refused (`409`, `stated_by_body`), with the body's
+`origin`.
+
+**The address is checked as a node's is**: a node it starts at that the
+caller may not read is not found, one they may read but not change is
+`forbidden`, and a node it leads to that they may not read is
+`target_not_found`, as one there is not. A type there is not is
+`relationship_type_not_found`, and a node is not related to itself
+(`self_relationship`).
+
 ## Credentials
 
 **A bearer token** — one a person made under Settings → API tokens, the

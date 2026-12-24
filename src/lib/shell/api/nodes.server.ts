@@ -73,7 +73,7 @@ const GROUND = z
   .describe('What an inferred class follows from: a class below it, a value of a property whose domain infers it, or a relationship whose domain (the node starts it) or range (it ends there) does.');
 const VALUE = z.object({ name: z.string(), value: z.string() });
 export const NODE_REF = z.object({ id: NODE_ID, iri: z.string(), title: z.string(), body: BODY.nullable(), address: z.string() });
-const RELATIONSHIP = z.object({
+export const RELATIONSHIP = z.object({
   type: z.string().describe('The relationship type it is stated with, by its name.'),
   typeIri: z.string(),
   label: z.string(),
@@ -129,7 +129,7 @@ export const NODE_BODY = z.object({
 });
 export type NodeBodyAnswer = z.input<typeof NODE_BODY>;
 
-const VALUES = z.array(z.object({ name: z.string().min(1), value: z.string() }));
+export const VALUES = z.array(z.object({ name: z.string().min(1), value: z.string() }));
 export const NEW_NODE = z.object({
   title: z.string().trim().min(1),
   slug: z.string().optional().describe('Made from the title when left out.'),
@@ -156,12 +156,14 @@ export const NODE_CHANGE = z.object({
 
 const LISTED = 50;
 
-async function termIris(): Promise<(name: string) => string> {
+/** A term's IRI by its name, its vocabulary's namespace read once. */
+export async function termIris(): Promise<(name: string) => string> {
   const namespaces = new Map((await listVocabularies()).map((v) => [v.prefix, v.namespace]));
   return (name) => termIri(namespaces.get(prefixOf(name)) ?? defaultNamespace(prefixOf(name)), name);
 }
 
-function relationshipOf(edge: RelationshipEdge, iriOf: (name: string) => string): z.input<typeof RELATIONSHIP> {
+/** A relationship as the API answers it: its type, the node at its other end, each statement with its origin. */
+export function relationshipOf(edge: RelationshipEdge, iriOf: (name: string) => string): z.input<typeof RELATIONSHIP> {
   return {
     type: edge.relationshipType,
     typeIri: iriOf(edge.relationshipType),

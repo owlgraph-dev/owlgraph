@@ -11,6 +11,7 @@ import { z } from 'zod';
 import { defineApiEndpoint, type ApiEndpoint } from '#lib/platform/apiEndpoint.server.ts';
 import { endpoint as me } from '#lib/features/auth/routes/apiV1.me.server.ts';
 import { NODE_ENDPOINTS } from './nodeEndpoints.server';
+import { RELATIONSHIP_ENDPOINTS } from './relationshipEndpoints.server';
 
 export const descriptionEndpoint = defineApiEndpoint({
   version: 'v1',
@@ -23,4 +24,4 @@ export const descriptionEndpoint = defineApiEndpoint({
   result: z.record(z.string(), z.unknown()),
 });
 
-export const API_V1_ENDPOINTS: readonly ApiEndpoint[] = [descriptionEndpoint, me, ...NODE_ENDPOINTS];
+export const API_V1_ENDPOINTS: readonly ApiEndpoint[] = [descriptionEndpoint, me, ...NODE_ENDPOINTS, ...RELATIONSHIP_ENDPOINTS];

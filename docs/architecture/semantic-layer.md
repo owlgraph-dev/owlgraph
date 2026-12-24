@@ -146,7 +146,8 @@ relationship, a class a node states. Each has exactly one **origin**
 
 - **direct** — stated by someone through the app or the API: a page-wide
   value, a class given to a node, a curated collection's member, a
-  relationship stated with MCP's `set_relationship`;
+  relationship stated through the API ([api.md](api.md#relationships)) or
+  with MCP's `set_relationship`;
 - **a node's body** — stated by what the node holds, recorded as that node
   and the plugin its kind of body comes from, none for a kind the core holds
   itself. A page's body states the values its content marks
